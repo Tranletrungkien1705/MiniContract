@@ -46,6 +46,14 @@ public class AppDbContext : DbContext
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<SysUser> SysUsers => Set<SysUser>();
 
+    // Wave 5 — Mẫu hợp đồng (Contract_TempContract) & Thành phần hàng hóa (Prd_BOM)
+    public DbSet<TempContract> TempContracts => Set<TempContract>();
+    public DbSet<TempContractParty> TempContractParties => Set<TempContractParty>();
+    public DbSet<TempContractUser> TempContractUsers => Set<TempContractUser>();
+    public DbSet<TempContractElement> TempContractElements => Set<TempContractElement>();
+    public DbSet<TempContractFile> TempContractFiles => Set<TempContractFile>();
+    public DbSet<ProductBom> ProductBoms => Set<ProductBom>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -159,6 +167,48 @@ public class AppDbContext : DbContext
         b.Entity<SysUser>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.UserCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        // Wave 5 — Mẫu hợp đồng (Contract_TempContract) & Thành phần hàng hóa (Prd_BOM)
+        b.Entity<TempContract>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TContractCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TempContractParty>(e =>
+        {
+            e.HasOne(x => x.TempContract).WithMany(x => x.Parties).HasForeignKey(x => x.TempContractId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TempContractUser>(e =>
+        {
+            e.HasOne(x => x.TempContract).WithMany(x => x.Users).HasForeignKey(x => x.TempContractId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TempContractElement>(e =>
+        {
+            e.Property(x => x.ElementX).HasPrecision(10, 2);
+            e.Property(x => x.ElementY).HasPrecision(10, 2);
+            e.Property(x => x.ElementWidth).HasPrecision(10, 2);
+            e.Property(x => x.ElementHeight).HasPrecision(10, 2);
+            e.Property(x => x.PageWidth).HasPrecision(10, 2);
+            e.Property(x => x.PageHeight).HasPrecision(10, 2);
+            e.HasOne(x => x.TempContract).WithMany(x => x.Elements).HasForeignKey(x => x.TempContractId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<TempContractFile>(e =>
+        {
+            e.HasOne(x => x.TempContract).WithMany(x => x.Files).HasForeignKey(x => x.TempContractId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ProductBom>(e =>
+        {
+            e.Property(x => x.Qty).HasPrecision(18, 4);
+            e.Property(x => x.UPBuy).HasPrecision(18, 2);
+            e.Property(x => x.UPSell).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.ParentProductId, x.ProductCode }).IsUnique();
+            e.HasOne(x => x.ParentProduct).WithMany().HasForeignKey(x => x.ParentProductId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

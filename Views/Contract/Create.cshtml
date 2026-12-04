@@ -441,19 +441,26 @@
             '<input type="hidden" name="Parties[' + idx + '].Role" value="1" />' +
             '<input type="hidden" name="Parties[' + idx + '].FlagOrgCreate" value="false" />' +
             '<input type="hidden" name="Parties[' + idx + '].PartyCode" value="PARTY_B' + idx + '" />' +
-            '<input type="hidden" name="Parties[' + idx + '].CustomerCode" value="' + (opt && opt.value ? opt.value : '') + '" />' +
+            '<input type="hidden" name="Parties[' + idx + '].CustomerCode" value="" />' +
             '<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removePartyCard(this)">Xóa</button>' +
             '</div>' +
             '<div class="row g-2">' +
-            '<div class="col-8"><label class="form-label small mb-0">Tên đơn vị *</label><input name="Parties[' + idx + '].CustomerName" value="' + (d.name || '') + '" class="form-control form-control-sm" required /></div>' +
-            '<div class="col-4"><label class="form-label small mb-0">MST</label><input name="Parties[' + idx + '].TaxCode" value="' + (d.mst || '') + '" class="form-control form-control-sm" /></div>' +
-            '<div class="col-6"><label class="form-label small mb-0">Người đại diện *</label><input name="Parties[' + idx + '].Name" value="' + (d.rep || d.name || '') + '" class="form-control form-control-sm" required /></div>' +
-            '<div class="col-6"><label class="form-label small mb-0">Chức vụ</label><input name="Parties[' + idx + '].RepresentPosition" value="' + (d.reppos || '') + '" class="form-control form-control-sm" /></div>' +
-            '<div class="col-6"><label class="form-label small mb-0">Email</label><input name="Parties[' + idx + '].Email" value="' + (d.email || '') + '" class="form-control form-control-sm" /></div>' +
-            '<div class="col-6"><label class="form-label small mb-0">SĐT</label><input name="Parties[' + idx + '].Phone" value="' + (d.phone || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-8"><label class="form-label small mb-0">Tên đơn vị *</label><input name="Parties[' + idx + '].CustomerName" class="form-control form-control-sm" required /></div>' +
+            '<div class="col-4"><label class="form-label small mb-0">MST</label><input name="Parties[' + idx + '].TaxCode" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Người đại diện *</label><input name="Parties[' + idx + '].Name" class="form-control form-control-sm" required /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Chức vụ</label><input name="Parties[' + idx + '].RepresentPosition" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Email</label><input name="Parties[' + idx + '].Email" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">SĐT</label><input name="Parties[' + idx + '].Phone" class="form-control form-control-sm" /></div>' +
             '<div class="col-6"><label class="form-label small mb-0">ZaloUserID</label><input name="Parties[' + idx + '].ZaloUserID" class="form-control form-control-sm" /></div>' +
             '<div class="col-6"><label class="form-label small mb-0">AccessKey</label><input name="Parties[' + idx + '].AccessKey" class="form-control form-control-sm" /></div>' +
             '</div></div>';
+        div.querySelector('input[name$=".CustomerCode"]').value = (opt && opt.value) ? opt.value : '';
+        div.querySelector('input[name$=".CustomerName"]').value = d.name || '';
+        div.querySelector('input[name$=".TaxCode"]').value = d.mst || '';
+        div.querySelector('input[name$=".Name"]').value = d.rep || d.name || '';
+        div.querySelector('input[name$=".RepresentPosition"]').value = d.reppos || '';
+        div.querySelector('input[name$=".Email"]').value = d.email || '';
+        div.querySelector('input[name$=".Phone"]').value = d.phone || '';
         box.appendChild(div);
     }
     function removePartyCard(btn) {

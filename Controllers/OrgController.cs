@@ -65,15 +65,58 @@ public class OrgController(AppDbContext db, IOrgBranchService branchSvc) : Contr
         return RedirectToAction("Index", "Home");
     }
 
-    // ── Mst_Organization/Index: Chi nhánh / Đơn vị (Mst_NNT) ─────────
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateBranch(OrgBranchUpsertInput input)
+    // ── Mst_Organization/Create: Tạo mới Chi nhánh / Đơn vị (Mst_NNT) ─
+    [HttpGet("/Org/Create")]
+    [HttpGet("/Mst_Organization/Create")]
+    public async Task<IActionResult> CreateBranch()
+    {
+        ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+        return View("Create", new OrgBranchUpsertInput { FlagActive = true, SignType = "USBTOKEN", BizType = "DN", PresentIDType = "CCCD" });
+    }
+
+    [HttpPost("/Org/CreateBranch")]
+    [HttpPost("/Mst_Organization/Create")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateBranch(OrgBranchUpsertInput input, OrgSignConfigInput? initSignConfig = null, string? returnView = null)
     {
         input.Actor = "web";
         var (ok, msg, data) = await branchSvc.CreateAsync(input);
-        TempData[ok ? "Success" : "Error"] = msg;
-        if (ok && data != null) return RedirectToAction(nameof(Update), new { id = data.Id });
-        return RedirectToAction(nameof(Index));
+        if (!ok)
+        {
+            TempData["Error"] = msg;
+            if (string.Equals(returnView, "Create", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+                return View("Create", input);
+            }
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (data != null && initSignConfig != null &&
+            (!string.IsNullOrWhiteSpace(initSignConfig.CANumber) ||
+             !string.IsNullOrWhiteSpace(initSignConfig.ServerSignFilePath) ||
+             !string.IsNullOrWhiteSpace(initSignConfig.RemoteSignAgreementUUID)))
+        {
+            initSignConfig.SignType ??= data.SignType;
+            initSignConfig.Actor = "web";
+            var (scOk, scMsg, _) = await branchSvc.SaveSignConfigAsync(data.Id, initSignConfig);
+            TempData[scOk ? "Success" : "Error"] = scOk ? $"{msg} Đã lưu kèm cấu hình CKS." : $"{msg} (Lưu ý CKS: {scMsg})";
+        }
+        else
+        {
+            TempData["Success"] = msg;
+        }
+        return data != null ? RedirectToAction(nameof(Detail), new { id = data.Id }) : RedirectToAction(nameof(Index));
+    }
+
+    // ── Mst_Organization/Detail: Chi tiết Chi nhánh & CKS ────────────
+    [HttpGet("/Org/Detail/{id:int}")]
+    [HttpGet("/Mst_Organization/Detail/{id:int}")]
+    public async Task<IActionResult> Detail(int id)
+    {
+        var branch = await branchSvc.GetAsync(id);
+        if (branch == null) return NotFound();
+        return View("Detail", branch);
     }
 
     [HttpPost, ValidateAntiForgeryToken]

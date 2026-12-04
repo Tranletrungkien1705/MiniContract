@@ -14,7 +14,8 @@
         <div class="small text-muted">Hiển thị @Model.Items.Count / @Model.TotalCount người dùng · Phân quyền QLHĐ đi/đến &amp; đổi mật khẩu</div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-sm btn-primary" onclick="openUserCreate()"><i class="bi bi-person-plus me-1"></i>Tạo người dùng</button>
+        <a href="/User/Create" class="btn btn-sm btn-primary"><i class="bi bi-person-plus me-1"></i>Tạo người dùng (Đầy đủ)</a>
+        <button type="button" class="btn btn-sm btn-outline-primary" onclick="openUserCreate()"><i class="bi bi-lightning me-1"></i>Thêm nhanh</button>
         <a href="/User/Export?keyword=@Uri.EscapeDataString(filter.Keyword ?? "")&userType=@Uri.EscapeDataString(filter.UserType ?? "")&flagActive=@flagActiveRaw" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Xuất CSV</a>
         <a href="/User/ExportTemplate" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Xuất Template</a>
     </div>
@@ -111,7 +112,9 @@
                             <td class="text-center"><span class="badge bg-@(u.FlagViewOtherOrgCreate ? "success" : "secondary")">@(u.FlagViewOtherOrgCreate ? "Có" : "Không")</span></td>
                             <td class="text-center"><span class="badge bg-@(u.FlagActive ? "success" : "danger")">@(u.FlagActive ? "Hoạt động" : "Đã khóa")</span></td>
                             <td class="text-center text-nowrap">
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                                <a href="/User/Detail/@u.Id" class="btn btn-sm btn-outline-info py-0 px-2">Chi tiết</a>
+                                <a href="/User/Update/@u.Id" class="btn btn-sm btn-outline-primary py-0 px-2">Sửa đầy đủ</a>
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
                                         data-id="@u.Id"
                                         data-code="@u.UserCode"
                                         data-name="@u.UserName"
@@ -129,7 +132,7 @@
                                         data-viewin="@(u.FlagViewOtherOrgCreate ? "1" : "0")"
                                         data-active="@(u.FlagActive ? "1" : "0")"
                                         onclick="openUserEditFromBtn(this)">
-                                    Sửa
+                                    Sửa nhanh
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
                                         data-id="@u.Id"

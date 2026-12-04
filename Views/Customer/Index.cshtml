@@ -181,8 +181,9 @@
                             <td class="text-center">
                                 <span class="badge bg-@(c.FlagActive ? "success" : "danger")">@(c.FlagActive ? "Hoạt động" : "Ngừng")</span>
                             </td>
-                            <td class="text-center">
-                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                            <td class="text-center text-nowrap">
+                                <a href="/Customer/Update/@c.Id" class="btn btn-sm btn-outline-primary py-0 px-2">Sửa đầy đủ</a>
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
                                         data-id="@c.Id"
                                         data-code="@c.CustomerCode"
                                         data-name="@c.CustomerName"
@@ -205,7 +206,7 @@
                                         data-ins="@(c.FlagInsurrance ? "1" : "0")"
                                         data-active="@(c.FlagActive ? "1" : "0")"
                                         onclick="openCustEditFromBtn(this)">
-                                    Sửa
+                                    Sửa nhanh
                                 </button>
                             </td>
                         </tr>

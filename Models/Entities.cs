@@ -792,3 +792,163 @@ public class SysUser : IOrgOwned
     public string? LUBy { get; set; }                           // Người cập nhật cuối
     public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// WAVE 5 — MẪU HỢP ĐỒNG (Contract_TempContract) & THÀNH PHẦN HÀNG HÓA (Prd_BOM)
+// ═══════════════════════════════════════════════════════════════════════
+
+// ── Mẫu hợp đồng (port 1:1 Contract_TempContract.cs) ──────────────────
+public class TempContract : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string TContractCode { get; set; } = "";             // Mã mẫu hợp đồng (TContractCode :11)
+    public string? NetworkID { get; set; }                      // NetworkID (:12)
+    public string? OrgCode { get; set; }                        // Mã chi nhánh (OrgID :13)
+    public string? ContractType { get; set; }                   // Mã loại hợp đồng (:14)
+    public int? TypeId { get; set; }                            // FK logic tới ContractType
+    public string TContracName { get; set; } = "";              // Tên mẫu hợp đồng — giữ chính tả nguồn (:15)
+    public string? ContractName { get; set; }                   // Tên hợp đồng mặc định (:17)
+    public string? TContractBody { get; set; }                  // Nội dung mẫu hợp đồng (:16)
+    public string? TContractFileName { get; set; }              // Tên file mẫu (:19)
+    public string? TContractFilePath { get; set; }              // Đường dẫn file mẫu (:20)
+    public string? TContractFileVersion { get; set; }           // Phiên bản file mẫu (:21)
+    public bool FlagIsFilePath { get; set; } = true;            // Cờ file path hay upload mới (:29)
+    public bool FlagCreatePartnerSignFirst { get; set; }        // Cờ bên tạo ký trước (:22)
+    public bool FlagCheckOrderSign { get; set; }                // Cờ ký theo thứ tự (:30)
+    public bool FlagSysGenAccessKey { get; set; }               // Cờ hệ thống sinh AccessKey (:31)
+    public string? Remark { get; set; }                         // Ghi chú (:23)
+    public bool FlagActive { get; set; } = true;                // Trạng thái: true=Sử dụng, false=Đã dừng (:24)
+    public string? CreateBy { get; set; }                       // Người tạo (:26)
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo (:25)
+    public string? LUBy { get; set; }                           // Người cập nhật cuối (:28)
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối (:27)
+
+    public List<TempContractParty> Parties { get; set; } = [];
+    public List<TempContractUser> Users { get; set; } = [];
+    public List<TempContractElement> Elements { get; set; } = [];
+    public List<TempContractFile> Files { get; set; } = [];
+}
+
+// ── Các bên trong mẫu hợp đồng (port 1:1 Contract_TempContractParty.cs) ─
+public class TempContractParty : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int TempContractId { get; set; }                     // FK tới TempContract
+    public string TContractCode { get; set; } = "";             // Mã mẫu hợp đồng (:11)
+    public string PartyCode { get; set; } = "PARTY_A";          // Mã bên: PARTY_A / PARTY_B (:12)
+    public string? CustomerCodeSys { get; set; }                // Mã KH hệ thống (:13)
+    public string? CustomerCode { get; set; }                   // Mã khách hàng (:15)
+    public string? CustomerName { get; set; }                   // Tên đối tác (:19)
+    public string? MST { get; set; }                            // Mã số thuế (:17)
+    public string? CustomerAddress { get; set; }                // Địa chỉ (:20)
+    public string? CustomerEmail { get; set; }                  // Email (:21)
+    public string? CustomerPhoneNo { get; set; }                // Điện thoại (:22)
+    public string? CustomerWebsite { get; set; }                // Website (:23)
+    public string? BankAccountNo { get; set; }                  // Số tài khoản (:16)
+    public string? BankCode { get; set; }                       // Mã ngân hàng (:24)
+    public string? BankName { get; set; }                       // Tên ngân hàng (:25)
+    public string? RepresentName { get; set; }                  // Người đại diện (:26)
+    public string? RepresentPosition { get; set; }              // Chức vụ người đại diện (:27)
+    public string? Description { get; set; }                    // Mô tả (:28)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:29)
+
+    public TempContract TempContract { get; set; } = null!;
+}
+
+// ── Người ký trong mẫu hợp đồng (port 1:1 Contract_TempContractUser.cs) ─
+public class TempContractUser : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int TempContractId { get; set; }                     // FK tới TempContract
+    public string TContractCode { get; set; } = "";             // Mã mẫu hợp đồng (:11)
+    public string PartyCode { get; set; } = "PARTY_A";          // Mã bên (:12)
+    public int Idx { get; set; } = 1;                           // Thứ tự ký (:14)
+    public string? UserCodeSysSign { get; set; }                // Mã đối tượng ký hệ thống (:13)
+    public string? UserCodeSign { get; set; }                   // Mã đối tượng ký (:15)
+    public string UserNameSign { get; set; } = "";              // Tên người ký (:16)
+    public string? UserEmail { get; set; }                      // Email người ký (:17)
+    public string? UserPhone { get; set; }                      // SĐT người ký (:18)
+    public string? UserZalo { get; set; }                       // Zalo người ký (:19)
+    public string? AccessKey { get; set; }                      // Mã xác thực truy cập (:22)
+    public string? SignDetailJson { get; set; }                 // Cấu hình chi tiết ký JSON (:20)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:21)
+
+    public TempContract TempContract { get; set; } = null!;
+}
+
+// ── Ô ký & tham số trên mẫu hợp đồng (port 1:1 Contract_TempElement.cs) ─
+public class TempContractElement : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int TempContractId { get; set; }                     // FK tới TempContract
+    public string TContractCode { get; set; } = "";             // Mã mẫu hợp đồng (:11)
+    public string ElementId { get; set; } = "";                 // Mã ô ký (:12)
+    public string? SignByCode { get; set; }                     // Mã bên ký (:13)
+    public string? DataType { get; set; }                       // Kiểu dữ liệu (:14)
+    public string ElementType { get; set; } = "DIGITAL";        // Loại ô ký: DIGITAL/ELECTRONIC/SHORT/CONTRACTNO/CONTRACTDATE/TEXT/DATE/NUMBER (:15)
+    public string? ParamContractCode { get; set; }              // Nguồn dữ liệu tham số (:16)
+    public string? ElementCode { get; set; }                    // Mã tham số (:17)
+    public string? ElementName { get; set; }                    // Tên trường (:39)
+    public string? ElementDes { get; set; }                     // Mô tả (:41)
+    public string? ElementTypeValue { get; set; }               // Giá trị mặc định (:30)
+    public int PageIdx { get; set; } = 1;                       // Số trang (:20)
+    public decimal ElementX { get; set; }                       // Tọa độ X (:21)
+    public decimal ElementY { get; set; }                       // Tọa độ Y (:22)
+    public decimal ElementWidth { get; set; } = 180;            // Chiều rộng (:23)
+    public decimal ElementHeight { get; set; } = 60;            // Chiều cao (:24)
+    public decimal PageWidth { get; set; } = 595;               // Chiều rộng trang (:25)
+    public decimal PageHeight { get; set; } = 842;              // Chiều cao trang (:26)
+    public string? ElementImageName { get; set; }               // Tên ảnh (:37)
+    public string? FlagIsFilePath { get; set; }                 // Cờ upload ảnh (:49)
+    public string? SignTypeCTS { get; set; }                    // Loại chứng thư ký (:53)
+    public string? ElementJson { get; set; }                    // Chuỗi JSON mô tả ô (:19)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:43)
+
+    public TempContract TempContract { get; set; } = null!;
+}
+
+// ── Tài liệu đính kèm mẫu hợp đồng (port 1:1 Contract_TempContractFiles.cs) ─
+public class TempContractFile : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int TempContractId { get; set; }                     // FK tới TempContract
+    public string TContractCode { get; set; } = "";             // Mã mẫu hợp đồng (:12)
+    public int Idx { get; set; }                                // Thứ tự tài liệu (:13)
+    public string ContractFileName { get; set; } = "";          // Tên file (:17)
+    public string? ContractFilePath { get; set; }               // Đường dẫn file (:16)
+    public string? ContractFileDesc { get; set; }               // Mô tả file (:18)
+    public string? RefDocType { get; set; }                     // Loại tài liệu tham chiếu (:19)
+    public bool FlagPublic { get; set; } = true;                // 1=Công khai, 0=Nội bộ (:20)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:21)
+
+    public TempContract TempContract { get; set; } = null!;
+}
+
+// ── Thành phần / nguyên liệu hàng hóa (port 1:1 Prd_BOM.cs) ──────────
+public class ProductBom : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ParentProductId { get; set; }                    // FK tới Product cha
+    public string ProductCodeParent { get; set; } = "";         // Mã hàng cha hệ thống (ProductCodeParent :15)
+    public int ComponentProductId { get; set; }                 // ID hàng hóa thành phần
+    public string ProductCode { get; set; } = "";               // Mã hàng thành phần hệ thống (:12)
+    public string? ProductCodeUser { get; set; }                // Mã hàng người dùng thành phần (mp_ProductCodeUser :28)
+    public string? ProductName { get; set; }                    // Tên hàng thành phần (mp_ProductName :23)
+    public string? UnitCode { get; set; }                       // Đơn vị tính
+    public decimal Qty { get; set; } = 1m;                      // Số lượng cấu thành (:16)
+    public decimal UPBuy { get; set; }                          // Giá mua thành phần (mp_UPBuy :25)
+    public decimal UPSell { get; set; }                         // Giá bán thành phần (mp_UPSell :27)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:17)
+    public string? CreateBy { get; set; }                       // Người tạo
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo
+    public string? LUBy { get; set; }                           // Người cập nhật (:19)
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật (:18)
+
+    public Product ParentProduct { get; set; } = null!;
+}

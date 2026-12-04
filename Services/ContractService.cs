@@ -28,6 +28,8 @@ public record ContractListPage(List<Contract> Items, int Page, int PageSize, int
 
 public class ContractInfoPatchInput
 {
+    public string? ContractCodeOS { get; set; }
+    public bool? FlagIsOS { get; set; }
     public string? ContractNo { get; set; }
     public string? Title { get; set; }
     public int? TypeId { get; set; }
@@ -73,6 +75,8 @@ public class ContractInfoPatchInput
 
 public class ContractInfoUpdateInput
 {
+    public string? ContractCodeOS { get; set; }
+    public bool FlagIsOS { get; set; }
     public string? ContractNo { get; set; }
     public string? Title { get; set; }
     public int? TypeId { get; set; }
@@ -193,6 +197,8 @@ public class ContractUpsertPartyInput
 public class ContractUpsertFullInput
 {
     public string ActionMode { get; set; } = "save"; // save | save_send | save_sign
+    public string? ContractCodeOS { get; set; }
+    public bool? FlagIsOS { get; set; }
     public string? TContractCode { get; set; }
     public string? TContracName { get; set; }
     public string? ContractNo { get; set; }
@@ -570,6 +576,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         if (c == null) return (false, "Không tìm thấy hợp đồng.");
         var merged = new ContractInfoUpdateInput
         {
+            ContractCodeOS = patch.ContractCodeOS ?? c.ContractCodeOS,
+            FlagIsOS = patch.FlagIsOS ?? c.FlagIsOS,
             ContractNo = patch.ContractNo ?? c.ContractNo,
             Title = patch.Title ?? c.Title,
             TypeId = patch.TypeId ?? c.TypeId,
@@ -841,6 +849,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var akErr = ValidateAccessKeys(c.Parties);
         if (akErr != null) return (false, akErr);
 
+        c.ContractCodeOS = input.ContractCodeOS?.Trim();
+        c.FlagIsOS = input.FlagIsOS;
         c.ContractNo = normNo;
         c.Title = input.Title.Trim();
         c.TypeId = input.TypeId;
@@ -1049,6 +1059,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         {
             NetworkID = "NET01",
             Code = code,
+            ContractCodeOS = input.ContractCodeOS?.Trim(),
+            FlagIsOS = input.FlagIsOS ?? !string.IsNullOrWhiteSpace(input.ContractCodeOS),
             ContractNo = contractNo,
             ContractRefNo = input.FlagContractAnnex ? input.ContractRefNo?.Trim() : input.ContractRefNo?.Trim(),
             TContractCode = input.TContractCode?.Trim(),
@@ -1156,9 +1168,11 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         try
         {
             c.ContractNo = normNo;
-            c.ContractRefNo = input.FlagContractAnnex ? input.ContractRefNo?.Trim() : input.ContractRefNo?.Trim();
-            c.TContractCode = input.TContractCode?.Trim();
-            c.TContracName = input.TContracName?.Trim();
+            if (input.ContractRefNo != null) c.ContractRefNo = input.ContractRefNo.Trim();
+            if (input.TContractCode != null) c.TContractCode = input.TContractCode.Trim();
+            if (input.TContracName != null) c.TContracName = input.TContracName.Trim();
+            if (input.ContractCodeOS != null) c.ContractCodeOS = input.ContractCodeOS.Trim();
+            if (input.FlagIsOS.HasValue) c.FlagIsOS = input.FlagIsOS.Value;
             c.Title = input.Title.Trim();
             c.TypeId = input.TypeId;
             if (input.Body != null) c.Body = input.Body;
@@ -1170,9 +1184,9 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             RecalcTotals(c);
 
             c.ContractDate = input.ContractDate ?? c.ContractDate;
-            c.EffDateStart = input.EffDateStart;
-            c.EffDateEnd = input.EffDateEnd;
-            c.Note = input.Note?.Length > 400 ? input.Note[..400] : input.Note;
+            if (input.EffDateStart.HasValue) c.EffDateStart = input.EffDateStart;
+            if (input.EffDateEnd.HasValue) c.EffDateEnd = input.EffDateEnd;
+            if (input.Note != null) c.Note = input.Note.Length > 400 ? input.Note[..400] : input.Note;
             if (!string.IsNullOrWhiteSpace(input.ContractFileName)) c.ContractFileName = input.ContractFileName.Trim();
             if (!string.IsNullOrWhiteSpace(input.ContractFilePath)) c.ContractFilePath = input.ContractFilePath.Trim();
             c.FlagContractAnnex = input.FlagContractAnnex;
@@ -1302,7 +1316,9 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             return "Kênh gửi HĐ/TL không được trống.";
         if (string.IsNullOrWhiteSpace(input.ChannelTypeOTP))
             return "Kênh gửi OTP không được trống.";
-        if (input.EffDateStart.HasValue && input.EffDateEnd.HasValue && input.EffDateEnd.Value < input.EffDateStart.Value)
+        var effStart = input.EffDateStart ?? existing?.EffDateStart;
+        var effEnd = input.EffDateEnd ?? existing?.EffDateEnd;
+        if (effStart.HasValue && effEnd.HasValue && effEnd.Value < effStart.Value)
             return "Ngày hết hiệu lực phải sau hoặc bằng ngày hiệu lực.";
 
         if (!string.IsNullOrWhiteSpace(input.ContractNo))
@@ -1316,7 +1332,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 return $"Số hợp đồng '{input.ContractNo.Trim()}' đã tồn tại trong hệ thống.";
         }
 
-        var annexErr = await ValidateAnnexRefAsync(input.FlagContractAnnex, input.ContractRefNo, existing?.Id);
+        var effectiveRefNo = input.ContractRefNo ?? existing?.ContractRefNo;
+        var annexErr = await ValidateAnnexRefAsync(input.FlagContractAnnex, effectiveRefNo, existing?.Id);
         if (annexErr != null) return annexErr;
 
         var validParties = (input.Parties ?? []).Where(p => !string.IsNullOrWhiteSpace(p.Name) || !string.IsNullOrWhiteSpace(p.CustomerName)).ToList();

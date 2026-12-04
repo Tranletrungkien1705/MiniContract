@@ -16,8 +16,9 @@
         <div class="small text-muted">Hiển thị @branches.Items.Count / @branches.TotalCount chi nhánh thuộc tenant hiện tại</div>
     </div>
     <div class="d-flex gap-2">
-        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalCreateBranch">
-            <i class="bi bi-plus-circle me-1"></i>Thêm chi nhánh
+        <a href="/Org/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i>Tạo chi nhánh (Đầy đủ)</a>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalCreateBranch">
+            <i class="bi bi-lightning me-1"></i>Thêm nhanh
         </button>
         <a href="/Org/Export?mst=@Uri.EscapeDataString(filter.Mst ?? "")&name=@Uri.EscapeDataString(filter.Name ?? "")&flagActive=@flagActiveRaw" class="btn btn-sm btn-outline-success">
             <i class="bi bi-download me-1"></i>Xuất CSV
@@ -79,6 +80,7 @@
                 {
                     <tr>
                         <td class="text-center text-nowrap">
+                            <a href="/Org/Detail/@b.Id" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Chi tiết">Chi tiết</a>
                             <a href="/Org/Update/@b.Id" class="btn btn-sm btn-outline-primary py-0 px-2" title="Cập nhật &amp; CKS">Sửa / CKS</a>
                             <form asp-action="ToggleBranchActive" method="post" class="d-inline">
                                 @Html.AntiForgeryToken()

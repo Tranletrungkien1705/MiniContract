@@ -1,0 +1,190 @@
+@model TempContractListPage
+@{
+    ViewData["Title"] = "Mẫu hợp đồng";
+    var filter = ViewBag.Filter as TempContractSearchFilter ?? new TempContractSearchFilter();
+    var flagActiveRaw = ViewBag.FlagActiveRaw as string ?? "";
+    var types = ViewBag.Types as List<ContractType> ?? [];
+    var branches = ViewBag.Branches as List<OrgBranch> ?? [];
+
+    string BuildQuery(int page) =>
+        $"contractName={Uri.EscapeDataString(filter.ContractName ?? "")}" +
+        $"&contractType={Uri.EscapeDataString(filter.ContractType ?? "")}" +
+        $"&orgCode={Uri.EscapeDataString(filter.OrgCode ?? "")}" +
+        $"&flagActive={Uri.EscapeDataString(flagActiveRaw)}" +
+        $"&fromDate={(filter.FromDate?.ToString("yyyy-MM-dd") ?? "")}" +
+        $"&toDate={(filter.ToDate?.ToString("yyyy-MM-dd") ?? "")}" +
+        $"&page={page}&pageSize={Model.PageSize}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Danh sách Mẫu hợp đồng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_TempContract/Index.cshtml — Contract_TempContract)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị @Model.Items.Count / @Model.TotalCount mẫu hợp đồng · Tạo nhanh hợp đồng từ mẫu chuẩn</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/TempContract/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i>Tạo mới mẫu HĐ</a>
+        <a href="/TempContract/Export?@BuildQuery(0)" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Xuất CSV</a>
+    </div>
+</div>
+
+<!-- Bộ lọc 1:1 Contract_TempContract/Index.cshtml -->
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <form method="get" action="/TempContract" id="manageForm">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Tên mẫu / Mã mẫu HĐ</label>
+                    <input type="text" name="contractName" value="@filter.ContractName" class="form-control form-control-sm" placeholder="Nhập tên hoặc mã mẫu..." />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Loại hợp đồng</label>
+                    <select name="contractType" class="form-select form-select-sm">
+                        <option value="">Tất cả</option>
+                        @foreach (var t in types)
+                        {
+                            <option value="@t.Code" selected="@(filter.ContractType == t.Code)">@t.Name (@t.Code)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Chi nhánh</label>
+                    <select name="orgCode" class="form-select form-select-sm">
+                        <option value="">Tất cả</option>
+                        @foreach (var b in branches)
+                        {
+                            <option value="@b.OrgCode" selected="@(filter.OrgCode == b.OrgCode)">@b.MST — @b.NNTShortName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Ngày tạo từ / đến</label>
+                    <div class="input-group input-group-sm">
+                        <input type="date" name="fromDate" value="@(filter.FromDate?.ToString("yyyy-MM-dd"))" class="form-control" />
+                        <input type="date" name="toDate" value="@(filter.ToDate?.ToString("yyyy-MM-dd"))" class="form-control" />
+                    </div>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small fw-semibold">Trạng thái</label>
+                    <select name="flagActive" class="form-select form-select-sm">
+                        <option value="" selected="@(flagActiveRaw == "")">Tất cả</option>
+                        <option value="1" selected="@(flagActiveRaw == "1")">Sử dụng</option>
+                        <option value="0" selected="@(flagActiveRaw == "0")">Đã dừng</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="bi bi-search me-1"></i>Tìm</button>
+                    <a href="/TempContract" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Grid 1:1 BindDataContract_TempContract.cshtml -->
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-success" onclick="submitTempBulk('/TempContract/ActiveTemplates', 'Kích hoạt các mẫu hợp đồng đã chọn?')">Sử dụng</button>
+                <button type="button" class="btn btn-sm btn-outline-warning" onclick="submitTempBulk('/TempContract/StopTemplates', 'Tạm dừng các mẫu hợp đồng đã chọn?')">Tạm dừng</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="submitTempBulk('/TempContract/Delete', 'Xóa các mẫu hợp đồng đã chọn?')">Xóa</button>
+            </div>
+            <input type="text" id="quickTempSearch" class="form-control form-control-sm" style="width:220px" placeholder="Lọc nhanh trên bảng..." oninput="quickFilterTemp(this.value)" />
+        </div>
+
+        <form method="post" id="frmBulkTemp">
+            @Html.AntiForgeryToken()
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle mb-0" id="dynamic-table-thead">
+                    <thead class="table-light">
+                        <tr>
+                            <th fieldid="CONTROL" class="text-center" style="width:36px"><input type="checkbox" class="form-check-input" onclick="toggleAllTemp(this)" /></th>
+                            <th fieldid="STT" class="text-center" style="width:45px">STT</th>
+                            <th fieldid="TMST">Chi nhánh</th>
+                            <th fieldid="TCONTRACNAME">Mã / Tên mẫu hợp đồng</th>
+                            <th fieldid="CONTRACNAME">Tên hợp đồng mặc định</th>
+                            <th fieldid="CONTRACTTYPE">Loại hợp đồng</th>
+                            <th fieldid="FLAGACTIVE" class="text-center">Trạng thái</th>
+                            <th fieldid="REMARK">Ghi chú</th>
+                            <th class="text-center" style="width:165px">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyTemp">
+                    @{ int stt = Model.Page * Model.PageSize + 1; }
+                    @foreach (var item in Model.Items)
+                    {
+                        var typeName = types.FirstOrDefault(x => x.Code == item.ContractType || x.Id == item.TypeId)?.Name ?? item.ContractType ?? "—";
+                        <tr class="temp-row">
+                            <td class="text-center"><input type="checkbox" name="ids" value="@item.Id" class="form-check-input chk-temp-row" /></td>
+                            <td class="text-center small">@(stt++)</td>
+                            <td class="small"><code>@(item.OrgCode ?? "—")</code></td>
+                            <td>
+                                <a href="/TempContract/Detail/@item.Id" class="fw-semibold text-decoration-none">@item.TContracName</a>
+                                <div class="small text-muted">
+                                    <code>@item.TContractCode</code>
+                                    · @item.Parties.Count bên · @item.Elements.Count ô ký
+                                </div>
+                            </td>
+                            <td class="small">@(item.ContractName ?? "—")</td>
+                            <td class="small"><span class="badge bg-light text-dark border">@typeName</span></td>
+                            <td class="text-center">
+                                <span class="badge bg-@(item.FlagActive ? "success" : "secondary")">@(item.FlagActive ? "Sử dụng" : "Đã dừng")</span>
+                            </td>
+                            <td class="small text-muted">@(item.Remark ?? "—")</td>
+                            <td class="text-center text-nowrap">
+                                <a href="/TempContract/Detail/@item.Id" class="btn btn-sm btn-outline-secondary py-0 px-2">Chi tiết</a>
+                                <a href="/TempContract/Update/@item.Id" class="btn btn-sm btn-outline-primary py-0 px-2">Sửa</a>
+                                <a href="/TempContract/Create?copy=@Uri.EscapeDataString(item.TContractCode)" class="btn btn-sm btn-outline-info py-0 px-2">Copy</a>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr><td colspan="9" class="text-center text-muted py-4">Không có mẫu hợp đồng phù hợp.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="mt-3 d-flex justify-content-between align-items-center">
+                <div class="small text-muted">Trang @(Model.Page + 1) / @Model.TotalPages (@Model.TotalCount bản ghi)</div>
+                <ul class="pagination pagination-sm mb-0">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="/TempContract?@BuildQuery(p)">@(p + 1)</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function toggleAllTemp(master) {
+        document.querySelectorAll('.chk-temp-row').forEach(function (cb) { cb.checked = master.checked; });
+    }
+    function quickFilterTemp(q) {
+        var term = (q || '').trim().toLowerCase();
+        document.querySelectorAll('#tbodyTemp tr.temp-row').forEach(function (tr) {
+            tr.style.display = !term || tr.textContent.toLowerCase().indexOf(term) >= 0 ? '' : 'none';
+        });
+    }
+    function submitTempBulk(actionUrl, confirmMsg) {
+        var any = Array.from(document.querySelectorAll('.chk-temp-row')).some(function (x) { return x.checked; });
+        if (!any) { alert('Vui lòng chọn ít nhất 1 mẫu hợp đồng.'); return; }
+        if (!confirm(confirmMsg)) return;
+        var frm = document.getElementById('frmBulkTemp');
+        frm.action = actionUrl;
+        frm.submit();
+    }
+</script>
+}

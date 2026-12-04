@@ -30,6 +30,7 @@ builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IOrgBranchService, OrgBranchService>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<ITempContractService, TempContractService>();
 builder.Services.AddFleetObs();
 builder.Services.AddControllersWithViews();
 

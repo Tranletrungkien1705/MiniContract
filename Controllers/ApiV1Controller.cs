@@ -19,6 +19,7 @@ public class ApiV1Controller(
     IOrgBranchService orgBranchSvc,
     ICustomerService customerSvc,
     IUserService userSvc,
+    ITempContractService tempSvc,
     ICache cache,
     ITenantContext tenant) : ControllerBase
 {
@@ -902,6 +903,146 @@ public class ApiV1Controller(
         var updated = await svc.GetAsync(id);
         return Ok(new { ok, msg, contract = updated != null ? ToDetailDto(updated) : null });
     }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 5 API — MẪU HỢP ĐỒNG (Contract_TempContract) & BOM (Prd_BOM)
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("temp-contracts")]
+    public async Task<IActionResult> TempContracts(
+        [FromQuery] string? contractName,
+        [FromQuery] string? contractType,
+        [FromQuery] string? orgCode,
+        [FromQuery] bool? flagActive,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 15)
+    {
+        var res = await tempSvc.SearchAsync(new TempContractSearchFilter
+        {
+            ContractName = contractName,
+            ContractType = contractType,
+            OrgCode = orgCode,
+            FlagActive = flagActive,
+            FromDate = fromDate,
+            ToDate = toDate,
+            Page = page,
+            PageSize = pageSize
+        });
+        return Ok(new { res.Page, res.PageSize, res.TotalCount, res.TotalPages, items = res.Items.Select(ToTempContractDto) });
+    }
+
+    [HttpGet("temp-contracts/{id:int}")]
+    public async Task<IActionResult> TempContractById(int id)
+    {
+        var t = await tempSvc.GetAsync(id);
+        return t == null ? NotFound(new { error = "Không tìm thấy mẫu hợp đồng." }) : Ok(ToTempContractDto(t));
+    }
+
+    [HttpPost("temp-contracts")]
+    public async Task<IActionResult> CreateTempContract([FromBody] TempContractUpsertInput input, [FromQuery] string act = "save")
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await tempSvc.SaveAsync(null, input, act);
+        return ok && data != null
+            ? Ok(new { ok, msg, id = data.Id, tContractCode = data.TContractCode, tempContract = ToTempContractDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("temp-contracts/{id:int}")]
+    public async Task<IActionResult> UpdateTempContract(int id, [FromBody] TempContractUpsertInput input, [FromQuery] string act = "save")
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await tempSvc.SaveAsync(id, input, act);
+        return ok && data != null
+            ? Ok(new { ok, msg, tempContract = ToTempContractDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("temp-contracts/{id:int}/use")]
+    public async Task<IActionResult> UseTempContract(int id)
+    {
+        var (ok, msg, contract) = await tempSvc.UseForContractAsync(id, "api");
+        return ok && contract != null
+            ? Ok(new { ok, msg, contractId = contract.Id, contractCode = contract.Code, contractNo = contract.ContractNo })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("temp-contracts/delete")]
+    public async Task<IActionResult> DeleteTempContracts([FromBody] IdListReq r)
+    {
+        var (ok, msg, count) = await tempSvc.DeleteAsync(r.Ids ?? []);
+        return ok ? Ok(new { ok, msg, count }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpGet("products/{id:int}/bom")]
+    public async Task<IActionResult> GetProductBom(int id)
+    {
+        var vm = await productSvc.GetBomAsync(id);
+        return vm == null ? NotFound(new { error = "Không tìm thấy hàng hóa." }) : Ok(ToProductBomDto(vm));
+    }
+
+    [HttpPut("products/{id:int}/bom")]
+    public async Task<IActionResult> SaveProductBom(int id, [FromBody] List<ProductBomItemInput> items)
+    {
+        var (ok, msg, data) = await productSvc.SaveBomAsync(id, items ?? [], "api");
+        return ok && data != null
+            ? Ok(new { ok, msg, bom = ToProductBomDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    private static object ToTempContractDto(TempContract t) => new
+    {
+        t.Id, t.OrgId, t.TContractCode, t.NetworkID, t.OrgCode, t.ContractType, t.TypeId,
+        t.TContracName, t.ContractName, t.TContractBody, t.TContractFileName, t.TContractFilePath,
+        t.TContractFileVersion, t.FlagIsFilePath, t.FlagCreatePartnerSignFirst,
+        t.FlagCheckOrderSign, t.FlagSysGenAccessKey, t.Remark, t.FlagActive,
+        t.CreateBy, t.CreatedAt, t.LUBy, t.UpdatedAt,
+        parties = t.Parties.Select(p => new
+        {
+            p.Id, p.PartyCode, p.CustomerCodeSys, p.CustomerCode, p.CustomerName, p.MST,
+            p.CustomerAddress, p.CustomerEmail, p.CustomerPhoneNo, p.CustomerWebsite,
+            p.BankAccountNo, p.BankCode, p.BankName, p.RepresentName, p.RepresentPosition,
+            p.Description, p.FlagActive
+        }),
+        users = t.Users.OrderBy(u => u.Idx).Select(u => new
+        {
+            u.Id, u.PartyCode, u.Idx, u.UserCodeSysSign, u.UserCodeSign, u.UserNameSign,
+            u.UserEmail, u.UserPhone, u.UserZalo, u.AccessKey, u.SignDetailJson, u.FlagActive
+        }),
+        elements = t.Elements.OrderBy(e => e.PageIdx).Select(e => new
+        {
+            e.Id, e.ElementId, e.SignByCode, e.DataType, e.ElementType, e.ParamContractCode,
+            e.ElementCode, e.ElementName, e.ElementDes, e.ElementTypeValue, e.PageIdx,
+            e.ElementX, e.ElementY, e.ElementWidth, e.ElementHeight, e.PageWidth, e.PageHeight,
+            e.ElementImageName, e.FlagIsFilePath, e.SignTypeCTS, e.FlagActive
+        }),
+        files = t.Files.OrderBy(f => f.Idx).Select(f => new
+        {
+            f.Id, f.Idx, f.ContractFileName, f.ContractFilePath, f.ContractFileDesc, f.RefDocType, f.FlagPublic, f.FlagActive
+        })
+    };
+
+    private static object ToProductBomDto(ProductBomVm vm) => new
+    {
+        parentProductId = vm.ParentProduct.Id,
+        productCodeParent = vm.ParentProduct.ProductCode,
+        productCodeUser = vm.ParentProduct.ProductCodeUser,
+        productName = vm.ParentProduct.ProductName,
+        productType = vm.ParentProduct.ProductType,
+        vm.TotalBuyAmount,
+        vm.TotalSellAmount,
+        items = vm.Items.Select(b => new
+        {
+            b.Id, b.ParentProductId, b.ProductCodeParent, b.ComponentProductId,
+            b.ProductCode, b.ProductCodeUser, b.ProductName, b.UnitCode,
+            b.Qty, b.UPBuy, b.UPSell,
+            upBuyAmount = b.Qty * b.UPBuy,
+            upSellAmount = b.Qty * b.UPSell,
+            b.FlagActive
+        })
+    };
 
     private static object ToContractTypeDto(ContractType t, int contractCount) => new
     {

@@ -3,8 +3,8 @@ using MiniContract.Services;
 
 namespace MiniContract.Controllers;
 
-/// <summary>Quản lý người dùng hệ thống (port 1:1 Sys_User/Index.cshtml — Sys_User).</summary>
-public class UserController(IUserService svc) : Controller
+/// <summary>Quản lý người dùng hệ thống (port 1:1 Sys_User/Index, Create, Update, Detail — Sys_User).</summary>
+public class UserController(IUserService svc, IOrgBranchService branchSvc) : Controller
 {
     [HttpGet("/User")]
     [HttpGet("/User/Index")]
@@ -36,22 +36,122 @@ public class UserController(IUserService svc) : Controller
         return View("Index", await svc.SearchAsync(filter));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(SysUserUpsertInput input)
+    [HttpGet("/User/Create")]
+    [HttpGet("/Sys_User/Create")]
+    public async Task<IActionResult> Create()
     {
-        input.Actor = "web";
-        var (ok, msg, _) = await svc.CreateAsync(input);
-        TempData[ok ? "Success" : "Error"] = msg;
-        return RedirectToAction(nameof(Index));
+        ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+        return View("Create", new SysUserUpsertInput
+        {
+            FlagActive = true,
+            FlagViewOrgCreate = true,
+            FlagViewOtherOrgCreate = true,
+            ACLanguage = "vi",
+            ACTimeZone = "7",
+            UserType = "User"
+        });
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Update(int id, SysUserUpsertInput input)
+    [HttpPost("/User/Create")]
+    [HttpPost("/Sys_User/Create")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(SysUserUpsertInput input, string? confirmPassword = null, string? returnView = null)
+    {
+        if (confirmPassword != null && !string.Equals(input.Password ?? "", confirmPassword, StringComparison.Ordinal))
+        {
+            TempData["Error"] = "Mật khẩu nhập lại (ConfirmPassword) không khớp.";
+            if (string.Equals(returnView, "Create", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+                return View("Create", input);
+            }
+            return RedirectToAction(nameof(Index));
+        }
+        input.Actor = "web";
+        var (ok, msg, data) = await svc.CreateAsync(input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        if (!ok && string.Equals(returnView, "Create", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+            return View("Create", input);
+        }
+        return ok && data != null && string.Equals(returnView, "Create", StringComparison.OrdinalIgnoreCase)
+            ? RedirectToAction(nameof(Detail), new { id = data.Id })
+            : RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet("/User/Update/{id:int}")]
+    [HttpGet("/Sys_User/Update/{id:int}")]
+    public async Task<IActionResult> Update(int id)
+    {
+        var u = await svc.GetAsync(id);
+        if (u == null) return NotFound();
+        ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+        ViewBag.UserId = u.Id;
+        var input = new SysUserUpsertInput
+        {
+            UserCode = u.UserCode,
+            UserName = u.UserName,
+            PhoneNo = u.PhoneNo,
+            EMail = u.EMail,
+            MST = u.MST,
+            OrganCode = u.OrganCode,
+            DepartmentCode = u.DepartmentCode,
+            DepartmentName = u.DepartmentName,
+            Position = u.Position,
+            UserType = u.UserType,
+            Avatar = u.Avatar,
+            ACId = u.ACId,
+            FlagDLAdmin = u.FlagDLAdmin,
+            FlagSysAdmin = u.FlagSysAdmin,
+            FlagNNTAdmin = u.FlagNNTAdmin,
+            FlagViewOrgCreate = u.FlagViewOrgCreate,
+            FlagViewOtherOrgCreate = u.FlagViewOtherOrgCreate,
+            FlagActive = u.FlagActive,
+            ACLanguage = u.ACLanguage,
+            ACTimeZone = u.ACTimeZone,
+            Remark = u.Remark
+        };
+        return View("Update", input);
+    }
+
+    [HttpPost("/User/Update/{id:int}")]
+    [HttpPost("/Sys_User/Update/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Update(int id, SysUserUpsertInput input, string? returnView = null)
     {
         input.Actor = "web";
         var (ok, msg, _) = await svc.UpdateAsync(id, input);
         TempData[ok ? "Success" : "Error"] = msg;
-        return RedirectToAction(nameof(Index));
+        if (!ok && string.Equals(returnView, "Update", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+            ViewBag.UserId = id;
+            return View("Update", input);
+        }
+        return string.Equals(returnView, "Update", StringComparison.OrdinalIgnoreCase)
+            ? RedirectToAction(nameof(Detail), new { id })
+            : RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet("/User/Detail/{id:int}")]
+    [HttpGet("/Sys_User/Detail/{id:int}")]
+    public async Task<IActionResult> Detail(int id)
+    {
+        var u = await svc.GetAsync(id);
+        if (u == null) return NotFound();
+        ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+        return View("Detail", u);
+    }
+
+    [HttpGet("/User/CheckUserExist")]
+    public async Task<IActionResult> CheckUserExist(string? userCode, int? excludeId)
+    {
+        var code = (userCode ?? "").Trim().ToLower();
+        if (string.IsNullOrWhiteSpace(code)) return Json(new { exists = false });
+        var list = (await svc.SearchAsync(new UserSearchFilter { Keyword = code, PageSize = 50 })).Items;
+        bool exists = list.Any(u => u.UserCode.Equals(code, StringComparison.OrdinalIgnoreCase) && u.Id != excludeId);
+        return Json(new { exists });
     }
 
     [HttpPost, ValidateAntiForgeryToken]

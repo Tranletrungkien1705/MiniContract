@@ -85,12 +85,93 @@ public class CustomerController(ICustomerService svc, IUserService userSvc) : Co
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Update(int id, CustomerUpsertInput input)
+    [HttpGet("/Customer/Update/{id:int}")]
+    [HttpGet("/Mst_Customer/Update/{id:int}")]
+    public async Task<IActionResult> Update(int id)
+    {
+        var c = await svc.GetAsync(id);
+        if (c == null) return NotFound();
+        ViewBag.Lookups = await svc.GetLookupsAsync();
+        ViewBag.Users = (await userSvc.SearchAsync(new UserSearchFilter { PageSize = 100 })).Items;
+        ViewBag.CustomerId = c.Id;
+        ViewBag.CustomerCodeSys = c.CustomerCodeSys;
+        var input = new CustomerUpsertInput
+        {
+            CustomerCode = c.CustomerCode,
+            CustomerName = c.CustomerName,
+            CustomerNameEN = c.CustomerNameEN,
+            CustomerType = c.CustomerType,
+            CustomerGrpCode = c.CustomerGrpCode,
+            CustomerSourceCode = c.CustomerSourceCode,
+            CustomerSourceNameActual = c.CustomerSourceNameActual,
+            CustomerGender = c.CustomerGender,
+            CustomerPhoneNo = c.CustomerPhoneNo,
+            CustomerMobilePhone = c.CustomerMobilePhone,
+            CustomerAddress = c.CustomerAddress,
+            CustomerEmail = c.CustomerEmail,
+            CustomerDateOfBirth = c.CustomerDateOfBirth,
+            CustomerAvatarName = c.CustomerAvatarName,
+            CustomerAvatarPath = c.CustomerAvatarPath,
+            ProvinceCode = c.ProvinceCode,
+            ProvinceName = c.ProvinceName,
+            DistrictCode = c.DistrictCode,
+            DistrictName = c.DistrictName,
+            WardCode = c.WardCode,
+            WardName = c.WardName,
+            AreaCode = c.AreaCode,
+            AreaName = c.AreaName,
+            GovIDType = c.GovIDType,
+            GovIDCardNo = c.GovIDCardNo,
+            GovIDCardDate = c.GovIDCardDate,
+            GovIDCardPlace = c.GovIDCardPlace,
+            ListOfCustDynamicFieldValue = c.ListOfCustDynamicFieldValue,
+            GLN = c.GLN,
+            TaxCode = c.TaxCode,
+            MST = c.MST,
+            BankCode = c.BankCode,
+            BankName = c.BankName,
+            BankAccountNo = c.BankAccountNo,
+            RepresentName = c.RepresentName,
+            RepresentPosition = c.RepresentPosition,
+            UserCodeOwner = c.UserCodeOwner,
+            ContactName = c.ContactName,
+            ContactPhone = c.ContactPhone,
+            ContactEmail = c.ContactEmail,
+            Fax = c.Fax,
+            Facebook = c.Facebook,
+            InvoiceCustomerName = c.InvoiceCustomerName,
+            InvoiceCustomerAddress = c.InvoiceCustomerAddress,
+            InvoiceOrgName = c.InvoiceOrgName,
+            InvoiceEmailSend = c.InvoiceEmailSend,
+            FlagDealer = c.FlagDealer,
+            FlagSupplier = c.FlagSupplier,
+            FlagEndUser = c.FlagEndUser,
+            FlagShipper = c.FlagShipper,
+            FlagBank = c.FlagBank,
+            FlagInsurrance = c.FlagInsurrance,
+            FlagActive = c.FlagActive,
+            Remark = c.Remark
+        };
+        return View("Update", input);
+    }
+
+    [HttpPost("/Customer/Update/{id:int}")]
+    [HttpPost("/Mst_Customer/Update/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Update(int id, CustomerUpsertInput input, bool saveAndReload = false, string? returnView = null)
     {
         input.Actor = "web";
         var (ok, msg, _) = await svc.UpdateAsync(id, input);
         TempData[ok ? "Success" : "Error"] = msg;
+        if (!ok && string.Equals(returnView, "Update", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewBag.Lookups = await svc.GetLookupsAsync();
+            ViewBag.Users = (await userSvc.SearchAsync(new UserSearchFilter { PageSize = 100 })).Items;
+            ViewBag.CustomerId = id;
+            return View("Update", input);
+        }
+        if (ok && saveAndReload)
+            return RedirectToAction(nameof(Update), new { id });
         return RedirectToAction(nameof(Index));
     }
 

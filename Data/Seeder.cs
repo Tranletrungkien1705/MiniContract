@@ -381,6 +381,7 @@ public static class Seeder
 
         await SeedWave2Async(db);
         await SeedWave3Async(db);
+        await SeedWave5Async(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -976,6 +977,136 @@ public static class Seeder
         }
     }
 
+    private static async Task SeedWave5Async(AppDbContext db)
+    {
+        if (!await db.TempContracts.AnyAsync())
+        {
+            var t1 = new TempContract
+            {
+                TContractCode = "MHD-MB-001",
+                NetworkID = "NET01",
+                OrgCode = "0100112233",
+                ContractType = "MB",
+                TypeId = await db.ContractTypes.Where(x => x.Code == "MB").Select(x => (int?)x.Id).FirstOrDefaultAsync(),
+                TContracName = "Mẫu Hợp đồng mua bán hàng hóa chuẩn",
+                ContractName = "Hợp đồng mua bán hàng hóa, thiết bị",
+                TContractBody = "Điều 1. Đối tượng hợp đồng: Bên A đồng ý bán và Bên B đồng ý mua hàng hóa theo bảng kê đính kèm.\nĐiều 2. Thanh toán & giao nhận theo thỏa thuận hai bên.",
+                TContractFileName = "Mau-Hop-Dong-Mua-Ban.pdf",
+                TContractFilePath = "/templates/Mau-Hop-Dong-Mua-Ban.pdf",
+                TContractFileVersion = "1.0",
+                FlagIsFilePath = true,
+                FlagCreatePartnerSignFirst = false,
+                FlagCheckOrderSign = true,
+                FlagSysGenAccessKey = true,
+                Remark = "Mẫu hợp đồng mua bán áp dụng cho khách hàng doanh nghiệp",
+                FlagActive = true,
+                CreateBy = "seed",
+                CreatedAt = DateTime.Now.AddDays(-10)
+            };
+            t1.Parties.AddRange([
+                new TempContractParty { TContractCode = t1.TContractCode, PartyCode = "PARTY_A", CustomerCode = "HTC", CustomerName = "Công ty Cổ phần Giải pháp HTC", MST = "0100112233", CustomerAddress = "Số 18 Tam Trinh, Hai Bà Trưng, Hà Nội", CustomerEmail = "htc@corp.vn", CustomerPhoneNo = "0901000001", RepresentName = "Nguyễn Hoàng Minh", RepresentPosition = "Tổng Giám đốc", Description = "Bên bán" },
+                new TempContractParty { TContractCode = t1.TContractCode, PartyCode = "PARTY_B1", CustomerCode = "KH-ABC", CustomerName = "Công ty TNHH Giải pháp ABC", MST = "0109988776", CustomerAddress = "Lô A2, Khu CN Cao Hòa Lạc, Hà Nội", CustomerEmail = "abc@sol.vn", CustomerPhoneNo = "0909988776", RepresentName = "Phạm Tuấn Anh", RepresentPosition = "Giám đốc kỹ thuật", Description = "Bên mua" }
+            ]);
+            t1.Users.AddRange([
+                new TempContractUser { TContractCode = t1.TContractCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@htc.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn", UserPhone = "0901000001" },
+                new TempContractUser { TContractCode = t1.TContractCode, PartyCode = "PARTY_B1", Idx = 2, UserCodeSign = "abc@sol.vn", UserNameSign = "Phạm Tuấn Anh", UserEmail = "abc@sol.vn", UserPhone = "0909988776" }
+            ]);
+            t1.Elements.AddRange([
+                new TempContractElement { TContractCode = t1.TContractCode, ElementId = "TPL-EL-1", SignByCode = "PARTY_A", ElementType = "DIGITAL", ElementCode = "SIGN_A", ElementName = "Chữ ký số Bên A", PageIdx = 1, ElementX = 60, ElementY = 640, ElementWidth = 180, ElementHeight = 60 },
+                new TempContractElement { TContractCode = t1.TContractCode, ElementId = "TPL-EL-2", SignByCode = "PARTY_B1", ElementType = "DIGITAL", ElementCode = "SIGN_B", ElementName = "Chữ ký số Bên B", PageIdx = 1, ElementX = 320, ElementY = 640, ElementWidth = 180, ElementHeight = 60 },
+                new TempContractElement { TContractCode = t1.TContractCode, ElementId = "TPL-EL-3", SignByCode = "PARTY_A", ElementType = "CONTRACTNO", ElementCode = "CONTRACTNO", ElementName = "Số hợp đồng", PageIdx = 1, ElementX = 200, ElementY = 90, ElementWidth = 160, ElementHeight = 28 }
+            ]);
+            t1.Files.Add(new TempContractFile { TContractCode = t1.TContractCode, Idx = 1, ContractFileName = "Phu-Luc-Quy-Cach.pdf", ContractFilePath = "/templates/Phu-Luc-Quy-Cach.pdf", ContractFileDesc = "Bảng quy cách tiêu chuẩn", RefDocType = "ANNEX", FlagPublic = true });
+
+            var t2 = new TempContract
+            {
+                TContractCode = "MHD-DL-001",
+                NetworkID = "NET01",
+                OrgCode = "0100112233",
+                ContractType = "DL",
+                TypeId = await db.ContractTypes.Where(x => x.Code == "DL").Select(x => (int?)x.Id).FirstOrDefaultAsync(),
+                TContracName = "Mẫu Hợp đồng đại lý phân phối",
+                ContractName = "Hợp đồng nguyên tắc đại lý phân phối khu vực",
+                TContractBody = "Điều 1. Phạm vi đại lý & chính sách chiết khấu.\nĐiều 2. Cam kết doanh số và bảo hành sản phẩm.",
+                TContractFileName = "Mau-Hop-Dong-Dai-Ly.pdf",
+                TContractFilePath = "/templates/Mau-Hop-Dong-Dai-Ly.pdf",
+                TContractFileVersion = "1.0",
+                FlagIsFilePath = true,
+                FlagCreatePartnerSignFirst = true,
+                FlagCheckOrderSign = false,
+                FlagSysGenAccessKey = true,
+                Remark = "Áp dụng cho hệ thống đại lý toàn quốc",
+                FlagActive = true,
+                CreateBy = "seed",
+                CreatedAt = DateTime.Now.AddDays(-7)
+            };
+            t2.Parties.Add(new TempContractParty { TContractCode = t2.TContractCode, PartyCode = "PARTY_A", CustomerCode = "HTC", CustomerName = "Công ty Cổ phần Giải pháp HTC", MST = "0100112233", CustomerEmail = "htc@corp.vn", RepresentName = "Nguyễn Hoàng Minh", RepresentPosition = "Tổng Giám đốc" });
+            t2.Users.Add(new TempContractUser { TContractCode = t2.TContractCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@htc.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn" });
+
+            var t3 = new TempContract
+            {
+                TContractCode = "MHD-DV-001",
+                NetworkID = "NET01",
+                OrgCode = "0100112233-001",
+                ContractType = "DV",
+                TypeId = await db.ContractTypes.Where(x => x.Code == "DV").Select(x => (int?)x.Id).FirstOrDefaultAsync(),
+                TContracName = "Mẫu Hợp đồng dịch vụ phần mềm (Tạm dừng)",
+                ContractName = "Hợp đồng cung cấp dịch vụ triển khai phần mềm",
+                TContractBody = "Điều 1. Phạm vi dịch vụ & SLA hỗ trợ kỹ thuật.",
+                FlagActive = false,
+                Remark = "Phiên bản cũ đã ngừng sử dụng",
+                CreateBy = "seed",
+                CreatedAt = DateTime.Now.AddDays(-20)
+            };
+
+            db.TempContracts.AddRange(t1, t2, t3);
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.ProductBoms.AnyAsync())
+        {
+            var combo = await db.Products.FirstOrDefaultAsync(x => x.ProductCode == "PRD-2026-0003");
+            var token = await db.Products.FirstOrDefaultAsync(x => x.ProductCode == "PRD-2026-0001");
+            var pkg = await db.Products.FirstOrDefaultAsync(x => x.ProductCode == "PRD-2026-0002");
+            if (combo != null && token != null && pkg != null)
+            {
+                db.ProductBoms.AddRange(
+                    new ProductBom
+                    {
+                        ParentProductId = combo.Id,
+                        ProductCodeParent = combo.ProductCode,
+                        ComponentProductId = token.Id,
+                        ProductCode = token.ProductCode,
+                        ProductCodeUser = token.ProductCodeUser,
+                        ProductName = token.ProductName,
+                        UnitCode = token.UnitCode,
+                        Qty = 1m,
+                        UPBuy = token.UPBuy,
+                        UPSell = token.UPSell,
+                        FlagActive = true,
+                        CreateBy = "seed"
+                    },
+                    new ProductBom
+                    {
+                        ParentProductId = combo.Id,
+                        ProductCodeParent = combo.ProductCode,
+                        ComponentProductId = pkg.Id,
+                        ProductCode = pkg.ProductCode,
+                        ProductCodeUser = pkg.ProductCodeUser,
+                        ProductName = pkg.ProductName,
+                        UnitCode = pkg.UnitCode,
+                        Qty = 1m,
+                        UPBuy = pkg.UPBuy,
+                        UPSell = pkg.UPSell,
+                        FlagActive = true,
+                        CreateBy = "seed"
+                    }
+                );
+                await db.SaveChangesAsync();
+            }
+        }
+    }
+
     /// <summary>Idempotent SQLite schema upgrade (tránh bẫy #28: EnsureCreated bỏ qua DB đã tồn tại).</summary>
     private static async Task MigrateSqliteAsync(AppDbContext db)
     {
@@ -1466,7 +1597,144 @@ public static class Seeder
             """,
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_OrgBranches_OrgId_MST\" ON \"OrgBranches\" (\"OrgId\", \"MST\");",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Customers_OrgId_CustomerCode\" ON \"Customers\" (\"OrgId\", \"CustomerCode\");",
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysUsers_OrgId_UserCode\" ON \"SysUsers\" (\"OrgId\", \"UserCode\");"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysUsers_OrgId_UserCode\" ON \"SysUsers\" (\"OrgId\", \"UserCode\");",
+            """
+            CREATE TABLE IF NOT EXISTS "TempContracts" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_TempContracts" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "TContractCode" TEXT NOT NULL DEFAULT '',
+                "NetworkID" TEXT NULL,
+                "OrgCode" TEXT NULL,
+                "ContractType" TEXT NULL,
+                "TypeId" INTEGER NULL,
+                "TContracName" TEXT NOT NULL DEFAULT '',
+                "ContractName" TEXT NULL,
+                "TContractBody" TEXT NULL,
+                "TContractFileName" TEXT NULL,
+                "TContractFilePath" TEXT NULL,
+                "TContractFileVersion" TEXT NULL,
+                "FlagIsFilePath" INTEGER NOT NULL DEFAULT 1,
+                "FlagCreatePartnerSignFirst" INTEGER NOT NULL DEFAULT 0,
+                "FlagCheckOrderSign" INTEGER NOT NULL DEFAULT 0,
+                "FlagSysGenAccessKey" INTEGER NOT NULL DEFAULT 0,
+                "Remark" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1,
+                "CreateBy" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL DEFAULT '',
+                "LUBy" TEXT NULL,
+                "UpdatedAt" TEXT NULL
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "TempContractParties" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_TempContractParties" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "TempContractId" INTEGER NOT NULL,
+                "TContractCode" TEXT NOT NULL DEFAULT '',
+                "PartyCode" TEXT NOT NULL DEFAULT 'PARTY_A',
+                "CustomerCodeSys" TEXT NULL,
+                "CustomerCode" TEXT NULL,
+                "CustomerName" TEXT NULL,
+                "MST" TEXT NULL,
+                "CustomerAddress" TEXT NULL,
+                "CustomerEmail" TEXT NULL,
+                "CustomerPhoneNo" TEXT NULL,
+                "CustomerWebsite" TEXT NULL,
+                "BankAccountNo" TEXT NULL,
+                "BankCode" TEXT NULL,
+                "BankName" TEXT NULL,
+                "RepresentName" TEXT NULL,
+                "RepresentPosition" TEXT NULL,
+                "Description" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "TempContractUsers" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_TempContractUsers" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "TempContractId" INTEGER NOT NULL,
+                "TContractCode" TEXT NOT NULL DEFAULT '',
+                "PartyCode" TEXT NOT NULL DEFAULT 'PARTY_A',
+                "Idx" INTEGER NOT NULL DEFAULT 1,
+                "UserCodeSysSign" TEXT NULL,
+                "UserCodeSign" TEXT NULL,
+                "UserNameSign" TEXT NOT NULL DEFAULT '',
+                "UserEmail" TEXT NULL,
+                "UserPhone" TEXT NULL,
+                "UserZalo" TEXT NULL,
+                "AccessKey" TEXT NULL,
+                "SignDetailJson" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "TempContractElements" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_TempContractElements" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "TempContractId" INTEGER NOT NULL,
+                "TContractCode" TEXT NOT NULL DEFAULT '',
+                "ElementId" TEXT NOT NULL DEFAULT '',
+                "SignByCode" TEXT NULL,
+                "DataType" TEXT NULL,
+                "ElementType" TEXT NOT NULL DEFAULT 'DIGITAL',
+                "ParamContractCode" TEXT NULL,
+                "ElementCode" TEXT NULL,
+                "ElementName" TEXT NULL,
+                "ElementDes" TEXT NULL,
+                "ElementTypeValue" TEXT NULL,
+                "PageIdx" INTEGER NOT NULL DEFAULT 1,
+                "ElementX" TEXT NOT NULL DEFAULT '0',
+                "ElementY" TEXT NOT NULL DEFAULT '0',
+                "ElementWidth" TEXT NOT NULL DEFAULT '180',
+                "ElementHeight" TEXT NOT NULL DEFAULT '60',
+                "PageWidth" TEXT NOT NULL DEFAULT '595',
+                "PageHeight" TEXT NOT NULL DEFAULT '842',
+                "ElementImageName" TEXT NULL,
+                "FlagIsFilePath" TEXT NULL,
+                "SignTypeCTS" TEXT NULL,
+                "ElementJson" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "TempContractFiles" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_TempContractFiles" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "TempContractId" INTEGER NOT NULL,
+                "TContractCode" TEXT NOT NULL DEFAULT '',
+                "Idx" INTEGER NOT NULL DEFAULT 0,
+                "ContractFileName" TEXT NOT NULL DEFAULT '',
+                "ContractFilePath" TEXT NULL,
+                "ContractFileDesc" TEXT NULL,
+                "RefDocType" TEXT NULL,
+                "FlagPublic" INTEGER NOT NULL DEFAULT 1,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "ProductBoms" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ProductBoms" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "ParentProductId" INTEGER NOT NULL,
+                "ProductCodeParent" TEXT NOT NULL DEFAULT '',
+                "ComponentProductId" INTEGER NOT NULL,
+                "ProductCode" TEXT NOT NULL DEFAULT '',
+                "ProductCodeUser" TEXT NULL,
+                "ProductName" TEXT NULL,
+                "UnitCode" TEXT NULL,
+                "Qty" TEXT NOT NULL DEFAULT '1',
+                "UPBuy" TEXT NOT NULL DEFAULT '0',
+                "UPSell" TEXT NOT NULL DEFAULT '0',
+                "FlagActive" INTEGER NOT NULL DEFAULT 1,
+                "CreateBy" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL DEFAULT '',
+                "LUBy" TEXT NULL,
+                "UpdatedAt" TEXT NULL
+            );
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_TempContracts_OrgId_TContractCode\" ON \"TempContracts\" (\"OrgId\", \"TContractCode\");",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON \"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\");"
         };
         foreach (var ddl in createTables)
         {
@@ -1516,7 +1784,8 @@ public static class Seeder
             "ContractAttributes", "ContractCheckers", "ContractUserAccesses", "ContractSendHists", "FinishedContractReasons",
             "ProductTypeMasters", "ProductGroups", "ProductBrands", "VatRates", "ProductAttributes", "ProductDynamicFields",
             "Products", "ProductImages", "ProductFiles", "ProductAttributeValues",
-            "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers"
+            "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers",
+            "TempContracts", "TempContractParties", "TempContractUsers", "TempContractElements", "TempContractFiles", "ProductBoms"
         };
         var sql = new List<string>
         {
@@ -1552,7 +1821,16 @@ public static class Seeder
             "CREATE TABLE IF NOT EXISTS minicontract.\"Customers\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NetworkID\" text NULL, \"CustomerCodeSys\" text NOT NULL DEFAULT '', \"CustomerCode\" text NOT NULL DEFAULT '', \"CustomerType\" text NULL, \"CustomerTypeName\" text NULL, \"CustomerGrpCode\" text NULL, \"CustomerGrpName\" text NULL, \"CustomerSourceCode\" text NULL, \"CustomerSourceName\" text NULL, \"CustomerName\" text NOT NULL DEFAULT '', \"CustomerNameEN\" text NULL, \"CustomerGender\" text NULL, \"CustomerPhoneNo\" text NULL, \"CustomerMobilePhone\" text NULL, \"CustomerAddress\" text NULL, \"CustomerEmail\" text NULL, \"CustomerDateOfBirth\" timestamp NULL, \"ProvinceCode\" text NULL, \"ProvinceName\" text NULL, \"DistrictCode\" text NULL, \"DistrictName\" text NULL, \"WardCode\" text NULL, \"WardName\" text NULL, \"AreaCode\" text NULL, \"AreaName\" text NULL, \"GovIDType\" text NULL, \"GovIDCardNo\" text NULL, \"TaxCode\" text NULL, \"MST\" text NULL, \"BankCode\" text NULL, \"BankName\" text NULL, \"BankAccountNo\" text NULL, \"RepresentName\" text NULL, \"RepresentPosition\" text NULL, \"UserCodeOwner\" text NULL, \"ContactName\" text NULL, \"ContactPhone\" text NULL, \"ContactEmail\" text NULL, \"Fax\" text NULL, \"Facebook\" text NULL, \"InvoiceCustomerName\" text NULL, \"InvoiceCustomerAddress\" text NULL, \"InvoiceOrgName\" text NULL, \"InvoiceEmailSend\" text NULL, \"FlagDealer\" boolean NOT NULL DEFAULT false, \"FlagSupplier\" boolean NOT NULL DEFAULT false, \"FlagEndUser\" boolean NOT NULL DEFAULT false, \"FlagShipper\" boolean NOT NULL DEFAULT false, \"FlagBank\" boolean NOT NULL DEFAULT false, \"FlagInsurrance\" boolean NOT NULL DEFAULT false, \"FlagActive\" boolean NOT NULL DEFAULT true, \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Customers_OrgId_CustomerCode\" ON minicontract.\"Customers\" (\"OrgId\", \"CustomerCode\")",
             "CREATE TABLE IF NOT EXISTS minicontract.\"SysUsers\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NetworkID\" text NULL, \"UserCode\" text NOT NULL DEFAULT '', \"UserName\" text NOT NULL DEFAULT '', \"UserPasswordHash\" text NOT NULL DEFAULT '', \"PhoneNo\" text NULL, \"EMail\" text NULL, \"MST\" text NULL, \"OrganCode\" text NULL, \"DepartmentCode\" text NULL, \"DepartmentName\" text NULL, \"Position\" text NULL, \"UserType\" text NOT NULL DEFAULT 'User', \"Avatar\" text NULL, \"UUID\" text NULL, \"FlagDLAdmin\" boolean NOT NULL DEFAULT false, \"FlagSysAdmin\" boolean NOT NULL DEFAULT false, \"FlagNNTAdmin\" boolean NOT NULL DEFAULT false, \"FlagViewOrgCreate\" boolean NOT NULL DEFAULT true, \"FlagViewOtherOrgCreate\" boolean NOT NULL DEFAULT true, \"FlagActive\" boolean NOT NULL DEFAULT true, \"ACId\" text NULL, \"ACLanguage\" text NULL, \"ACTimeZone\" text NULL, \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysUsers_OrgId_UserCode\" ON minicontract.\"SysUsers\" (\"OrgId\", \"UserCode\")"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysUsers_OrgId_UserCode\" ON minicontract.\"SysUsers\" (\"OrgId\", \"UserCode\")",
+            // Wave 5 — Mẫu hợp đồng (Contract_TempContract) & Thành phần hàng hóa (Prd_BOM)
+            "CREATE TABLE IF NOT EXISTS minicontract.\"TempContracts\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"OrgCode\" text NULL, \"ContractType\" text NULL, \"TypeId\" integer NULL, \"TContracName\" text NOT NULL DEFAULT '', \"ContractName\" text NULL, \"TContractBody\" text NULL, \"TContractFileName\" text NULL, \"TContractFilePath\" text NULL, \"TContractFileVersion\" text NULL, \"FlagIsFilePath\" boolean NOT NULL DEFAULT true, \"FlagCreatePartnerSignFirst\" boolean NOT NULL DEFAULT false, \"FlagCheckOrderSign\" boolean NOT NULL DEFAULT false, \"FlagSysGenAccessKey\" boolean NOT NULL DEFAULT false, \"Remark\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_TempContracts_OrgId_TContractCode\" ON minicontract.\"TempContracts\" (\"OrgId\", \"TContractCode\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"TempContractParties\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempContractId\" integer NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"PartyCode\" text NOT NULL DEFAULT 'PARTY_A', \"CustomerCodeSys\" text NULL, \"CustomerCode\" text NULL, \"CustomerName\" text NULL, \"MST\" text NULL, \"CustomerAddress\" text NULL, \"CustomerEmail\" text NULL, \"CustomerPhoneNo\" text NULL, \"CustomerWebsite\" text NULL, \"BankAccountNo\" text NULL, \"BankCode\" text NULL, \"BankName\" text NULL, \"RepresentName\" text NULL, \"RepresentPosition\" text NULL, \"Description\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"TempContractUsers\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempContractId\" integer NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"PartyCode\" text NOT NULL DEFAULT 'PARTY_A', \"Idx\" integer NOT NULL DEFAULT 1, \"UserCodeSysSign\" text NULL, \"UserCodeSign\" text NULL, \"UserNameSign\" text NOT NULL DEFAULT '', \"UserEmail\" text NULL, \"UserPhone\" text NULL, \"UserZalo\" text NULL, \"AccessKey\" text NULL, \"SignDetailJson\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"TempContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempContractId\" integer NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"ElementId\" text NOT NULL DEFAULT '', \"SignByCode\" text NULL, \"DataType\" text NULL, \"ElementType\" text NOT NULL DEFAULT 'DIGITAL', \"ParamContractCode\" text NULL, \"ElementCode\" text NULL, \"ElementName\" text NULL, \"ElementDes\" text NULL, \"ElementTypeValue\" text NULL, \"PageIdx\" integer NOT NULL DEFAULT 1, \"ElementX\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementY\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementWidth\" numeric(10,2) NOT NULL DEFAULT 180, \"ElementHeight\" numeric(10,2) NOT NULL DEFAULT 60, \"PageWidth\" numeric(10,2) NOT NULL DEFAULT 595, \"PageHeight\" numeric(10,2) NOT NULL DEFAULT 842, \"ElementImageName\" text NULL, \"FlagIsFilePath\" text NULL, \"SignTypeCTS\" text NULL, \"ElementJson\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"TempContractFiles\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempContractId\" integer NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"Idx\" integer NOT NULL DEFAULT 0, \"ContractFileName\" text NOT NULL DEFAULT '', \"ContractFilePath\" text NULL, \"ContractFileDesc\" text NULL, \"RefDocType\" text NULL, \"FlagPublic\" boolean NOT NULL DEFAULT true, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductBoms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParentProductId\" integer NOT NULL, \"ProductCodeParent\" text NOT NULL DEFAULT '', \"ComponentProductId\" integer NOT NULL, \"ProductCode\" text NOT NULL DEFAULT '', \"ProductCodeUser\" text NULL, \"ProductName\" text NULL, \"UnitCode\" text NULL, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UPBuy\" numeric(18,2) NOT NULL DEFAULT 0, \"UPSell\" numeric(18,2) NOT NULL DEFAULT 0, \"FlagActive\" boolean NOT NULL DEFAULT true, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON minicontract.\"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\")"
         };
         foreach (var t in tables)
             sql.Add($"ALTER TABLE minicontract.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");

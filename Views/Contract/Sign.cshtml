@@ -49,7 +49,7 @@
 </div>
 
 <!-- Hidden metadata chuẩn Contract_Contract/Sign.cshtml & SignPage.cshtml -->
-<div class="d-none" id="meta-sign-page">
+<div class="d-none" id="meta-sign-page" data-force-otp="@(c.FlagCheckOTP ? "true" : "false")">
     <input type="hidden" name="ContractCode" value="@c.Code" />
     <input type="hidden" name="ContractNo" value="@c.ContractNo" />
     <input type="hidden" name="SignType" value="@c.SignType" />
@@ -292,7 +292,8 @@
 
 @section Scripts {
 <script>
-    var forceOtp = @(c.FlagCheckOTP ? "true" : "false");
+    var metaSign = document.getElementById('meta-sign-page');
+    var forceOtp = metaSign && metaSign.dataset.forceOtp === 'true';
     function toggleSignOtp() {
         var m = document.getElementById('selSignMethod');
         var box = document.getElementById('boxSignOtp');

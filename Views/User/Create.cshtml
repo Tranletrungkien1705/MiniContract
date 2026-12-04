@@ -1,0 +1,187 @@
+@model SysUserUpsertInput
+@{
+    ViewData["Title"] = "Tạo mới Người dùng";
+    var branches = ViewBag.Branches as List<OrgBranch> ?? [];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Tạo mới Người dùng hệ thống
+            <small class="text-muted fw-normal fs-6">(port 1:1 Sys_User/Create.cshtml — Sys_User)</small>
+        </h1>
+        <div class="small text-muted">Khai báo tài khoản, chi nhánh trực thuộc, ngôn ngữ/múi giờ và phân quyền QLHĐ đi/đến</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-primary" onclick="submitUserCreate()"><i class="bi bi-save me-1"></i>Lưu</button>
+        <a href="/User" class="btn btn-sm btn-outline-secondary">Quay lại danh sách</a>
+    </div>
+</div>
+
+<form asp-action="Create" method="post" id="frmUserCreate">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnView" value="Create" />
+
+    <div class="card">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-lg-3 text-center">
+                    <div class="border rounded p-3 bg-light">
+                        <i class="bi bi-person-circle display-3 text-secondary"></i>
+                        <div class="mt-2 text-start">
+                            <label class="form-label small fw-semibold">Ảnh đại diện (Avatar URL)</label>
+                            <input name="Avatar" value="@Model.Avatar" class="form-control form-control-sm" placeholder="/images/avatar.png" />
+                        </div>
+                        <div class="mt-2 text-start">
+                            <label class="form-label small fw-semibold">User ID SSO (ACId)</label>
+                            <input name="ACId" value="@Model.ACId" class="form-control form-control-sm" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Họ tên (UserName) *</label>
+                        <input name="UserName" value="@Model.UserName" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Mã người dùng / Email đăng nhập (UserCode) *</label>
+                        <input name="UserCode" id="inpCreateUserCode" value="@Model.UserCode" class="form-control form-control-sm" required onblur="checkCreateUserExist()" />
+                        <div id="msgUserCodeExist" class="small text-danger d-none mt-1">Mã người dùng này đã tồn tại!</div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">Email liên hệ</label><input type="email" name="EMail" id="inpCreateUserEmail" value="@Model.EMail" class="form-control form-control-sm" /></div>
+                        <div class="col-6"><label class="form-label small fw-semibold">Điện thoại (PhoneNo)</label><input name="PhoneNo" value="@Model.PhoneNo" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">Mật khẩu *</label><input type="password" name="Password" id="inpCreatePwd" class="form-control form-control-sm" required minlength="6" /></div>
+                        <div class="col-6"><label class="form-label small fw-semibold">Nhập lại mật khẩu *</label><input type="password" name="confirmPassword" id="inpCreatePwdConfirm" class="form-control form-control-sm" required minlength="6" /></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Ngôn ngữ (ACLanguage)</label>
+                            <select name="ACLanguage" class="form-select form-select-sm">
+                                <option value="vi" selected="@((Model.ACLanguage ?? "vi") == "vi")">Tiếng Việt</option>
+                                <option value="en" selected="@(Model.ACLanguage == "en")">English</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Múi giờ (ACTimeZone)</label>
+                            <select name="ACTimeZone" class="form-select form-select-sm">
+                                @for (int tz = -12; tz <= 12; tz++)
+                                {
+                                    var tzStr = tz.ToString();
+                                    <option value="@tzStr" selected="@((Model.ACTimeZone ?? "7") == tzStr)">UTC @(tz > 0 ? $"+{tz}" : tzStr)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Chi nhánh (MST)</label>
+                            <select name="MST" class="form-select form-select-sm">
+                                <option value="">-- Chọn chi nhánh --</option>
+                                @foreach (var b in branches)
+                                {
+                                    <option value="@b.MST" selected="@(Model.MST == b.MST)">@b.MST — @b.NNTShortName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Loại người dùng (UserType)</label>
+                            <select name="UserType" class="form-select form-select-sm">
+                                <option value="User" selected="@((Model.UserType ?? "User") == "User")">User</option>
+                                <option value="Manager" selected="@(Model.UserType == "Manager")">Manager</option>
+                                <option value="Admin" selected="@(Model.UserType == "Admin")">Admin</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small fw-semibold">Mã phòng ban</label><input name="DepartmentCode" value="@Model.DepartmentCode" class="form-control form-control-sm" /></div>
+                        <div class="col-4"><label class="form-label small fw-semibold">Tên phòng ban</label><input name="DepartmentName" value="@Model.DepartmentName" class="form-control form-control-sm" /></div>
+                        <div class="col-4"><label class="form-label small fw-semibold">Chức vụ (Position)</label><input name="Position" value="@Model.Position" class="form-control form-control-sm" /></div>
+                    </div>
+
+                    <div class="border rounded p-2 mb-2 bg-light small">
+                        <div class="fw-semibold mb-1">Phân quyền chức năng</div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-check-label">
+                                    <input type="checkbox" class="form-check-input me-1" name="FlagViewOrgCreate" value="true" checked="@(Model.FlagViewOrgCreate ?? true)" />
+                                    <input type="hidden" name="FlagViewOrgCreate" value="false" />
+                                    QLHĐ đi
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-check-label">
+                                    <input type="checkbox" class="form-check-input me-1" name="FlagViewOtherOrgCreate" value="true" checked="@(Model.FlagViewOtherOrgCreate ?? true)" />
+                                    <input type="hidden" name="FlagViewOtherOrgCreate" value="false" />
+                                    QLHĐ đến
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-check-label">
+                                    <input type="checkbox" class="form-check-input me-1" name="FlagSysAdmin" value="true" checked="@(Model.FlagSysAdmin == true)" />
+                                    <input type="hidden" name="FlagSysAdmin" value="false" />
+                                    QT hệ thống
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-check-label">
+                                    <input type="checkbox" class="form-check-input me-1" name="FlagNNTAdmin" value="true" checked="@(Model.FlagNNTAdmin == true)" />
+                                    <input type="hidden" name="FlagNNTAdmin" value="false" />
+                                    QT đơn vị
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-check-label">
+                                    <input type="checkbox" class="form-check-input me-1" name="FlagDLAdmin" value="true" checked="@(Model.FlagDLAdmin == true)" />
+                                    <input type="hidden" name="FlagDLAdmin" value="false" />
+                                    QT đại lý
+                                </label>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-check-label">
+                                    <input type="checkbox" class="form-check-input me-1" name="FlagActive" value="true" checked="@(Model.FlagActive ?? true)" />
+                                    <input type="hidden" name="FlagActive" value="false" />
+                                    Đang hoạt động
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="form-label small fw-semibold">Ghi chú (Remark)</label>
+                        <textarea name="Remark" rows="2" class="form-control form-control-sm">@Model.Remark</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    async function checkCreateUserExist() {
+        var code = (document.getElementById('inpCreateUserCode').value || '').trim();
+        var msg = document.getElementById('msgUserCodeExist');
+        if (!code) { msg.classList.add('d-none'); return; }
+        var emailInp = document.getElementById('inpCreateUserEmail');
+        if (emailInp && !emailInp.value && code.indexOf('@@') > 0) emailInp.value = code;
+        var res = await fetch('/User/CheckUserExist?userCode=' + encodeURIComponent(code));
+        if (!res.ok) return;
+        var data = await res.json();
+        msg.classList.toggle('d-none', !data.exists);
+    }
+    function submitUserCreate() {
+        var p1 = document.getElementById('inpCreatePwd').value;
+        var p2 = document.getElementById('inpCreatePwdConfirm').value;
+        if (p1 !== p2) { alert('Mật khẩu nhập lại không khớp.'); return; }
+        var frm = document.getElementById('frmUserCreate');
+        if (frm.reportValidity()) frm.submit();
+    }
+</script>
+}

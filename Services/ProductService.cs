@@ -185,6 +185,19 @@ public class ProductPatchInput
     public List<ProductFileInput>? Files { get; set; }
 }
 
+public class ProductBomItemInput
+{
+    public int ComponentProductId { get; set; }
+    public string? ProductCode { get; set; }
+    public decimal Qty { get; set; } = 1m;
+}
+
+public record ProductBomVm(
+    Product ParentProduct,
+    List<ProductBom> Items,
+    decimal TotalBuyAmount,
+    decimal TotalSellAmount);
+
 public interface IProductService
 {
     Task<ProductLookupsVm> GetLookupsAsync();
@@ -207,6 +220,11 @@ public interface IProductService
 
     Task<byte[]> ExportCsvAsync(ProductSearchFilter filter);
     byte[] ExportTemplateCsv();
+
+    // Wave 5 — Thành phần hàng hóa (Mst_Product/ProductIngredient.cshtml — Prd_BOM)
+    Task<ProductBomVm?> GetBomAsync(int parentProductId);
+    Task<(bool ok, string msg, ProductBomVm? data)> SaveBomAsync(int parentProductId, List<ProductBomItemInput> items, string actor = "web");
+    Task<List<Product>> SearchBomComponentsAsync(int excludeProductId, string? keyword, string? productGrpCode = null, string? types = null);
 }
 
 public class ProductService(AppDbContext db) : IProductService
@@ -1081,4 +1099,129 @@ public class ProductService(AppDbContext db) : IProductService
     }
 
     private static string Csv(string v) => $"\"{v.Replace("\"", "\"\"")}\"";
+
+    // ── Wave 5: Thành phần hàng hóa (Prd_BOM) ────────────────────────
+    public async Task<ProductBomVm?> GetBomAsync(int parentProductId)
+    {
+        var parent = await db.Products.FirstOrDefaultAsync(x => x.Id == parentProductId);
+        if (parent == null) return null;
+
+        var items = await db.ProductBoms
+            .Where(x => x.ParentProductId == parentProductId && x.FlagActive)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        var totalBuy = items.Sum(x => x.Qty * x.UPBuy);
+        var totalSell = items.Sum(x => x.Qty * x.UPSell);
+        return new ProductBomVm(parent, items, totalBuy, totalSell);
+    }
+
+    public async Task<(bool ok, string msg, ProductBomVm? data)> SaveBomAsync(
+        int parentProductId,
+        List<ProductBomItemInput> items,
+        string actor = "web")
+    {
+        var parent = await db.Products.FirstOrDefaultAsync(x => x.Id == parentProductId);
+        if (parent == null) return (false, "Không tìm thấy hàng hóa cha.", null);
+
+        var list = items ?? [];
+        var seenIds = new HashSet<int>();
+        var resolved = new List<(Product Comp, decimal Qty)>();
+
+        foreach (var it in list)
+        {
+            if (it.Qty <= 0)
+                return (false, "Số lượng thành phần BOM phải lớn hơn 0.", null);
+
+            Product? comp = null;
+            if (it.ComponentProductId > 0)
+                comp = await db.Products.FirstOrDefaultAsync(x => x.Id == it.ComponentProductId);
+            else if (!string.IsNullOrWhiteSpace(it.ProductCode))
+            {
+                var code = it.ProductCode.Trim();
+                comp = await db.Products.FirstOrDefaultAsync(x => x.ProductCode == code);
+            }
+            if (comp == null)
+                return (false, $"Không tìm thấy hàng hóa thành phần (ID={it.ComponentProductId}, Code='{it.ProductCode}').", null);
+
+            if (comp.Id == parent.Id)
+                return (false, $"Không thể thêm chính hàng hóa '{comp.ProductCodeUser}' vào thành phần của chính nó.", null);
+
+            if (!seenIds.Add(comp.Id))
+                return (false, $"Hàng hóa thành phần '{comp.ProductName}' bị trùng lặp trong danh sách BOM.", null);
+
+            resolved.Add((comp, it.Qty));
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var oldRows = await db.ProductBoms.Where(x => x.ParentProductId == parentProductId).ToListAsync();
+            db.ProductBoms.RemoveRange(oldRows);
+
+            var cleanActor = string.IsNullOrWhiteSpace(actor) ? "web" : actor.Trim();
+            foreach (var (comp, qty) in resolved)
+            {
+                db.ProductBoms.Add(new ProductBom
+                {
+                    ParentProductId = parent.Id,
+                    ProductCodeParent = parent.ProductCode,
+                    ComponentProductId = comp.Id,
+                    ProductCode = comp.ProductCode,
+                    ProductCodeUser = comp.ProductCodeUser,
+                    ProductName = comp.ProductName,
+                    UnitCode = comp.UnitCode,
+                    Qty = qty,
+                    UPBuy = comp.UPBuy,
+                    UPSell = comp.UPSell,
+                    FlagActive = true,
+                    CreateBy = cleanActor,
+                    CreatedAt = DateTime.Now,
+                    LUBy = cleanActor,
+                    UpdatedAt = DateTime.Now
+                });
+            }
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            var vm = await GetBomAsync(parentProductId);
+            return (true, $"Đã lưu {resolved.Count} thành phần BOM cho '{parent.ProductName}'.", vm);
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            return (false, ex.Message, null);
+        }
+    }
+
+    public async Task<List<Product>> SearchBomComponentsAsync(
+        int excludeProductId,
+        string? keyword,
+        string? productGrpCode = null,
+        string? types = null)
+    {
+        var query = db.Products.Where(x => x.Id != excludeProductId && x.FlagActive);
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var pat = $"%{keyword.Trim()}%";
+            query = query.Where(x =>
+                EF.Functions.Like(x.ProductCode, pat) ||
+                EF.Functions.Like(x.ProductCodeUser, pat) ||
+                EF.Functions.Like(x.ProductName, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(productGrpCode))
+        {
+            var g = productGrpCode.Trim();
+            query = query.Where(x => x.ProductGrpCode == g);
+        }
+        if (!string.IsNullOrWhiteSpace(types))
+        {
+            var list = types.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => x.ToUpperInvariant()).ToList();
+            if (list.Count > 0)
+                query = query.Where(x => list.Contains(x.ProductType.ToUpper()));
+        }
+        return await query.OrderBy(x => x.ProductName).Take(50).ToListAsync();
+    }
 }

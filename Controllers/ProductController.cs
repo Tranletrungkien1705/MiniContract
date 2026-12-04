@@ -203,6 +203,49 @@ public class ProductController(IProductService svc) : Controller
         return ok ? Json(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
     }
 
+    // ── Màn 10 Wave 5: Mst_Product/ProductIngredient.cshtml (Prd_BOM) ─
+    [HttpGet("/Product/ProductIngredient/{id:int?}")]
+    [HttpGet("/Mst_Product/ProductIngredient/{id:int?}")]
+    public async Task<IActionResult> ProductIngredient(int? id)
+    {
+        int targetId = id ?? 0;
+        if (targetId <= 0)
+        {
+            var all = await svc.SearchAsync(new ProductSearchFilter { Page = 0, PageSize = 50 });
+            var preferred = all.Items.FirstOrDefault(r => string.Equals(r.Product.ProductType, "COMBO", StringComparison.OrdinalIgnoreCase))
+                ?? all.Items.FirstOrDefault();
+            if (preferred == null) return NotFound();
+            targetId = preferred.Product.Id;
+        }
+        var vm = await svc.GetBomAsync(targetId);
+        if (vm == null) return NotFound();
+        ViewBag.Lookups = await svc.GetLookupsAsync();
+        ViewBag.CandidateProducts = await svc.SearchBomComponentsAsync(targetId, null);
+        ViewBag.AllParents = (await svc.SearchAsync(new ProductSearchFilter { Page = 0, PageSize = 100 })).Items.Select(x => x.Product).ToList();
+        return View("ProductIngredient", vm);
+    }
+
+    [HttpPost("/Product/ProductIngredient/{id:int}")]
+    [HttpPost("/Mst_Product/ProductIngredient/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProductIngredient(int id, List<ProductBomItemInput>? items)
+    {
+        var (ok, msg, _) = await svc.SaveBomAsync(id, items ?? [], "web");
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(ProductIngredient), new { id });
+    }
+
+    [HttpGet("/Product/SearchBomComponents")]
+    public async Task<IActionResult> SearchBomComponents(int excludeId, string? keyword, string? productGrpCode, string? types)
+    {
+        var rows = await svc.SearchBomComponentsAsync(excludeId, keyword, productGrpCode, types);
+        return Json(rows.Select(p => new
+        {
+            p.Id, p.ProductCode, p.ProductCodeUser, p.ProductName, p.ProductType,
+            p.ProductGrpCode, p.BrandCode, p.UnitCode, p.UPBuy, p.UPSell, p.FlagBuy, p.FlagSell
+        }));
+    }
+
     private static ProductSearchFilter BuildFilter(
         string? keyword, string? productGrpCode, string? types, string? flagActive,
         string? attrCode, string? attrValue, int page, int pageSize)

@@ -1,0 +1,178 @@
+@model OrgBranchUpsertInput
+@{
+    ViewData["Title"] = "Tạo mới Chi nhánh";
+    var branches = ViewBag.Branches as List<OrgBranch> ?? [];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Tạo mới Chi nhánh / Đơn vị
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_Organization/Create.cshtml — Mst_NNT &amp; Mst_OrgSignConfig)</small>
+        </h1>
+        <div class="small text-muted">Khai báo thông tin chi nhánh (Mst_NNT) và cấu hình chữ ký số ban đầu (Mst_OrgSignConfig)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('frmOrgCreate').requestSubmit()"><i class="bi bi-save me-1"></i>Lưu chi nhánh</button>
+        <a href="/Org" class="btn btn-sm btn-outline-secondary">Quay lại danh sách</a>
+    </div>
+</div>
+
+<form asp-action="CreateBranch" method="post" id="frmOrgCreate">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnView" value="Create" />
+
+    <div class="card mb-3">
+        <div class="card-header bg-white fw-bold">1. Thông tin Chi nhánh / Đơn vị nộp thuế (Mst_NNT)</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-lg-4">
+                    <div class="mb-2"><label class="form-label small fw-semibold">Mã chi nhánh (OrgCode)</label><input name="OrgCode" value="@Model.OrgCode" class="form-control form-control-sm" placeholder="Mặc định dùng MST nếu để trống" /></div>
+                    <div class="mb-2"><label class="form-label small fw-semibold">Tên đơn vị / Chi nhánh (NNTFullName) *</label><textarea name="NNTFullName" rows="2" class="form-control form-control-sm" required>@Model.NNTFullName</textarea></div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">MST *</label><input name="MST" id="inpCreateOrgMst" value="@Model.MST" class="form-control form-control-sm" required placeholder="10 hoặc 10-3 số" /></div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Đơn vị cấp trên</label>
+                            <select name="MSTParent" class="form-select form-select-sm">
+                                <option value="">-- Đơn vị độc lập --</option>
+                                @foreach (var b in branches)
+                                {
+                                    <option value="@b.MST" selected="@(Model.MSTParent == b.MST)">@b.MST — @b.NNTShortName</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">Tên viết tắt</label><input name="NNTShortName" value="@Model.NNTShortName" class="form-control form-control-sm" /></div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Loại tổ chức (BizType)</label>
+                            <select name="BizType" class="form-select form-select-sm">
+                                <option value="DN" selected="@((Model.BizType ?? "DN") == "DN")">Doanh nghiệp</option>
+                                <option value="CN" selected="@(Model.BizType == "CN")">Chi nhánh</option>
+                                <option value="HKD" selected="@(Model.BizType == "HKD")">Hộ kinh doanh</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">Lĩnh vực (BizFieldCode)</label><input name="BizFieldCode" value="@Model.BizFieldCode" class="form-control form-control-sm" /></div>
+                        <div class="col-6"><label class="form-label small fw-semibold">Quy mô (BizSizeCode)</label><input name="BizSizeCode" value="@Model.BizSizeCode" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="mb-2"><label class="form-label small fw-semibold">Địa chỉ (NNTAddress) *</label><input name="NNTAddress" value="@Model.NNTAddress" class="form-control form-control-sm" required /></div>
+                    <div class="mb-2"><label class="form-label small fw-semibold">Website</label><input name="Website" value="@Model.Website" class="form-control form-control-sm" /></div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small fw-semibold">Mã tỉnh</label><input name="ProvinceCode" value="@Model.ProvinceCode" class="form-control form-control-sm" /></div>
+                        <div class="col-8"><label class="form-label small fw-semibold">Tỉnh/Thành</label><input name="ProvinceName" value="@Model.ProvinceName" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small fw-semibold">Mã quận</label><input name="DistrictCode" value="@Model.DistrictCode" class="form-control form-control-sm" /></div>
+                        <div class="col-8"><label class="form-label small fw-semibold">Quận/Huyện</label><input name="DistrictName" value="@Model.DistrictName" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small fw-semibold">Mã vùng</label><input name="AreaCode" value="@Model.AreaCode" class="form-control form-control-sm" /></div>
+                        <div class="col-8"><label class="form-label small fw-semibold">Vùng thị trường</label><input name="AreaName" value="@Model.AreaName" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">ĐT di động</label><input name="NNTMobile" value="@Model.NNTMobile" class="form-control form-control-sm" /></div>
+                        <div class="col-6"><label class="form-label small fw-semibold">ĐT cố định</label><input name="NNTPhone" value="@Model.NNTPhone" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="mb-2"><label class="form-label small fw-semibold">Người liên hệ (ContactName) *</label><input name="ContactName" value="@Model.ContactName" class="form-control form-control-sm" required /></div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-5"><label class="form-label small fw-semibold">ĐT liên hệ</label><input name="ContactPhone" value="@Model.ContactPhone" class="form-control form-control-sm" /></div>
+                        <div class="col-7"><label class="form-label small fw-semibold">Email liên hệ *</label><input name="ContactEmail" type="email" value="@Model.ContactEmail" class="form-control form-control-sm" required /></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Loại CKS mặc định (SignType)</label>
+                        <select name="SignType" id="selCreateSignType" class="form-select form-select-sm">
+                            <option value="USBTOKEN" selected="@((Model.SignType ?? "USBTOKEN") == "USBTOKEN")">USBTOKEN</option>
+                            <option value="SERVER" selected="@(Model.SignType == "SERVER")">SERVER (HSM/PFX)</option>
+                            <option value="REMOTE" selected="@(Model.SignType == "REMOTE")">REMOTE (Remote Signing)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="row g-2 mb-2">
+                        <div class="col-5"><label class="form-label small fw-semibold">Fax</label><input name="NNTFax" value="@Model.NNTFax" class="form-control form-control-sm" /></div>
+                        <div class="col-7"><label class="form-label small fw-semibold">Số tài khoản</label><input name="AccNo" value="@Model.AccNo" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">Chủ tài khoản</label><input name="AccHolder" value="@Model.AccHolder" class="form-control form-control-sm" /></div>
+                        <div class="col-6"><label class="form-label small fw-semibold">Ngân hàng</label><input name="BankName" value="@Model.BankName" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-semibold">Người đại diện *</label><input name="PresentBy" value="@Model.PresentBy" class="form-control form-control-sm" required /></div>
+                        <div class="col-6"><label class="form-label small fw-semibold">Chức vụ</label><input name="NNTPosition" value="@Model.NNTPosition" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Loại giấy tờ</label>
+                            <select name="PresentIDType" class="form-select form-select-sm">
+                                <option value="CCCD" selected="@((Model.PresentIDType ?? "CCCD") == "CCCD")">CCCD</option>
+                                <option value="CMND" selected="@(Model.PresentIDType == "CMND")">CMND</option>
+                                <option value="HC" selected="@(Model.PresentIDType == "HC")">Hộ chiếu</option>
+                            </select>
+                        </div>
+                        <div class="col-4"><label class="form-label small fw-semibold">Số giấy tờ</label><input name="PresentIDNo" value="@Model.PresentIDNo" class="form-control form-control-sm" /></div>
+                        <div class="col-4"><label class="form-label small fw-semibold">CQT quản lý</label><input name="GovTaxID" value="@Model.GovTaxID" class="form-control form-control-sm" /></div>
+                    </div>
+                    <div class="mb-2"><label class="form-label small fw-semibold">Ghi chú (Remark)</label><input name="Remark" value="@Model.Remark" class="form-control form-control-sm" /></div>
+                    <div class="form-check small mt-2">
+                        <input type="checkbox" class="form-check-input" id="chkOrgCreateActive" name="FlagActive" value="true" checked="@(Model.FlagActive ?? true)" />
+                        <input type="hidden" name="FlagActive" value="false" />
+                        <label class="form-check-label fw-semibold" for="chkOrgCreateActive">Chi nhánh đang hoạt động (FlagActive)</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+            <span>2. Cấu hình Chữ ký số ban đầu (Mst_OrgSignConfig — tùy chọn)</span>
+            <button type="button" class="btn btn-sm btn-outline-info" onclick="checkCertCreate()">Kiểm tra chứng thư</button>
+        </div>
+        <div class="card-body">
+            <div class="row g-2">
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Loại ký CKS</label>
+                    <select name="initSignConfig.SignType" id="inpScType" class="form-select form-select-sm">
+                        <option value="USBTOKEN">USBTOKEN</option>
+                        <option value="SERVER">SERVER</option>
+                        <option value="REMOTE">REMOTE</option>
+                    </select>
+                </div>
+                <div class="col-md-3"><label class="form-label small fw-semibold">Số serial CTS (CANumber)</label><input name="initSignConfig.CANumber" id="inpScSerial" class="form-control form-control-sm" placeholder="VD: 5401-0001-9988" /></div>
+                <div class="col-md-3"><label class="form-label small fw-semibold">Tổ chức cấp (CAOrg)</label><input name="initSignConfig.CAOrg" id="inpScOrg" class="form-control form-control-sm" placeholder="VNPT-CA / Viettel-CA..." /></div>
+                <div class="col-md-2"><label class="form-label small fw-semibold">Hiệu lực từ</label><input type="date" name="initSignConfig.CAEffDTimeUTCStart" id="inpScStart" class="form-control form-control-sm" /></div>
+                <div class="col-md-2"><label class="form-label small fw-semibold">Hiệu lực đến</label><input type="date" name="initSignConfig.CAEffDTimeUTCEnd" id="inpScEnd" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">ServerSignFilePath (.pfx/.p12)</label><input name="initSignConfig.ServerSignFilePath" class="form-control form-control-sm" /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">Nhà cung cấp Remote (SupplierCode)</label><input name="initSignConfig.SupplierCode" class="form-control form-control-sm" placeholder="VNPT-SMARTCA..." /></div>
+                <div class="col-md-4"><label class="form-label small fw-semibold">RemoteSignAgreementUUID</label><input name="initSignConfig.RemoteSignAgreementUUID" class="form-control form-control-sm" /></div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    async function checkCertCreate() {
+        var mst = document.getElementById('inpCreateOrgMst').value;
+        var st = document.getElementById('inpScType').value;
+        var ca = document.getElementById('inpScSerial').value;
+        var res = await fetch('/api/v1/org-branches/check-cert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mst: mst, signType: st, caNumber: ca })
+        });
+        var data = await res.json();
+        if (!res.ok) { alert(data.message || data.error || 'Chứng thư không hợp lệ.'); return; }
+        document.getElementById('inpScSerial').value = data.caNumber || '';
+        document.getElementById('inpScOrg').value = data.caOrg || '';
+        if (data.caEffDTimeUTCStart) document.getElementById('inpScStart').value = String(data.caEffDTimeUTCStart).slice(0, 10);
+        if (data.caEffDTimeUTCEnd) document.getElementById('inpScEnd').value = String(data.caEffDTimeUTCEnd).slice(0, 10);
+    }
+</script>
+}

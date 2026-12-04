@@ -1,0 +1,86 @@
+@model SysUser
+@{
+    ViewData["Title"] = $"Chi tiết Người dùng {Model.UserCode}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Chi tiết Người dùng @Model.UserName
+            <small class="text-muted fw-normal fs-6">(port 1:1 Sys_User/Detail.cshtml — Sys_User)</small>
+        </h1>
+        <div class="small text-muted">
+            Mã đăng nhập: <code>@Model.UserCode</code>
+            · Loại: <span class="badge bg-info text-dark">@Model.UserType</span>
+            · Trạng thái: <span class="badge bg-@(Model.FlagActive ? "success" : "danger")">@(Model.FlagActive ? "Hoạt động" : "Đã khóa")</span>
+        </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/User/Update/@Model.Id" class="btn btn-sm btn-primary"><i class="bi bi-pencil me-1"></i>Chỉnh sửa</a>
+        <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalDetailPwd"><i class="bi bi-key me-1"></i>Đổi mật khẩu</button>
+        <a href="/User" class="btn btn-sm btn-outline-secondary">Danh sách</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="row g-3 small">
+            <div class="col-lg-3 text-center">
+                <div class="border rounded p-3 bg-light">
+                    <i class="bi bi-person-badge display-3 text-secondary"></i>
+                    <div class="fw-bold mt-2">@Model.UserName</div>
+                    <div class="text-muted"><code>@Model.UserCode</code></div>
+                    @if (!string.IsNullOrWhiteSpace(Model.ACId))
+                    {
+                        <div class="mt-1">SSO ID: <code>@Model.ACId</code></div>
+                    }
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <dl class="row mb-0">
+                    <dt class="col-5">Họ tên</dt><dd class="col-7">@Model.UserName</dd>
+                    <dt class="col-5">Email</dt><dd class="col-7">@(Model.EMail ?? "—")</dd>
+                    <dt class="col-5">Điện thoại</dt><dd class="col-7">@(Model.PhoneNo ?? "—")</dd>
+                    <dt class="col-5">Ngôn ngữ</dt><dd class="col-7">@(Model.ACLanguage == "en" ? "English" : "Tiếng Việt")</dd>
+                    <dt class="col-5">Múi giờ</dt><dd class="col-7">UTC @(Model.ACTimeZone ?? "7")</dd>
+                    <dt class="col-5">UUID</dt><dd class="col-7"><code>@(Model.UUID ?? "—")</code></dd>
+                </dl>
+            </div>
+            <div class="col-lg-5">
+                <dl class="row mb-2">
+                    <dt class="col-5">Chi nhánh (MST)</dt><dd class="col-7"><code>@(Model.MST ?? "—")</code></dd>
+                    <dt class="col-5">Phòng ban</dt><dd class="col-7">@(Model.DepartmentName ?? Model.DepartmentCode ?? "—")</dd>
+                    <dt class="col-5">Chức vụ</dt><dd class="col-7">@(Model.Position ?? "—")</dd>
+                    <dt class="col-5">Ghi chú</dt><dd class="col-7">@(Model.Remark ?? "—")</dd>
+                </dl>
+                <div class="border rounded p-2 bg-light">
+                    <div class="fw-semibold mb-1">Quyền hạn đang bật</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge bg-@(Model.FlagViewOrgCreate ? "success" : "secondary")">QLHĐ đi: @(Model.FlagViewOrgCreate ? "Có" : "Không")</span>
+                        <span class="badge bg-@(Model.FlagViewOtherOrgCreate ? "success" : "secondary")">QLHĐ đến: @(Model.FlagViewOtherOrgCreate ? "Có" : "Không")</span>
+                        <span class="badge bg-@(Model.FlagSysAdmin ? "primary" : "light text-dark border")">QT hệ thống: @(Model.FlagSysAdmin ? "Có" : "Không")</span>
+                        <span class="badge bg-@(Model.FlagNNTAdmin ? "primary" : "light text-dark border")">QT đơn vị: @(Model.FlagNNTAdmin ? "Có" : "Không")</span>
+                        <span class="badge bg-@(Model.FlagDLAdmin ? "primary" : "light text-dark border")">QT đại lý: @(Model.FlagDLAdmin ? "Có" : "Không")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDetailPwd" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <form asp-action="ChangePassword" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div class="modal-header"><h6 class="modal-title fw-bold">Đổi mật khẩu (@Model.UserCode)</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <div class="mb-2"><label class="form-label small fw-semibold">Mật khẩu mới *</label><input type="password" name="newPassword" class="form-control form-control-sm" required minlength="6" /></div>
+                    <div><label class="form-label small fw-semibold">Xác nhận mật khẩu *</label><input type="password" name="confirmPassword" class="form-control form-control-sm" required minlength="6" /></div>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-sm btn-primary">Cập nhật mật khẩu</button></div>
+            </form>
+        </div>
+    </div>
+</div>
