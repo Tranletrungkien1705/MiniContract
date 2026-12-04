@@ -1,0 +1,196 @@
+@model PagedResult<ContractType>
+@{
+    ViewData["Title"] = "Danh mục Loại hợp đồng (LoadData)";
+    var keyword = ViewBag.Keyword as string ?? "";
+    var contractType = ViewBag.ContractType as string ?? "";
+    var flagActive = ViewBag.FlagActive as string ?? "";
+    int start = Model.TotalCount == 0 ? 0 : Model.Page * Model.PageSize + 1;
+    int end = Math.Min((Model.Page + 1) * Model.PageSize, Model.TotalCount);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Danh mục Loại hợp đồng (LoadData)
+            <small class="text-muted fw-normal fs-6">(port 1:1 LoadMst_ContractType.cshtml — Mst_ContractType)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị @start-@end trong số @Model.TotalCount loại hợp đồng</div>
+    </div>
+    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createCtModal">
+        <i class="bi bi-plus-circle me-1"></i>Thêm loại HĐ
+    </button>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/LoadData/LoadMst_ContractType" class="row g-2 align-items-center">
+            <div class="col-md-3">
+                <input type="text" name="keyword" value="@keyword" class="form-control form-control-sm" placeholder="Mã / Tên / Mô tả loại HĐ..." />
+            </div>
+            <div class="col-md-2">
+                <select name="flagActive" class="form-select form-select-sm">
+                    <option value="">-- Trạng thái --</option>
+                    <option value="1" selected="@(flagActive == "1")">Active</option>
+                    <option value="0" selected="@(flagActive == "0")">Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select id="previewSelectCt" class="form-select form-select-sm" aria-label="Preview LoadMst_ContractType">
+                    <option value="">-- Preview &lt;select&gt; LoadMst_ContractType --</option>
+                    @foreach (var item in Model.Items)
+                    {
+                        var codeCur = item.Code ?? "";
+                        <option value="@codeCur" desc="@item.Name" selected="@(codeCur == contractType)">@item.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Tìm</button>
+                <a href="/LoadData/LoadMst_ContractType" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:105px" class="text-center">Thao tác</th>
+                        <th>Mã loại HĐ (ContractType)</th>
+                        <th>Tên loại HĐ (ContractTypeName)</th>
+                        <th>Mô tả</th>
+                        <th>NetworkID</th>
+                        <th class="text-center">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Không có dữ liệu loại hợp đồng.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-primary btn-edit-ct"
+                                                data-code="@(item.Code ?? "")"
+                                                data-name="@item.Name"
+                                                data-desc="@(item.Description ?? "")"
+                                                data-network="@(item.NetworkID ?? "")"
+                                                data-active="@(item.FlagActive ? "1" : "0")"
+                                                title="Sửa"><i class="bi bi-pencil"></i></button>
+                                        <button type="button" class="btn btn-outline-danger btn-del-ct"
+                                                data-code="@(item.Code ?? "")"
+                                                data-name="@item.Name"
+                                                title="Xóa"><i class="bi bi-trash"></i></button>
+                                    </div>
+                                </td>
+                                <td class="fw-semibold font-monospace">@item.Code</td>
+                                <td>@item.Name</td>
+                                <td class="text-muted small">@item.Description</td>
+                                <td class="font-monospace small">@item.NetworkID</td>
+                                <td class="text-center">
+                                    @if (item.FlagActive) { <span class="badge bg-success">Active</span> }
+                                    else { <span class="badge bg-secondary">Inactive</span> }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="mt-3 d-flex justify-content-end">
+                <ul class="pagination pagination-sm mb-0">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="/LoadData/LoadMst_ContractType?keyword=@Uri.EscapeDataString(keyword)&flagActive=@Uri.EscapeDataString(flagActive)&contractType=@Uri.EscapeDataString(contractType)&page=@p&recordcount=@Model.PageSize">@(p + 1)</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="createCtModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="/LoadData/Mst_ContractType_Create" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title">Thêm Loại hợp đồng</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="form-label small fw-semibold">Mã loại HĐ *</label><input name="ContractType" class="form-control form-control-sm" required /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Tên loại HĐ *</label><input name="ContractTypeName" class="form-control form-control-sm" required /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Mô tả</label><input name="Description" class="form-control form-control-sm" /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">NetworkID</label><input name="NetworkID" value="NET01" class="form-control form-control-sm" /></div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="FlagActive" id="createCtActive" value="true" checked />
+                    <input type="hidden" name="FlagActive" value="false" />
+                    <label class="form-check-label small" for="createCtActive">Hoạt động</label>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button><button type="submit" class="btn btn-sm btn-primary">Lưu</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="editCtModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="/LoadData/Mst_ContractType_Update" class="modal-content">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="contractType" id="editCtCodeHidden" />
+            <div class="modal-header"><h5 class="modal-title">Cập nhật Loại hợp đồng</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="form-label small fw-semibold">Mã loại HĐ</label><input id="editCtCode" class="form-control form-control-sm" readonly /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Tên loại HĐ *</label><input name="ContractTypeName" id="editCtName" class="form-control form-control-sm" required /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Mô tả</label><input name="Description" id="editCtDesc" class="form-control form-control-sm" /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">NetworkID</label><input name="NetworkID" id="editCtNet" class="form-control form-control-sm" /></div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="FlagActive" id="editCtActive" value="true" />
+                    <input type="hidden" name="FlagActive" value="false" />
+                    <label class="form-check-label small" for="editCtActive">Hoạt động</label>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button><button type="submit" class="btn btn-sm btn-primary">Cập nhật</button></div>
+        </form>
+    </div>
+</div>
+
+<form id="delCtForm" method="post" action="/LoadData/Mst_ContractType_Delete" class="d-none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="contractType" id="delCtCode" />
+</form>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.btn-edit-ct').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('editCtCodeHidden').value = btn.dataset.code || '';
+        document.getElementById('editCtCode').value = btn.dataset.code || '';
+        document.getElementById('editCtName').value = btn.dataset.name || '';
+        document.getElementById('editCtDesc').value = btn.dataset.desc || '';
+        document.getElementById('editCtNet').value = btn.dataset.network || '';
+        document.getElementById('editCtActive').checked = btn.dataset.active === '1';
+        new bootstrap.Modal(document.getElementById('editCtModal')).show();
+    });
+});
+document.querySelectorAll('.btn-del-ct').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var code = btn.dataset.code || '';
+        var name = btn.dataset.name || '';
+        if (confirm('Xóa loại hợp đồng "' + code + ' - ' + name + '"?')) {
+            document.getElementById('delCtCode').value = code;
+            document.getElementById('delCtForm').submit();
+        }
+    });
+});
+</script>
+}

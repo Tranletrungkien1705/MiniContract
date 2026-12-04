@@ -62,6 +62,11 @@ public class ChannelSaveInput
     public string? ZaloOAID { get; set; }
     public bool? FlagIsCustomApp { get; set; }
     public bool? FlagIsConnect { get; set; }
+    public string? AccessCode { get; set; }
+    public string? AppSecret { get; set; }
+    public string? AccessCodeVerify { get; set; }
+    public string? AccessToken { get; set; }
+    public string? RefreshToken { get; set; }
     public string? moa_OAID { get; set; }
     public string? moa_OAName { get; set; }
     public string? moa_OAAvatar { get; set; }
@@ -288,6 +293,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
 {
     private static readonly HashSet<string> ValidChannelTypes = new(StringComparer.OrdinalIgnoreCase) { "EMAIL", "SMS", "ZALO" };
     private static readonly HashSet<string> ValidBulletinTypes = new(StringComparer.OrdinalIgnoreCase) { "CONTRACT", "OTP" };
+    private static readonly HashSet<string> ValidFinishTypes = new(StringComparer.OrdinalIgnoreCase) { "FINISHED", "STOPPED" };
 
     private static string EscapeLike(string raw)
         => raw.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
@@ -352,10 +358,52 @@ public class TurboBService(AppDbContext db) : ITurboBService
                 return (false, $"Kênh gửi OTP mặc định '{input.ChannelTypeOTP}' không hợp lệ (EMAIL/SMS/ZALO).", await GetChannelBundleAsync());
             ch.ChannelTypeOTP = v;
         }
-        if (input.ChannelTypeAccessKey != null) ch.ChannelTypeAccessKey = NormCode(input.ChannelTypeAccessKey);
+        if (input.ChannelTypeAccessKey != null)
+        {
+            var v = NormCode(input.ChannelTypeAccessKey);
+            if (!string.IsNullOrEmpty(v) && !ValidChannelTypes.Contains(v))
+                return (false, $"Kênh gửi AccessKey mặc định '{input.ChannelTypeAccessKey}' không hợp lệ (EMAIL/SMS/ZALO).", await GetChannelBundleAsync());
+            ch.ChannelTypeAccessKey = v;
+        }
         if (input.FlagActive.HasValue) ch.FlagActive = input.FlagActive.Value;
         ch.LogLUDTimeUTC = now;
         ch.LogLUBy = actor;
+
+        // Validate mọi SubFormCode* khác rỗng đều phải tồn tại và Active
+        var subFormChecks = new (string Label, string? Code)[]
+        {
+            ("SubFormCodeEmailContract", input.SubFormCodeEmailContract),
+            ("SubFormCodeEmailOTP", input.SubFormCodeEmailOTP),
+            ("SubFormCodeEmailAccessKey", input.SubFormCodeEmailAccessKey),
+            ("SubFormCodeContractSMS", input.SubFormCodeContractSMS),
+            ("SubFormCodeSMSOTP", input.SubFormCodeSMSOTP),
+            ("SubFormCodeSMSAccessKey", input.SubFormCodeSMSAccessKey),
+            ("SubFormCodeContractZaloUserId", input.SubFormCodeContractZaloUserId),
+            ("SubFormCodeContractPhone", input.SubFormCodeContractPhone),
+            ("SubFormCodeOTP", input.SubFormCodeOTP),
+            ("SubFormCodeAccessKeyZaloUserId", input.SubFormCodeAccessKeyZaloUserId),
+            ("SubFormCodeAccessKeyPhone", input.SubFormCodeAccessKeyPhone),
+        };
+        var nonEmptyCodes = subFormChecks
+            .Where(x => !string.IsNullOrWhiteSpace(x.Code))
+            .Select(x => NormCode(x.Code))
+            .Distinct()
+            .ToList();
+        if (nonEmptyCodes.Count > 0)
+        {
+            var activeForms = await db.SubmissionForms
+                .Where(x => nonEmptyCodes.Contains(x.SubFormCode) && x.FlagActive)
+                .Select(x => x.SubFormCode)
+                .ToListAsync();
+            var activeSet = activeForms.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var (label, rawCode) in subFormChecks)
+            {
+                if (string.IsNullOrWhiteSpace(rawCode)) continue;
+                var norm = NormCode(rawCode);
+                if (!activeSet.Contains(norm))
+                    return (false, $"Mẫu gửi '{rawCode.Trim()}' ({label}) không tồn tại hoặc đang ngừng hoạt động!", await GetChannelBundleAsync());
+            }
+        }
 
         // Email (partial-safe)
         if (!partial || input.SubFormCodeEmailContract != null) em.SubFormCodeEmailContract = input.SubFormCodeEmailContract?.Trim();
@@ -387,6 +435,11 @@ public class TurboBService(AppDbContext db) : ITurboBService
         if (input.ZaloOAID != null) za.ZaloOAID = input.ZaloOAID.Trim();
         if (input.FlagIsCustomApp.HasValue) za.FlagIsCustomApp = input.FlagIsCustomApp.Value;
         if (input.FlagIsConnect.HasValue) za.FlagIsConnect = input.FlagIsConnect.Value;
+        if (input.AccessCode != null) za.AccessCode = input.AccessCode.Trim();
+        if (input.AppSecret != null) za.AppSecret = input.AppSecret.Trim();
+        if (input.AccessCodeVerify != null) za.AccessCodeVerify = input.AccessCodeVerify.Trim();
+        if (input.AccessToken != null) za.AccessToken = input.AccessToken.Trim();
+        if (input.RefreshToken != null) za.RefreshToken = input.RefreshToken.Trim();
         if (input.moa_OAID != null) za.moa_OAID = input.moa_OAID.Trim();
         if (input.moa_OAName != null) za.moa_OAName = input.moa_OAName.Trim();
         if (input.moa_OAAvatar != null) za.moa_OAAvatar = input.moa_OAAvatar.Trim();
@@ -408,6 +461,13 @@ public class TurboBService(AppDbContext db) : ITurboBService
                 return (false, "Mẫu gửi OTP HĐ/TL SMS chưa được chọn!", await GetChannelBundleAsync());
             if (ch.ChannelTypeOTP == "ZALO" && string.IsNullOrWhiteSpace(za.SubFormCodeOTP))
                 return (false, "Mẫu gửi OTP HĐ/TL Zalo chưa được chọn!", await GetChannelBundleAsync());
+
+            if (ch.ChannelTypeAccessKey == "EMAIL" && string.IsNullOrWhiteSpace(em.SubFormCodeEmailAccessKey))
+                return (false, "Mẫu gửi AccessKey Email chưa được chọn!", await GetChannelBundleAsync());
+            if (ch.ChannelTypeAccessKey == "SMS" && string.IsNullOrWhiteSpace(sm.SubFormCodeSMSAccessKey))
+                return (false, "Mẫu gửi AccessKey SMS chưa được chọn!", await GetChannelBundleAsync());
+            if (ch.ChannelTypeAccessKey == "ZALO" && string.IsNullOrWhiteSpace(za.SubFormCodeAccessKeyPhone) && string.IsNullOrWhiteSpace(za.SubFormCodeAccessKeyZaloUserId))
+                return (false, "Mẫu gửi AccessKey Zalo chưa được chọn!", await GetChannelBundleAsync());
         }
 
         await db.SaveChangesAsync();
@@ -572,11 +632,15 @@ public class TurboBService(AppDbContext db) : ITurboBService
         if (await db.FinishedContractReasons.AnyAsync(x => x.ContractFinishReasonCode == code))
             return (false, $"Mã lý do '{code}' đã tồn tại.", null);
 
+        var finishType = string.IsNullOrWhiteSpace(input.FinishType) ? "FINISHED" : input.FinishType.Trim().ToUpperInvariant();
+        if (!ValidFinishTypes.Contains(finishType))
+            return (false, "Mst_FinishedContractReason_Invalid_FinishType: Loại kết thúc chỉ chấp nhận FINISHED hoặc STOPPED.", null);
+
         var row = new FinishedContractReason
         {
             ContractFinishReasonCode = code,
             ContractFinishReasonName = input.ContractFinishReasonName.Trim(),
-            FinishType = string.IsNullOrWhiteSpace(input.FinishType) ? "NORMAL" : input.FinishType.Trim().ToUpperInvariant(),
+            FinishType = finishType,
             FinishDescription = input.FinishDescription?.Trim(),
             NetworkID = input.NetworkID?.Trim(),
             FlagActive = input.FlagActive,
@@ -599,7 +663,13 @@ public class TurboBService(AppDbContext db) : ITurboBService
             if (string.IsNullOrWhiteSpace(input.ContractFinishReasonName)) return (false, "Nội dung không được trống!", null);
             row.ContractFinishReasonName = input.ContractFinishReasonName.Trim();
         }
-        if (input.FinishType != null) row.FinishType = input.FinishType.Trim().ToUpperInvariant();
+        if (input.FinishType != null)
+        {
+            var ft = input.FinishType.Trim().ToUpperInvariant();
+            if (!ValidFinishTypes.Contains(ft))
+                return (false, "Mst_FinishedContractReason_Invalid_FinishType: Loại kết thúc chỉ chấp nhận FINISHED hoặc STOPPED.", null);
+            row.FinishType = ft;
+        }
         if (input.FinishDescription != null) row.FinishDescription = input.FinishDescription.Trim();
         if (input.NetworkID != null) row.NetworkID = input.NetworkID.Trim();
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
@@ -634,11 +704,13 @@ public class TurboBService(AppDbContext db) : ITurboBService
             if (cols.Length < 2 || string.IsNullOrWhiteSpace(cols[0]) || string.IsNullOrWhiteSpace(cols[1])) { skipped++; continue; }
             var code = NormCode(cols[0]);
             if (await db.FinishedContractReasons.AnyAsync(x => x.ContractFinishReasonCode == code)) { skipped++; continue; }
+            var ft = cols.Length > 2 && !string.IsNullOrWhiteSpace(cols[2]) ? cols[2].ToUpperInvariant() : "FINISHED";
+            if (!ValidFinishTypes.Contains(ft)) { skipped++; continue; }
             db.FinishedContractReasons.Add(new FinishedContractReason
             {
                 ContractFinishReasonCode = code,
                 ContractFinishReasonName = cols[1],
-                FinishType = cols.Length > 2 && !string.IsNullOrWhiteSpace(cols[2]) ? cols[2].ToUpperInvariant() : "NORMAL",
+                FinishType = ft,
                 FinishDescription = cols.Length > 3 ? cols[3] : null,
                 FlagActive = cols.Length <= 4 || cols[4] != "0",
                 LogLUDTimeUTC = DateTime.UtcNow,
@@ -806,13 +878,14 @@ public class TurboBService(AppDbContext db) : ITurboBService
             foreach (var zp in input.ZnsParams ?? [])
             {
                 if (string.IsNullOrWhiteSpace(zp.ParamContractCodeZNS)) continue;
+                var srcType = zp.SourceDataType?.Trim().ToUpperInvariant();
                 form.ZnsParams.Add(new SubmissionFormZns
                 {
                     SubFormCode = code,
                     ParamContractCodeZNS = zp.ParamContractCodeZNS.Trim(),
-                    SourceDataType = zp.SourceDataType?.Trim().ToUpperInvariant(),
-                    ParamContractCode = zp.ParamContractCode?.Trim().ToUpperInvariant(),
-                    ParamValue = zp.ParamValue?.Trim(),
+                    SourceDataType = srcType,
+                    ParamContractCode = srcType == "SYS" ? zp.ParamContractCode?.Trim().ToUpperInvariant() : null,
+                    ParamValue = srcType == "INPUT" ? zp.ParamValue?.Trim() : null,
                     ParamContractName = zp.ParamContractName?.Trim(),
                     ParamContractType = zp.ParamContractType?.Trim(),
                     FlagActive = true,
@@ -894,14 +967,15 @@ public class TurboBService(AppDbContext db) : ITurboBService
             foreach (var zp in input.ZnsParams)
             {
                 if (string.IsNullOrWhiteSpace(zp.ParamContractCodeZNS)) continue;
+                var srcType = zp.SourceDataType?.Trim().ToUpperInvariant();
                 form.ZnsParams.Add(new SubmissionFormZns
                 {
                     SubmissionFormId = form.Id,
                     SubFormCode = form.SubFormCode,
                     ParamContractCodeZNS = zp.ParamContractCodeZNS.Trim(),
-                    SourceDataType = zp.SourceDataType?.Trim().ToUpperInvariant(),
-                    ParamContractCode = zp.ParamContractCode?.Trim().ToUpperInvariant(),
-                    ParamValue = zp.ParamValue?.Trim(),
+                    SourceDataType = srcType,
+                    ParamContractCode = srcType == "SYS" ? zp.ParamContractCode?.Trim().ToUpperInvariant() : null,
+                    ParamValue = srcType == "INPUT" ? zp.ParamValue?.Trim() : null,
                     ParamContractName = zp.ParamContractName?.Trim(),
                     ParamContractType = zp.ParamContractType?.Trim(),
                     FlagActive = true,
@@ -951,9 +1025,9 @@ public class TurboBService(AppDbContext db) : ITurboBService
         var form = await db.SubmissionForms.FirstOrDefaultAsync(x => x.SubFormCode == code);
         if (form == null) return (false, $"Không tìm thấy mẫu '{subFormCode}'.");
 
-        bool inUse = await db.ChannelEmailConfigs.AnyAsync(x => x.SubFormCodeEmailContract == code || x.SubFormCodeEmailOTP == code)
-                  || await db.ChannelSmsConfigs.AnyAsync(x => x.SubFormCodeContractSMS == code || x.SubFormCodeSMSOTP == code)
-                  || await db.ChannelZaloConfigs.AnyAsync(x => x.SubFormCodeContractZaloUserId == code || x.SubFormCodeContractPhone == code || x.SubFormCodeOTP == code);
+        bool inUse = await db.ChannelEmailConfigs.AnyAsync(x => x.SubFormCodeEmailContract == code || x.SubFormCodeEmailOTP == code || x.SubFormCodeEmailAccessKey == code)
+                  || await db.ChannelSmsConfigs.AnyAsync(x => x.SubFormCodeContractSMS == code || x.SubFormCodeSMSOTP == code || x.SubFormCodeSMSAccessKey == code)
+                  || await db.ChannelZaloConfigs.AnyAsync(x => x.SubFormCodeContractZaloUserId == code || x.SubFormCodeContractPhone == code || x.SubFormCodeOTP == code || x.SubFormCodeAccessKeyZaloUserId == code || x.SubFormCodeAccessKeyPhone == code);
         if (inUse)
             return (false, $"Không thể xóa mẫu '{code}' vì đang được gán trong Cấu hình kênh gửi.");
 
@@ -1031,26 +1105,40 @@ public class TurboBService(AppDbContext db) : ITurboBService
             });
         }
 
-        // Đồng bộ lại SysAccess cho các nhóm đang có quyền Menu này (giống Sys_AccessController.cs)
+        // Recompute union tất cả MENU + BUTTON + FUNC thuộc các MENU còn lại của mỗi nhóm (không xóa nhầm FUNC dùng chung bởi MENU khác)
+        await db.SaveChangesAsync();
         var groupsWithMenu = await db.SysAccesses.Where(x => x.ObjectCode == menuCode).Select(x => x.GroupCode).Distinct().ToListAsync();
-        var oldFuncCodes = existingMappings.Select(x => x.FunctionObjectCode).ToList();
-        foreach (var gc in groupsWithMenu)
+        if (groupsWithMenu.Count > 0)
         {
-            if (oldFuncCodes.Count > 0)
+            var allObjsByCode = await db.SysObjects.ToDictionaryAsync(x => x.ObjectCode);
+            var allMenuFuncs = await db.SysObjectFunctions.ToListAsync();
+            foreach (var gc in groupsWithMenu)
             {
-                var toRemove = await db.SysAccesses.Where(x => x.GroupCode == gc && oldFuncCodes.Contains(x.ObjectCode)).ToListAsync();
-                db.SysAccesses.RemoveRange(toRemove);
-            }
-            foreach (var fc in distinctFuncs)
-            {
-                if (!validObjs.TryGetValue(fc, out var obj)) continue;
-                bool exists = await db.SysAccesses.AnyAsync(x => x.GroupCode == gc && x.ObjectCode == fc);
-                if (!exists)
+                var currentAccesses = await db.SysAccesses.Where(x => x.GroupCode == gc).ToListAsync();
+                var baseCodes = currentAccesses
+                    .Where(x => allObjsByCode.TryGetValue(x.ObjectCode, out var o) && o.ObjectType != "FUNC")
+                    .Select(x => x.ObjectCode)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var menuCodesOfGroup = baseCodes
+                    .Where(c => allObjsByCode.TryGetValue(c, out var o) && o.ObjectType == "MENU")
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var desired = new HashSet<string>(baseCodes, StringComparer.OrdinalIgnoreCase);
+                foreach (var mf in allMenuFuncs.Where(mf => menuCodesOfGroup.Contains(mf.MenuObjectCode)))
+                    desired.Add(mf.FunctionObjectCode);
+
+                var toRemove = currentAccesses.Where(x => !desired.Contains(x.ObjectCode)).ToList();
+                if (toRemove.Count > 0) db.SysAccesses.RemoveRange(toRemove);
+
+                var existingSet = currentAccesses.Select(x => x.ObjectCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var oc in desired.Where(c => !existingSet.Contains(c)))
                 {
+                    if (!allObjsByCode.TryGetValue(oc, out var obj)) continue;
                     db.SysAccesses.Add(new SysAccess
                     {
                         GroupCode = gc,
-                        ObjectCode = fc,
+                        ObjectCode = oc,
                         LogLUDTimeUTC = now,
                         LogLUBy = actor,
                         so_ObjectCode = obj.ObjectCode,
@@ -1062,9 +1150,8 @@ public class TurboBService(AppDbContext db) : ITurboBService
                     });
                 }
             }
+            await db.SaveChangesAsync();
         }
-
-        await db.SaveChangesAsync();
         var msg = distinctFuncs.Count == 0 ? "Xóa FUNC khỏi Menu thành công!" : "Gán FUNC vào Menu thành công!";
         return (true, msg, distinctFuncs.Count);
     }
@@ -1150,7 +1237,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
     {
         var c = NormCode(groupCode);
         var grp = await db.SysGroups.FirstOrDefaultAsync(x => x.GroupCode == c);
-        var objs = await db.SysObjects.Where(x => x.FlagActive).OrderBy(x => x.ObjectType).ThenBy(x => x.ObjectCode).ToListAsync();
+        var objs = await db.SysObjects.Where(x => x.FlagActive && x.ObjectType != "FUNC").OrderBy(x => x.ObjectType).ThenBy(x => x.ObjectCode).ToListAsync();
         var accesses = await db.SysAccesses.Where(x => x.GroupCode == c).OrderBy(x => x.ObjectCode).ToListAsync();
         return new GroupObjectsVm
         {

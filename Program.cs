@@ -30,6 +30,7 @@ builder.Services.AddScoped<IOrgBranchService, OrgBranchService>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITurboBService, TurboBService>();
+builder.Services.AddScoped<ITurboBWave2Service, TurboBWave2Service>();
 builder.Services.AddFleetObs();
 builder.Services.AddControllersWithViews();
 

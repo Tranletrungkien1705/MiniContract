@@ -191,7 +191,7 @@ public class MstFinishedContractReasonController(ITurboBService svc) : Controlle
     [HttpGet("/Mst_FinishedContractReason/ExportTemplate")]
     public IActionResult ExportTemplate()
     {
-        const string csv = "ContractFinishReasonCode,ContractFinishReasonName,FinishType,FinishDescription,FlagActive\nF99,Lý do mẫu,NORMAL,Mô tả mẫu,1\n";
+        const string csv = "ContractFinishReasonCode,ContractFinishReasonName,FinishType,FinishDescription,FlagActive\nF99,Lý do mẫu,FINISHED,Mô tả mẫu,1\n";
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray(),
             "text/csv; charset=utf-8", "Template_Mst_FinishedContractReason.csv");
     }
@@ -289,12 +289,13 @@ public class MstSubmissionFormController(ITurboBService svc) : Controller
             input.ZnsParams = [];
             for (int i = 0; i < paramZnsKeys.Length; i++)
             {
+                var srcType = paramZnsSourceTypes != null && i < paramZnsSourceTypes.Length ? paramZnsSourceTypes[i]?.Trim().ToUpperInvariant() : "";
                 input.ZnsParams.Add(new SubmissionFormZnsItemInput
                 {
                     ParamContractCodeZNS = paramZnsKeys[i],
-                    SourceDataType = paramZnsSourceTypes != null && i < paramZnsSourceTypes.Length ? paramZnsSourceTypes[i] : "",
-                    ParamContractCode = paramZnsSysCodes != null && i < paramZnsSysCodes.Length ? paramZnsSysCodes[i] : "",
-                    ParamValue = paramZnsValues != null && i < paramZnsValues.Length ? paramZnsValues[i] : ""
+                    SourceDataType = srcType,
+                    ParamContractCode = srcType == "SYS" && paramZnsSysCodes != null && i < paramZnsSysCodes.Length ? paramZnsSysCodes[i] : null,
+                    ParamValue = srcType == "INPUT" && paramZnsValues != null && i < paramZnsValues.Length ? paramZnsValues[i] : null
                 });
             }
         }

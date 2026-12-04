@@ -11,10 +11,22 @@
 
 @if (standalone)
 {
-    <h1 class="h4 fw-bold mb-3">
-        Cấu hình tham số mẫu Zalo ZNS
-        <small class="text-muted fw-normal fs-6">(port 1:1 DetailZNSTemplate.cshtml — Mst_SubmissionFormZNS)</small>
-    </h1>
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h1 class="h4 fw-bold mb-0">
+            Cấu hình tham số mẫu Zalo ZNS
+            <small class="text-muted fw-normal fs-6">(port 1:1 DetailZNSTemplate.cshtml — Mst_SubmissionFormZNS)</small>
+        </h1>
+        <a href="/Mst_SubmissionForm" class="btn btn-sm btn-outline-secondary">Về danh sách mẫu</a>
+    </div>
+    @Html.Raw("<form method=\"post\" action=\"/Mst_SubmissionForm/Save\">")
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="isCreate" value="@(string.IsNullOrWhiteSpace(Model.Form.SubFormCode) ? "1" : "0")" />
+    <input type="hidden" name="SubFormCode" value="@Model.Form.SubFormCode" />
+    <input type="hidden" name="SubFormName" value="@Model.Form.SubFormName" />
+    <input type="hidden" name="ChannelType" value="ZALO" />
+    <input type="hidden" name="BulletinType" value="@Model.Form.BulletinType" />
+    <input type="hidden" name="IDZNS" value="@znsDtl.TemplateId" />
+    <input type="hidden" name="FlagActive" value="@(Model.Form.FlagActive ? "true" : "false")" />
 }
 else
 {
@@ -48,7 +60,7 @@ else
                                     <input type="hidden" name="paramZnsKeys" value="@spec.Name" />
                                 </td>
                                 <td>
-                                    <select name="paramZnsSourceTypes" class="form-select form-select-sm" onchange="onZnsSourceChange(this)">
+                                    <select name="paramZnsSourceTypes" class="form-select form-select-sm zns-src-select">
                                         <option value="">--</option>
                                         <option value="SYS" selected="@(srcType == "SYS")">Lấy từ hệ thống</option>
                                         <option value="INPUT" selected="@(srcType == "INPUT")">Nhập</option>
@@ -67,6 +79,12 @@ else
                         }
                     </tbody>
                 </table>
+                @if (standalone && !string.IsNullOrWhiteSpace(Model.Form.SubFormCode))
+                {
+                    <div class="mt-3">
+                        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu tham số ZNS</button>
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -87,6 +105,11 @@ else
     </div>
 </div>
 
+@if (standalone)
+{
+    @Html.Raw("</form>")
+}
+
 <script>
     function onZnsSourceChange(sel) {
         const row = sel.closest('tr');
@@ -104,4 +127,7 @@ else
             inp.classList.add('d-none');
         }
     }
+    document.querySelectorAll('.zns-src-select').forEach(function (sel) {
+        sel.addEventListener('change', function () { onZnsSourceChange(sel); });
+    });
 </script>

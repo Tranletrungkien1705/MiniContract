@@ -82,13 +82,18 @@ public class ApiV1TurboBController(ITurboBService svc) : ControllerBase
         return ok ? Ok(new { ok, msg, data = ProjectColGroup(data!) }) : BadRequest(new { error = msg });
     }
 
+    private IActionResult FailNotFoundOrBadRequest(string msg)
+        => msg.StartsWith("Không tìm thấy", StringComparison.OrdinalIgnoreCase)
+            ? NotFound(new { error = msg })
+            : BadRequest(new { error = msg });
+
     [HttpPut("column-config-groups/{code}")]
     [HttpPatch("column-config-groups/{code}")]
     public async Task<IActionResult> UpdateColumnConfigGroup(string code, [FromBody] ColumnConfigGroupPatchInput input)
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateColumnConfigGroupAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectColGroup(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectColGroup(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("column-config-groups/{code}")]
@@ -135,14 +140,14 @@ public class ApiV1TurboBController(ITurboBService svc) : ControllerBase
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateFinishedReasonAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectReason(data!) }) : BadRequest(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectReason(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("finished-contract-reasons/{code}")]
     public async Task<IActionResult> DeleteFinishedReason(string code)
     {
         var (ok, msg) = await svc.DeleteFinishedReasonAsync(code);
-        return ok ? Ok(new { ok, msg }) : BadRequest(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 6-8: Mst_SubmissionForm ─────────────────────────────────────────
@@ -209,7 +214,7 @@ public class ApiV1TurboBController(ITurboBService svc) : ControllerBase
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.PatchSubmissionFormAsync(code, input);
-        if (!ok) return BadRequest(new { error = msg });
+        if (!ok) return FailNotFoundOrBadRequest(msg);
         var dtl = await svc.GetSubmissionFormDetailAsync(data!.SubFormCode);
         return Ok(new { ok, msg, data = ProjectSubmissionFormDetail(dtl!) });
     }
@@ -218,7 +223,7 @@ public class ApiV1TurboBController(ITurboBService svc) : ControllerBase
     public async Task<IActionResult> CopySubmissionForm(string code, [FromBody] CopyFormReq req)
     {
         var (ok, msg, data) = await svc.CopySubmissionFormAsync(code, req.NewSubFormCode ?? "", req.NewSubFormName, "api");
-        if (!ok) return BadRequest(new { error = msg });
+        if (!ok) return FailNotFoundOrBadRequest(msg);
         var dtl = await svc.GetSubmissionFormDetailAsync(data!.SubFormCode);
         return Ok(new { ok, msg, data = ProjectSubmissionFormDetail(dtl!) });
     }
@@ -227,7 +232,7 @@ public class ApiV1TurboBController(ITurboBService svc) : ControllerBase
     public async Task<IActionResult> DeleteSubmissionForm(string code)
     {
         var (ok, msg) = await svc.DeleteSubmissionFormAsync(code);
-        return ok ? Ok(new { ok, msg }) : BadRequest(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 9: Sys_Access / GetFunction ─────────────────────────────────────
@@ -300,7 +305,7 @@ public class ApiV1TurboBController(ITurboBService svc) : ControllerBase
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateSysGroupAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectSysGroup(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectSysGroup(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("sys-groups/{code}")]

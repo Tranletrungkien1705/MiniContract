@@ -42,7 +42,7 @@ public enum PartyRole { PartyA = 0, PartyB = 1, Witness = 2 }   // Bên A / Bên
 
 public enum SignMethod { DigitalCertificate = 0, Otp = 1 }     // Ký số CKS / Ký qua OTP
 
-// ── Danh mục loại hợp đồng (mở rộng 1:1 Mst_ContractType cho Modal.cshtml) ─
+// ── Danh mục loại hợp đồng (mở rộng 1:1 Mst_ContractType cho Modal.cshtml & LoadMst_ContractType) ─
 public class ContractType : IOrgOwned
 {
     public int Id { get; set; }
@@ -52,6 +52,10 @@ public class ContractType : IOrgOwned
     public string? Description { get; set; }                    // Mô tả loại hợp đồng (Modal.cshtml:1005)
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động (Modal.cshtml:1053)
     public string? BodyTemplate { get; set; }                   // Mẫu nội dung mặc định
+    public string? OrgID { get; set; }                          // Mã tổ chức nguồn (Mst_ContractType.OrgID)
+    public string? NetworkID { get; set; }                      // Mã mạng (Mst_ContractType.NetworkID)
+    public DateTime? LogLUDTimeUTC { get; set; }                // Thời gian cập nhật cuối UTC
+    public string? LogLUBy { get; set; }                        // Người cập nhật cuối
 }
 
 // ── Hợp đồng (port 1:1 Contract_Contract.cs) ─────────────────────────
@@ -630,7 +634,7 @@ public class OrgSignConfig : IOrgOwned
     public OrgBranch OrgBranch { get; set; } = null!;
 }
 
-// ── Danh mục nhóm khách hàng (port 1:1 Mst_CustomerGroup.cs) ─────────
+// ── Danh mục nhóm khách hàng (port 1:1 Mst_CustomerGroup.cs — đủ 13 cột nguồn) ─────────
 public class CustomerGroup : IOrgOwned
 {
     public int Id { get; set; }
@@ -639,6 +643,15 @@ public class CustomerGroup : IOrgOwned
     public string CustomerGrpName { get; set; } = "";           // Tên nhóm khách hàng
     public string? CustomerGrpDesc { get; set; }                // Mô tả
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động
+    public string? OrgID { get; set; }                          // Mã tổ chức nguồn
+    public string? NetworkID { get; set; }                      // Mã mạng
+    public string? CustomerGrpCodeParent { get; set; }          // Mã nhóm khách hàng cha
+    public string? CustomerGrpBUCode { get; set; }              // Mã phân cấp BU
+    public string? CustomerGrpBUPattern { get; set; }           // Chuỗi đường dẫn phân cấp BU
+    public int CustomerGrpLevel { get; set; }                   // Cấp phân cấp (0 = gốc)
+    public string? CodeGuid { get; set; }                       // Mã định danh GUID nguồn
+    public DateTime? LogLUDTimeUTC { get; set; }                // Thời gian cập nhật cuối UTC
+    public string? LogLUBy { get; set; }                        // Người cập nhật cuối
 }
 
 // ── Danh mục loại khách hàng (port 1:1 Mst_CustomerType.cs) ──────────
@@ -651,7 +664,7 @@ public class CustomerTypeMaster : IOrgOwned
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động
 }
 
-// ── Danh mục nguồn khách hàng (port 1:1 Mst_CustomerSource.cs) ───────
+// ── Danh mục nguồn khách hàng (port 1:1 Mst_CustomerSource.cs — đủ 12 cột nguồn) ───────
 public class CustomerSource : IOrgOwned
 {
     public int Id { get; set; }
@@ -659,6 +672,15 @@ public class CustomerSource : IOrgOwned
     public string CustomerSourceCode { get; set; } = "";        // Mã nguồn khách
     public string CustomerSourceName { get; set; } = "";        // Tên nguồn khách
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động
+    public string? OrgID { get; set; }                          // Mã tổ chức nguồn
+    public string? NetworkID { get; set; }                      // Mã mạng
+    public string? CustomerSourceCodeParent { get; set; }       // Mã nguồn khách hàng cha
+    public string? CustomerSourceBUCode { get; set; }           // Mã phân cấp BU
+    public string? CustomerSourceBUPattern { get; set; }        // Chuỗi đường dẫn phân cấp BU
+    public int CustomerSourceLevel { get; set; }                // Cấp phân cấp (0 = gốc)
+    public string? CustomerSourceDesc { get; set; }             // Mô tả nguồn khách hàng
+    public DateTime? LogLUDTimeUTC { get; set; }                // Thời gian cập nhật cuối UTC
+    public string? LogLUBy { get; set; }                        // Người cập nhật cuối
 }
 
 // ── Khách hàng / Đối tác (port 1:1 Mst_Customer.cs) ──────────────────

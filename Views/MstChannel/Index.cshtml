@@ -112,7 +112,15 @@
             .then(r => r.ok ? r.json() : Promise.reject('Không tải được mẫu'))
             .then(d => {
                 const msg = d.message && d.message.message ? d.message.message : ('Mẫu ZNS ID: ' + (d.form.idznS || d.form.idzns || '(ZNS)'));
-                body.innerHTML = '<div class="fw-semibold mb-2">' + (d.form.subFormName || code) + '</div><div class="p-2 bg-light rounded border small">' + msg + '</div>';
+                body.textContent = '';
+                const titleEl = document.createElement('div');
+                titleEl.className = 'fw-semibold mb-2';
+                titleEl.textContent = d.form.subFormName || code;
+                const msgEl = document.createElement('div');
+                msgEl.className = 'p-2 bg-light rounded border small';
+                msgEl.textContent = msg;
+                body.appendChild(titleEl);
+                body.appendChild(msgEl);
                 new bootstrap.Modal(document.getElementById('PreviewZaloModal')).show();
             })
             .catch(err => {

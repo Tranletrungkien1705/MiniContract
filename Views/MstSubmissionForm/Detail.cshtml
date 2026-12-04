@@ -153,8 +153,71 @@
 
     function loadZnsTemplate() {
         const idZns = document.getElementById('txtIdZns').value.trim();
+        const subFormCode = document.querySelector('input[name="SubFormCode"]')?.value || '';
         if (!idZns) { toggleTemplateSection(); return; }
-        window.location.href = '/Mst_SubmissionForm/DetailZNSTemplate?idZNS=' + encodeURIComponent(idZns);
+        toggleTemplateSection();
+        fetch('/api/v1/submission-forms/zns-template/' + encodeURIComponent(idZns) + '?subFormCode=' + encodeURIComponent(subFormCode))
+            .then(r => r.ok ? r.json() : Promise.reject('Không tải được mẫu ZNS'))
+            .then(dtl => {
+                const sec = document.getElementById('secZnsTemplate');
+                const tbody = sec ? sec.querySelector('tbody') : null;
+                const header = sec ? sec.querySelector('.card-header') : null;
+                if (header) header.textContent = 'Cấu hình tham số ZNS: ' + (dtl.templateId || idZns);
+                if (!tbody) return;
+                const sysOpts = Array.from(document.querySelectorAll('#secOtherTemplate .list-group-item')).map(b => ({
+                    code: (b.dataset.param || '').toUpperCase(),
+                    label: (b.querySelector('.text-muted')?.textContent || b.dataset.param || '')
+                }));
+                tbody.textContent = '';
+                (dtl.listParams || []).forEach(spec => {
+                    const tr = document.createElement('tr');
+                    const td1 = document.createElement('td');
+                    td1.className = 'fw-semibold font-monospace';
+                    td1.textContent = spec.name + ' ';
+                    const hid = document.createElement('input');
+                    hid.type = 'hidden';
+                    hid.name = 'paramZnsKeys';
+                    hid.value = spec.name;
+                    td1.appendChild(hid);
+
+                    const td2 = document.createElement('td');
+                    const selSrc = document.createElement('select');
+                    selSrc.name = 'paramZnsSourceTypes';
+                    selSrc.className = 'form-select form-select-sm';
+                    [['', '--'], ['SYS', 'Lấy từ hệ thống'], ['INPUT', 'Nhập']].forEach(([v, t]) => {
+                        const opt = document.createElement('option');
+                        opt.value = v;
+                        opt.textContent = t;
+                        selSrc.appendChild(opt);
+                    });
+                    selSrc.addEventListener('change', function () { if (window.onZnsSourceChange) onZnsSourceChange(selSrc); });
+                    td2.appendChild(selSrc);
+
+                    const td3 = document.createElement('td');
+                    const selSys = document.createElement('select');
+                    selSys.name = 'paramZnsSysCodes';
+                    selSys.className = 'form-select form-select-sm zns-sys d-none';
+                    sysOpts.forEach(o => {
+                        const opt = document.createElement('option');
+                        opt.value = o.code;
+                        opt.textContent = o.label;
+                        selSys.appendChild(opt);
+                    });
+                    const inpVal = document.createElement('input');
+                    inpVal.type = 'text';
+                    inpVal.name = 'paramZnsValues';
+                    inpVal.className = 'form-control form-control-sm zns-input d-none';
+                    inpVal.placeholder = 'Nhập giá trị...';
+                    td3.appendChild(selSys);
+                    td3.appendChild(inpVal);
+
+                    tr.appendChild(td1);
+                    tr.appendChild(td2);
+                    tr.appendChild(td3);
+                    tbody.appendChild(tr);
+                });
+            })
+            .catch(() => {});
     }
 
     document.addEventListener('DOMContentLoaded', updateCharCount);

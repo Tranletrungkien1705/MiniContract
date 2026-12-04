@@ -145,7 +145,7 @@
                 <div class="mb-2">
                     <label class="form-label small fw-semibold">Loại kết thúc</label>
                     <select name="FinishType" class="form-select form-select-sm">
-                        <option value="NORMAL">NORMAL</option><option value="MUTUAL">MUTUAL</option><option value="EXPIRED">EXPIRED</option><option value="BREACH">BREACH</option>
+                        <option value="FINISHED">FINISHED</option><option value="STOPPED">STOPPED</option>
                     </select>
                 </div>
                 <div class="mb-2"><label class="form-label small fw-semibold">Mô tả</label><input type="text" name="FinishDescription" class="form-control form-control-sm" /></div>
@@ -173,7 +173,7 @@
                 <div class="mb-2">
                     <label class="form-label small fw-semibold">Loại kết thúc</label>
                     <select name="FinishType" id="edReasonType" class="form-select form-select-sm">
-                        <option value="NORMAL">NORMAL</option><option value="MUTUAL">MUTUAL</option><option value="EXPIRED">EXPIRED</option><option value="BREACH">BREACH</option>
+                        <option value="FINISHED">FINISHED</option><option value="STOPPED">STOPPED</option>
                     </select>
                 </div>
                 <div class="mb-2"><label class="form-label small fw-semibold">Mô tả</label><input type="text" name="FinishDescription" id="edReasonDesc" class="form-control form-control-sm" /></div>
@@ -231,7 +231,7 @@
         document.getElementById('edReasonCode').value = btn.dataset.code || '';
         document.getElementById('edReasonCodeView').value = btn.dataset.code || '';
         document.getElementById('edReasonName').value = btn.dataset.name || '';
-        document.getElementById('edReasonType').value = btn.dataset.type || 'NORMAL';
+        document.getElementById('edReasonType').value = btn.dataset.type || 'FINISHED';
         document.getElementById('edReasonDesc').value = btn.dataset.desc || '';
         document.getElementById('edReasonActive').checked = btn.dataset.active === '1';
         new bootstrap.Modal(document.getElementById('EditReasonModal')).show();

@@ -9,10 +9,17 @@
 
 @if (standalone)
 {
-    <h1 class="h4 fw-bold mb-3">
-        Cấu hình kênh Zalo OA / ZNS
-        <small class="text-muted fw-normal fs-6">(port 1:1 BindDataMst_ChannelZalo.cshtml — Mst_ChannelZalo)</small>
-    </h1>
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h1 class="h4 fw-bold mb-0">
+            Cấu hình kênh Zalo OA / ZNS
+            <small class="text-muted fw-normal fs-6">(port 1:1 BindDataMst_ChannelZalo.cshtml — Mst_ChannelZalo)</small>
+        </h1>
+        <a href="/Mst_Channel" class="btn btn-sm btn-outline-secondary">Về cấu hình kênh tổng hợp</a>
+    </div>
+    <form method="post" action="/Mst_Channel/ZaloConnect" id="frmZaloConnect">@Html.AntiForgeryToken()</form>
+    <form method="post" action="/Mst_Channel/ZaloDisconnect" id="frmZaloDisconnect">@Html.AntiForgeryToken()</form>
+    @Html.Raw("<form method=\"post\" action=\"/Mst_Channel/Save\">")
+    @Html.AntiForgeryToken()
 }
 else
 {
@@ -37,16 +44,13 @@ else
                 }
             </div>
             <div>
-                @if (!standalone)
+                @if (isConnected)
                 {
-                    if (isConnected)
-                    {
-                        <button type="submit" form="frmZaloDisconnect" class="btn btn-sm btn-warning">Ngừng kết nối</button>
-                    }
-                    else
-                    {
-                        <button type="submit" form="frmZaloConnect" class="btn btn-sm btn-primary">Kết nối Zalo OA</button>
-                    }
+                    <button type="submit" form="frmZaloDisconnect" class="btn btn-sm btn-warning">Ngừng kết nối</button>
+                }
+                else
+                {
+                    <button type="submit" form="frmZaloConnect" class="btn btn-sm btn-primary">Kết nối Zalo OA</button>
                 }
             </div>
         </div>
@@ -83,7 +87,7 @@ else
                             <option value="@f.SubFormCode" selected="@(za.SubFormCodeContractZaloUserId == f.SubFormCode)">@f.SubFormName</option>
                         }
                     </select>
-                    <button type="button" class="btn btn-outline-secondary" data-sel="SubFormCodeContractZaloUserId" onclick="previewZaloForm(this.dataset.sel)">Preview</button>
+                    <button type="button" class="btn btn-outline-secondary btn-preview-zalo" data-sel="SubFormCodeContractZaloUserId">Preview</button>
                 </div>
             </div>
             <div class="col-md-6">
@@ -96,7 +100,7 @@ else
                             <option value="@f.SubFormCode" selected="@(za.SubFormCodeContractPhone == f.SubFormCode)">@f.SubFormName</option>
                         }
                     </select>
-                    <button type="button" class="btn btn-outline-secondary" data-sel="SubFormCodeContractPhone" onclick="previewZaloForm(this.dataset.sel)">Preview</button>
+                    <button type="button" class="btn btn-outline-secondary btn-preview-zalo" data-sel="SubFormCodeContractPhone">Preview</button>
                 </div>
             </div>
         </div>
@@ -113,9 +117,80 @@ else
                             <option value="@f.SubFormCode" selected="@(za.SubFormCodeOTP == f.SubFormCode)">@f.SubFormName</option>
                         }
                     </select>
-                    <button type="button" class="btn btn-outline-secondary" data-sel="SubFormCodeOTP" onclick="previewZaloForm(this.dataset.sel)">Preview</button>
+                    <button type="button" class="btn btn-outline-secondary btn-preview-zalo" data-sel="SubFormCodeOTP">Preview</button>
                 </div>
             </div>
         </div>
+
+        @if (standalone)
+        {
+            <div class="mt-4">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu cấu hình Zalo</button>
+            </div>
+        }
     </div>
 </div>
+
+@if (standalone)
+{
+    @Html.Raw("</form>")
+    <div class="modal fade" id="PreviewZaloModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Xem trước mẫu Zalo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="previewZaloBody">Đang tải...</div>
+            </div>
+        </div>
+    </div>
+    @section Scripts {
+    <script>
+        function previewZaloForm(selectName) {
+            const sel = document.querySelector('select[name="' + selectName + '"]');
+            const code = sel ? sel.value : '';
+            const body = document.getElementById('previewZaloBody');
+            if (!code) {
+                body.textContent = 'Chưa chọn mẫu nội dung.';
+                new bootstrap.Modal(document.getElementById('PreviewZaloModal')).show();
+                return;
+            }
+            fetch('/api/v1/submission-forms/' + encodeURIComponent(code))
+                .then(r => r.ok ? r.json() : Promise.reject('Không tải được mẫu'))
+                .then(d => {
+                    const msg = d.message && d.message.message ? d.message.message : ('Mẫu ZNS ID: ' + (d.form.idznS || d.form.idzns || '(ZNS)'));
+                    body.textContent = '';
+                    const t = document.createElement('div');
+                    t.className = 'fw-semibold mb-2';
+                    t.textContent = d.form.subFormName || code;
+                    const m = document.createElement('div');
+                    m.className = 'p-2 bg-light rounded border small';
+                    m.textContent = msg;
+                    body.appendChild(t);
+                    body.appendChild(m);
+                    new bootstrap.Modal(document.getElementById('PreviewZaloModal')).show();
+                })
+                .catch(err => {
+                    body.textContent = String(err);
+                    new bootstrap.Modal(document.getElementById('PreviewZaloModal')).show();
+                });
+        }
+        document.querySelectorAll('.btn-preview-zalo').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                previewZaloForm(btn.dataset.sel || '');
+            });
+        });
+    </script>
+    }
+}
+else
+{
+    <script>
+        document.querySelectorAll('.btn-preview-zalo').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (window.previewZaloForm) window.previewZaloForm(btn.dataset.sel || '');
+            });
+        });
+    </script>
+}

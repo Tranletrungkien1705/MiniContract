@@ -117,6 +117,7 @@ public static class Seeder
         await MigrateSqliteAsync(db);
         await MigratePostgresAsync(db);
         await TurboBSeeder.MigrateAsync(db);
+        await TurboBWave2Seeder.MigrateAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
@@ -270,6 +271,7 @@ public static class Seeder
         await SeedWave2Async(db);
         await SeedWave3Async(db);
         await TurboBSeeder.SeedAsync(db);
+        await TurboBWave2Seeder.SeedAsync(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -472,10 +474,10 @@ public static class Seeder
         if (!await db.FinishedContractReasons.AnyAsync())
         {
             db.FinishedContractReasons.AddRange(
-                new FinishedContractReason { ContractFinishReasonCode = "F01", ContractFinishReasonName = "Hoàn thành nghĩa vụ hợp đồng", FinishType = "NORMAL", FinishDescription = "Các bên đã hoàn tất nghiệm thu và thanh toán.", FlagActive = true },
-                new FinishedContractReason { ContractFinishReasonCode = "F02", ContractFinishReasonName = "Thỏa thuận chấm dứt trước hạn", FinishType = "MUTUAL", FinishDescription = "Hai bên thống nhất lập biên bản thanh lý trước hạn.", FlagActive = true },
-                new FinishedContractReason { ContractFinishReasonCode = "F03", ContractFinishReasonName = "Hết thời hạn hiệu lực", FinishType = "EXPIRED", FinishDescription = "Hợp đồng tự động hết hiệu lực theo điều khoản thời gian.", FlagActive = true },
-                new FinishedContractReason { ContractFinishReasonCode = "F04", ContractFinishReasonName = "Đơn phương chấm dứt do vi phạm", FinishType = "BREACH", FinishDescription = "Một bên vi phạm nghĩa vụ cơ bản của hợp đồng.", FlagActive = true });
+                new FinishedContractReason { ContractFinishReasonCode = "F01", ContractFinishReasonName = "Hoàn thành nghĩa vụ hợp đồng", FinishType = "FINISHED", FinishDescription = "Các bên đã hoàn tất nghiệm thu và thanh toán.", FlagActive = true },
+                new FinishedContractReason { ContractFinishReasonCode = "F02", ContractFinishReasonName = "Thỏa thuận chấm dứt trước hạn", FinishType = "STOPPED", FinishDescription = "Hai bên thống nhất lập biên bản thanh lý trước hạn.", FlagActive = true },
+                new FinishedContractReason { ContractFinishReasonCode = "F03", ContractFinishReasonName = "Hết thời hạn hiệu lực", FinishType = "FINISHED", FinishDescription = "Hợp đồng tự động hết hiệu lực theo điều khoản thời gian.", FlagActive = true },
+                new FinishedContractReason { ContractFinishReasonCode = "F04", ContractFinishReasonName = "Đơn phương chấm dứt do vi phạm", FinishType = "STOPPED", FinishDescription = "Một bên vi phạm nghĩa vụ cơ bản của hợp đồng.", FlagActive = true });
             await db.SaveChangesAsync();
         }
 

@@ -162,6 +162,7 @@ public partial class AppDbContext : DbContext
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
         OnModelCreatingTurboB(b);
+        OnModelCreatingTurboBWave2(b);
     }
 
     public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }

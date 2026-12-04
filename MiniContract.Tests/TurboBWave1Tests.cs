@@ -141,10 +141,20 @@ public class TurboBWave1Tests
             {
                 ContractFinishReasonCode = "F90",
                 ContractFinishReasonName = "Thay đổi phạm vi",
-                FinishType = "MUTUAL",
+                FinishType = "STOPPED",
                 FinishDescription = "Diễn giải giữ nguyên"
             });
             Assert.True(cr.ok, cr.msg);
+
+            // Case âm: FinishType ngoài FINISHED/STOPPED bị chặn bởi Mst_FinishedContractReason_Invalid_FinishType
+            var badType = await svc.CreateFinishedReasonAsync(new FinishedReasonInput
+            {
+                ContractFinishReasonCode = "F_BAD",
+                ContractFinishReasonName = "Loại sai",
+                FinishType = "NORMAL"
+            });
+            Assert.False(badType.ok);
+            Assert.Contains("Mst_FinishedContractReason_Invalid_FinishType", badType.msg);
 
             // Partial patch chỉ đổi ContractFinishReasonName -> giữ nguyên FinishType & FinishDescription
             var upd = await svc.UpdateFinishedReasonAsync("F90", new FinishedReasonPatchInput
@@ -152,7 +162,7 @@ public class TurboBWave1Tests
                 ContractFinishReasonName = "Thay đổi phạm vi (mới)"
             });
             Assert.True(upd.ok);
-            Assert.Equal("MUTUAL", upd.data!.FinishType);
+            Assert.Equal("STOPPED", upd.data!.FinishType);
             Assert.Equal("Diễn giải giữ nguyên", upd.data.FinishDescription);
 
             // Gán lý do F90 cho 1 hợp đồng -> không cho phép xóa
@@ -164,7 +174,7 @@ public class TurboBWave1Tests
             Assert.False(delInUse.ok);
 
             // Import CSV
-            var csv = "ContractFinishReasonCode,ContractFinishReasonName,FinishType,FinishDescription,FlagActive\nF91,Lý do CSV 1,NORMAL,Desc 1,1\nF90,Trùng,NORMAL,Skip,1\n";
+            var csv = "ContractFinishReasonCode,ContractFinishReasonName,FinishType,FinishDescription,FlagActive\nF91,Lý do CSV 1,FINISHED,Desc 1,1\nF90,Trùng,FINISHED,Skip,1\n";
             var imp = await svc.ImportFinishedReasonsCsvAsync(csv, "test");
             Assert.True(imp.ok);
             Assert.Equal(1, imp.imported);
