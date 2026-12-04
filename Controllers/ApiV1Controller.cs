@@ -12,7 +12,7 @@ namespace MiniContract.Controllers;
 [ApiController]
 [Route("api/v1")]
 [Produces("application/json")]
-public class ApiV1Controller(IContractService svc, ICache cache, ITenantContext tenant) : ControllerBase
+public class ApiV1Controller(IContractService svc, IProductService productSvc, ICache cache, ITenantContext tenant) : ControllerBase
 {
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard()
@@ -30,7 +30,7 @@ public class ApiV1Controller(IContractService svc, ICache cache, ITenantContext 
 
     [HttpGet("types")]
     public async Task<IActionResult> Types()
-        => Ok((await svc.TypesAsync()).Select(t => new { t.Id, t.Name, t.Code, t.BodyTemplate }));
+        => Ok((await svc.TypesAsync()).Select(t => new { t.Id, t.Name, t.Code, t.Description, t.FlagActive, t.BodyTemplate }));
 
     [HttpGet("contracts")]
     public async Task<IActionResult> Contracts([FromQuery] ContractStatus? status, [FromQuery] string? q)
@@ -235,6 +235,321 @@ public class ApiV1Controller(IContractService svc, ICache cache, ITenantContext 
         return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
     }
 
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 2 API — CONTRACT MODALS (Modal.cshtml)
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("contracts/check-no")]
+    public async Task<IActionResult> CheckContractNo([FromQuery] string contractNo, [FromQuery] string? excludeCode)
+    {
+        var (exists, conflict) = await svc.CheckContractNoExistsAsync(contractNo, excludeCode);
+        return Ok(new
+        {
+            exists,
+            conflictId = conflict?.Id,
+            conflictCode = conflict?.Code,
+            conflictNo = conflict?.ContractNo,
+            message = exists ? "Số hợp đồng đã tồn tại!" : "Hợp lệ"
+        });
+    }
+
+    [HttpGet("contracts/search-ref")]
+    public async Task<IActionResult> SearchRef([FromQuery] string? contractNo, [FromQuery] string? contractName, [FromQuery] string? contractCode)
+        => Ok((await svc.SearchContractRefNoAsync(contractNo, contractName, contractCode)).Select(ToListDto));
+
+    [HttpGet("contracts/{id:int}/modal-data")]
+    public async Task<IActionResult> ModalData(int id)
+    {
+        var vm = await svc.GetModalDataAsync(id);
+        if (vm.Contract == null) return NotFound(new { error = "Không tìm thấy hợp đồng." });
+        return Ok(new
+        {
+            contract = ToDetailDto(vm.Contract),
+            attributes = vm.Attributes.Select(a => new { a.Id, a.AttributeContractCode, a.AttributeName, a.DefaultValues, a.FlagActive }),
+            finishReasons = vm.FinishReasons.Select(r => new { r.Id, r.ContractFinishReasonCode, r.ContractFinishReasonName, r.FinishType, r.FinishDescription, r.FlagActive }),
+            contractTypes = vm.ContractTypes.Select(t => new { t.Id, t.Code, t.Name, t.Description, t.FlagActive, t.BodyTemplate }),
+            checkers = vm.Checkers.Select(c => new { c.Id, c.ContractId, c.ContractCode, c.UserCode, c.Idx, c.UserName, c.Email, c.Position, c.FlagChecker, c.FlagCheck, c.FlagSeq, c.Remark, c.CheckDTimeUTC, c.ApprovedDTimeUTC, c.FlagActive }),
+            userAccesses = vm.UserAccesses.Select(u => new { u.Id, u.ContractId, u.ContractCode, u.UserCode, u.UserName, u.EMail, u.CreatedAt }),
+            sendHists = vm.SendHists.Select(h => new { h.Id, h.ContractId, h.ContractCode, h.PartyCode, h.UserToken, h.UserName, h.DTimeSend, h.ChannelType, h.BulletinType, h.InfoReceive, h.PartyName, h.FlagActive, h.Remark }),
+            refContracts = vm.RefContracts.Select(ToListDto),
+            customers = vm.Customers
+        });
+    }
+
+    [HttpPut("contracts/{id:int}/users")]
+    public async Task<IActionResult> SaveUsers(int id, [FromBody] List<UserInContractInput> users)
+    {
+        var (ok, msg, saved) = await svc.SaveUserInContractAsync(id, users);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        return Ok(new { ok, msg, users = saved.Select(u => new { u.Id, u.ContractId, u.ContractCode, u.UserCode, u.UserName, u.EMail, u.CreatedAt }) });
+    }
+
+    [HttpPost("contracts/{id:int}/checkers")]
+    public async Task<IActionResult> SaveChecker(int id, [FromBody] CheckerInput input)
+    {
+        var (ok, msg, data) = await svc.AddOrUpdateCheckerAsync(id, input);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        return Ok(new { ok, msg, checker = new { data!.Id, data.ContractId, data.ContractCode, data.UserCode, data.Idx, data.UserName, data.Email, data.Position, data.FlagChecker, data.FlagCheck, data.FlagSeq, data.Remark, data.FlagActive } });
+    }
+
+    [HttpDelete("contracts/{id:int}/checkers/{checkerId:int}")]
+    public async Task<IActionResult> DeleteChecker(int id, int checkerId)
+    {
+        var (ok, msg) = await svc.RemoveCheckerAsync(id, checkerId);
+        return ok ? Ok(new { ok, msg }) : NotFound(new { ok, error = msg });
+    }
+
+    [HttpPut("contracts/{id:int}/attributes")]
+    public async Task<IActionResult> UpdateAttribute(int id, [FromBody] ContractAttrEditInput input)
+    {
+        var (ok, msg, el) = await svc.UpdateAttributeElementAsync(id, input);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        return Ok(new { ok, msg, element = new { el!.Id, el.ElementId, el.ElementType, el.ElementCode, el.ElementName, el.ElementTypeValue, el.PageIdx } });
+    }
+
+    [HttpPost("contracts/{id:int}/finish")]
+    public async Task<IActionResult> FinishContract(int id, [FromBody] FinishContractInput input)
+    {
+        var (ok, msg) = await svc.FinishContractAsync(id, input);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        var updated = await svc.GetAsync(id);
+        return Ok(new { ok, msg, contract = updated != null ? ToDetailDto(updated) : null });
+    }
+
+    [HttpGet("contracts/{id:int}/send-hist")]
+    public async Task<IActionResult> SendHist(int id)
+        => Ok((await svc.GetSendHistAsync(id)).Select(h => new { h.Id, h.ContractId, h.ContractCode, h.PartyCode, h.UserToken, h.UserName, h.DTimeSend, h.ChannelType, h.BulletinType, h.InfoReceive, h.PartyName, h.FlagActive, h.Remark }));
+
+    [HttpPost("contracts/{id:int}/resend")]
+    public async Task<IActionResult> Resend(int id, [FromBody] List<ResendItemInput> items)
+    {
+        var (ok, msg, created) = await svc.ResendContractAsync(id, items);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        return Ok(new { ok, msg, created = created.Select(h => new { h.Id, h.ContractCode, h.PartyCode, h.UserToken, h.ChannelType, h.BulletinType, h.InfoReceive, h.PartyName, h.DTimeSend }) });
+    }
+
+    [HttpPost("contract-types")]
+    public async Task<IActionResult> CreateContractType([FromBody] ContractTypeInput input)
+    {
+        var (ok, msg, data) = await svc.CreateContractTypeAsync(input);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        return Ok(new { ok, msg, type = new { data!.Id, data.Code, data.Name, data.Description, data.FlagActive, data.BodyTemplate } });
+    }
+
+    [HttpPut("contract-types/{id:int}")]
+    public async Task<IActionResult> UpdateContractType(int id, [FromBody] ContractTypeInput input)
+    {
+        var (ok, msg, data) = await svc.UpdateContractTypeAsync(id, input);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        return Ok(new { ok, msg, type = new { data!.Id, data.Code, data.Name, data.Description, data.FlagActive, data.BodyTemplate } });
+    }
+
+    [HttpGet("customers")]
+    public async Task<IActionResult> Customers([FromQuery] string? q)
+        => Ok(await svc.SearchCustomersAsync(q));
+
+    [HttpPut("contracts/{id:int}/parties/{partyId:int}/zalo")]
+    public async Task<IActionResult> UpdatePartyZalo(int id, int partyId, [FromBody] ZaloUpdateReq r)
+    {
+        var (ok, msg) = await svc.UpdatePartyZaloAsync(id, partyId, r.ZaloUserID ?? "");
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("contracts/{id:int}/copy")]
+    public async Task<IActionResult> CopyContract(int id)
+    {
+        var (ok, msg, newId) = await svc.CopyContractAsync(id);
+        return ok ? Ok(new { ok, msg, newId }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpDelete("contracts/{id:int}")]
+    public async Task<IActionResult> DeleteContract(int id)
+    {
+        var (ok, msg) = await svc.DeleteContractAsync(id);
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 2 API — PRODUCTS (Mst_Product: ProductInformation, Update, BindData)
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("products/lookups")]
+    public async Task<IActionResult> ProductLookups()
+    {
+        var l = await productSvc.GetLookupsAsync();
+        return Ok(new
+        {
+            types = l.Types.Select(x => new { x.Id, x.ProductType, x.ProductTypeName, x.FlagActive }),
+            groups = l.Groups.Select(x => new { x.Id, x.ProductGrpCode, x.ProductGrpCodeParent, x.ProductGrpName, x.ProductGrpDesc, x.ProductGrpLevel, x.FlagActive }),
+            brands = l.Brands.Select(x => new { x.Id, x.BrandCode, x.BrandName, x.Remark, x.FlagActive }),
+            vatRates = l.VatRates.Select(x => new { x.Id, x.VATRateCode, x.VATRate, x.VATDesc, x.FlagActive }),
+            attributes = l.Attributes.Select(x => new { x.Id, x.AttributeCode, x.AttributeName, x.FlagActive }),
+            dynamicFields = l.DynamicFields.Select(x => new { x.Id, x.Code, x.Title, x.ControlType, x.DataType, x.DefaultValue, x.FlagActive })
+        });
+    }
+
+    [HttpGet("products")]
+    public async Task<IActionResult> Products(
+        [FromQuery] string? keyword,
+        [FromQuery] string? productGrpCode,
+        [FromQuery] string? types,
+        [FromQuery] bool? flagActive,
+        [FromQuery] string? attrCode,
+        [FromQuery] string? attrValue,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 10)
+    {
+        var filter = new ProductSearchFilter
+        {
+            Keyword = keyword,
+            ProductGrpCode = productGrpCode,
+            ProductTypes = string.IsNullOrWhiteSpace(types) ? null : types.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+            FlagActive = flagActive,
+            AttributeFilters = !string.IsNullOrWhiteSpace(attrCode) && !string.IsNullOrWhiteSpace(attrValue) ? new() { [attrCode] = attrValue } : null,
+            Page = page,
+            PageSize = pageSize
+        };
+        var res = await productSvc.SearchAsync(filter);
+        return Ok(new
+        {
+            res.Page,
+            res.PageSize,
+            res.TotalCount,
+            res.TotalPages,
+            items = res.Items.Select(r => ToProductListDto(r.Product, r.CountPrdBase, r.SubUnitCount))
+        });
+    }
+
+    [HttpGet("products/{id:int}")]
+    public async Task<IActionResult> Product(int id)
+    {
+        var vm = await productSvc.GetDetailAsync(id);
+        if (vm == null) return NotFound(new { error = "Không tìm thấy hàng hóa." });
+        return Ok(ToProductDetailDto(vm));
+    }
+
+    [HttpPost("products")]
+    public async Task<IActionResult> CreateProduct([FromBody] ProductUpsertInput input)
+    {
+        input.Actor = "api";
+        var res = await productSvc.CreateAsync(input);
+        if (!res.Ok) return BadRequest(new { ok = false, error = res.Message, requiresSpecialCharConfirm = res.RequiresSpecialCharConfirm });
+        var vm = await productSvc.GetDetailAsync(res.ProductId!.Value);
+        return Ok(new { ok = true, message = res.Message, id = res.ProductId, productCode = res.ProductCode, product = vm != null ? ToProductDetailDto(vm) : null });
+    }
+
+    [HttpPut("products/{id:int}")]
+    public async Task<IActionResult> UpdateProduct(int id, [FromBody] ProductUpsertInput input)
+    {
+        input.Actor = "api";
+        var res = await productSvc.UpdateAsync(id, input);
+        if (!res.Ok) return BadRequest(new { ok = false, error = res.Message, requiresSpecialCharConfirm = res.RequiresSpecialCharConfirm });
+        var vm = await productSvc.GetDetailAsync(id);
+        return Ok(new { ok = true, message = res.Message, product = vm != null ? ToProductDetailDto(vm) : null });
+    }
+
+    [HttpPost("products/stop")]
+    public async Task<IActionResult> StopProducts([FromBody] IdListReq r)
+    {
+        var (ok, msg, count) = await productSvc.SetActiveProductsAsync(r.Ids ?? [], false);
+        return ok ? Ok(new { ok, msg, count }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("products/active")]
+    public async Task<IActionResult> ActiveProducts([FromBody] IdListReq r)
+    {
+        var (ok, msg, count) = await productSvc.SetActiveProductsAsync(r.Ids ?? [], true);
+        return ok ? Ok(new { ok, msg, count }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("products/delete")]
+    public async Task<IActionResult> DeleteProducts([FromBody] IdListReq r)
+    {
+        var (ok, msg, count) = await productSvc.DeleteProductsAsync(r.Ids ?? []);
+        return ok ? Ok(new { ok, msg, count }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpDelete("products/units/{unitId:int}")]
+    public async Task<IActionResult> DeleteProductUnit(int unitId)
+    {
+        var (ok, msg) = await productSvc.DeleteUnitAsync(unitId);
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("products/groups")]
+    public async Task<IActionResult> CreateProductGroup([FromBody] ProductGroupReq r)
+    {
+        var (ok, msg, data) = await productSvc.CreateGroupAsync(r.ProductGrpName ?? "", r.ProductGrpCodeParent);
+        return ok ? Ok(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("products/brands")]
+    public async Task<IActionResult> CreateProductBrand([FromBody] NameReq r)
+    {
+        var (ok, msg, data) = await productSvc.CreateBrandAsync(r.Name ?? "");
+        return ok ? Ok(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("products/attributes")]
+    public async Task<IActionResult> CreateProductAttribute([FromBody] NameReq r)
+    {
+        var (ok, msg, data) = await productSvc.CreateAttributeAsync(r.Name ?? "");
+        return ok ? Ok(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("products/attributes/{code}")]
+    public async Task<IActionResult> UpdateProductAttribute(string code, [FromBody] NameReq r)
+    {
+        var (ok, msg, data) = await productSvc.UpdateAttributeAsync(code, r.Name ?? "");
+        return ok ? Ok(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("products/dynamic-fields")]
+    public async Task<IActionResult> CreateProductDynamicField([FromBody] DynamicFieldReq r)
+    {
+        var (ok, msg, data) = await productSvc.CreateDynamicFieldAsync(r.Code, r.Title ?? "", r.ControlType, r.DataType);
+        return ok ? Ok(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("products/dynamic-fields/{code}")]
+    public async Task<IActionResult> UpdateProductDynamicField(string code, [FromBody] DynamicFieldReq r)
+    {
+        var (ok, msg, data) = await productSvc.UpdateDynamicFieldAsync(code, r.Title ?? "", r.ControlType, r.DataType);
+        return ok ? Ok(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
+    }
+
+    private static object ToProductListDto(Product p, int countPrdBase, int subUnitCount) => new
+    {
+        p.Id, p.OrgId, p.NetworkID, p.ProductCode, p.ProductCodeUser, p.ProductLevelSys, p.ProductDelType,
+        p.ProductCodeBase, p.ProductCodeRoot, p.ProductType, p.ProductTypeName, p.ProductGrpCode, p.ProductGrpName,
+        p.BrandCode, p.BrandName, p.ProductName, p.ProductBarCode, p.UnitCode, p.ValConvert,
+        p.FlagBuy, p.FlagSell, p.UPBuy, p.UPSell, p.VATRateCode, p.VATRate, p.FlagActive,
+        countPrdBase, subUnitCount, p.CreatedAt, p.UpdatedAt
+    };
+
+    private static object ToProductDetailDto(ProductDetailVm vm)
+    {
+        var p = vm.Product;
+        return new
+        {
+            p.Id, p.OrgId, p.NetworkID, p.ProductCode, p.ProductLevelSys, p.ProductCodeUser,
+            p.BrandCode, p.BrandName, p.ProductType, p.ProductTypeName, p.ProductGrpCode, p.ProductGrpName,
+            p.ProductName, p.ProductNameEN, p.ProductBarCode, p.ProductCodeNetwork, p.ProductCodeBase, p.ProductCodeRoot, p.ProductDelType,
+            p.FlagSerial, p.FlagLot, p.FlagFG, p.ValConvert, p.VATRateCode, p.VATRate, p.UnitCode, vm.UnitCodeBase,
+            p.FlagSell, p.FlagBuy, p.UPBuy, p.UPSell, p.QtyMaxSt, p.QtyMinSt, p.QtyEffSt,
+            p.ListOfPrdDynamicFieldValue, dynamicFields = vm.DynamicFields,
+            p.ProductStd, p.ProductExpiry, p.ProductQuyCach, p.ProductMnfUrl, p.ProductIntro,
+            p.ProductUserGuide, p.ProductDrawing, p.ProductOrigin,
+            p.CustomField1, p.CustomField2, p.CustomField3, p.CustomField4, p.CustomField5,
+            p.Remark, p.FlagActive, p.SolutionCode, p.CodeGuid, p.CreateBy, p.CreatedAt, p.LUBy, p.UpdatedAt,
+            images = p.Images.OrderBy(i => i.Idx).Select(i => new { i.Id, i.Idx, i.ProductImagePath, i.ProductImageName, i.ProductImageDesc, i.FlagIsImagePath, i.FlagPrimaryImage, i.FlagActive }),
+            files = p.Files.OrderBy(f => f.Idx).Select(f => new { f.Id, f.Idx, f.ProductFileName, f.ProductFilePath, f.ProductFileSpec, f.ProductFileDesc, f.FlagIsFilePath, f.FlagActive }),
+            attributes = p.Attributes.Select(a => new { a.Id, a.AttributeCode, a.AttributeName, a.AttributeValue, a.FlagActive }),
+            subUnits = vm.SubUnits.Select(u => new { u.Id, u.ProductCode, u.ProductCodeUser, u.ProductLevelSys, u.ProductCodeBase, u.ProductCodeRoot, u.UnitCode, u.ValConvert, u.UPBuy, u.UPSell, u.FlagSell, u.FlagBuy, u.FlagActive }),
+            sameKind = vm.SameKindProducts.Select(s => new { s.Id, s.ProductCode, s.ProductCodeUser, s.ProductName, s.ProductLevelSys, s.UnitCode, s.ValConvert, s.UPBuy, s.UPSell, s.FlagActive })
+        };
+    }
+
     private static object ToListDto(Contract c) => new
     {
         c.Id, c.Code, c.ContractNo, c.ContractRefNo, c.TContractCode, c.TContracName,
@@ -362,3 +677,8 @@ public class ContractReq
 
 public class OtpReq { public string? Code { get; set; } }
 public class RemarkReq { public string? Remark { get; set; } }
+public class ZaloUpdateReq { public string? ZaloUserID { get; set; } }
+public class IdListReq { public List<int>? Ids { get; set; } }
+public class NameReq { public string? Name { get; set; } }
+public class ProductGroupReq { public string? ProductGrpName { get; set; } public string? ProductGrpCodeParent { get; set; } }
+public class DynamicFieldReq { public string? Code { get; set; } public string? Title { get; set; } public int ControlType { get; set; } = 1; public int DataType { get; set; } = 1; }

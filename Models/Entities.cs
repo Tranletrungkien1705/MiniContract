@@ -42,14 +42,16 @@ public enum PartyRole { PartyA = 0, PartyB = 1, Witness = 2 }   // Bên A / Bên
 
 public enum SignMethod { DigitalCertificate = 0, Otp = 1 }     // Ký số CKS / Ký qua OTP
 
-// ── Danh mục loại hợp đồng ───────────────────────────────────────────
+// ── Danh mục loại hợp đồng (mở rộng 1:1 Mst_ContractType cho Modal.cshtml) ─
 public class ContractType : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string Name { get; set; } = "";
-    public string? Code { get; set; }
-    public string? BodyTemplate { get; set; }   // mẫu nội dung mặc định
+    public string Name { get; set; } = "";                      // Tên loại hợp đồng (ContractTypeName)
+    public string? Code { get; set; }                           // Mã loại hợp đồng (ContractType)
+    public string? Description { get; set; }                    // Mô tả loại hợp đồng (Modal.cshtml:1005)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (Modal.cshtml:1053)
+    public string? BodyTemplate { get; set; }                   // Mẫu nội dung mặc định
 }
 
 // ── Hợp đồng (port 1:1 Contract_Contract.cs) ─────────────────────────
@@ -265,4 +267,276 @@ public class ContractElement : IOrgOwned
     public string? SigningReason { get; set; }                  // Lý do ký (Info_Detail:1072)
 
     public Contract Contract { get; set; } = null!;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// WAVE 2 — CỤM MODAL HỢP ĐỒNG (port 1:1 Views/Contract_Contract/Modal.cshtml)
+// ═══════════════════════════════════════════════════════════════════════
+
+// ── Danh mục tham số hợp đồng (port 1:1 Mst_Attribute_Contract.cs) ────
+public class ContractAttribute : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string AttributeContractCode { get; set; } = "";     // Mã tham số (Modal.cshtml:153)
+    public string AttributeName { get; set; } = "";             // Tên tham số (Modal.cshtml:153)
+    public string? DefaultValues { get; set; }                  // Dữ liệu mẫu mặc định (Modal.cshtml:153)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động
+}
+
+// ── Bước kiểm tra / duyệt ký hợp đồng (port 1:1 Contract_Checker.cs) ──
+public class ContractChecker : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ContractId { get; set; }
+    public string ContractCode { get; set; } = "";              // Mã tra cứu HĐ (Contract_Checker:11)
+    public string UserCode { get; set; } = "";                  // Mã đăng nhập người kiểm tra (:12)
+    public int Idx { get; set; } = 1;                           // Thứ tự kiểm tra (:13)
+    public string UserName { get; set; } = "";                  // Họ tên (:16)
+    public string? Email { get; set; }                          // Email hiển thị (Modal.cshtml:216)
+    public string? Position { get; set; }                       // Chức vụ (:17)
+    public bool FlagChecker { get; set; } = true;               // true=checker (Kiểm tra), false=confirmer (Ký HĐ) (:18)
+    public bool FlagCheck { get; set; }                         // Đã kiểm tra (:19)
+    public bool FlagSeq { get; set; } = true;                   // Kiểm tra theo thứ tự (:20)
+    public string? Remark { get; set; }                         // Ghi chú (:21)
+    public string? ACAvatar { get; set; }                       // Ảnh đại diện (:23)
+    public DateTime? CheckDTimeUTC { get; set; }                // Thời gian kiểm tra (:24)
+    public DateTime? ApprovedDTimeUTC { get; set; }             // Thời gian duyệt (:25)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:26)
+}
+
+// ── Phân quyền người dùng trên hợp đồng (port 1:1 Contract_UserInContract.cs) ─
+public class ContractUserAccess : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ContractId { get; set; }
+    public string ContractCode { get; set; } = "";              // Mã tra cứu HĐ (:11)
+    public string UserCode { get; set; } = "";                  // Mã người dùng (:12)
+    public string UserName { get; set; } = "";                  // Tên người dùng (:13)
+    public string? EMail { get; set; }                          // Email (:14)
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian phân quyền
+}
+
+// ── Lịch sử gửi / gửi lại HĐ & OTP (port 1:1 Contract_SendHist.cs) ───
+public class ContractSendHist : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ContractId { get; set; }
+    public string ContractCode { get; set; } = "";              // Mã hợp đồng (:12)
+    public string? PartyCode { get; set; }                      // Mã bên đối tác (:13)
+    public string? UserToken { get; set; }                      // Token người nhận (:14)
+    public string? UserName { get; set; }                       // Họ tên người nhận (:15)
+    public DateTime DTimeSend { get; set; } = DateTime.Now;     // Thời gian gửi (:16)
+    public string ChannelType { get; set; } = "EMAIL";          // Kênh gửi: EMAIL / SMS / ZALO (:17)
+    public string BulletinType { get; set; } = "CONTRACT";      // Loại bản tin: CONTRACT / OTP (:18)
+    public string InfoReceive { get; set; } = "";               // Thông tin nhận (email/SĐT/ZaloID) (:19)
+    public string? PartyName { get; set; }                      // Tên bên đối tác (:20)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:21)
+    public string? Remark { get; set; }                         // Ghi chú (:22)
+}
+
+// ── Danh mục lý do kết thúc hợp đồng (port 1:1 Mst_FinishedContractReason.cs) ─
+public class FinishedContractReason : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string ContractFinishReasonCode { get; set; } = "";  // Mã lý do (VD: F01) (:12)
+    public string ContractFinishReasonName { get; set; } = "";  // Tên lý do (:13)
+    public string? FinishType { get; set; }                     // Loại kết thúc (:14)
+    public string? FinishDescription { get; set; }              // Diễn giải mặc định (:15)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:16)
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// WAVE 2 — DANH MỤC HÀNG HÓA (port 1:1 Mst_Product / ProductInformation / Update / BindData)
+// ═══════════════════════════════════════════════════════════════════════
+
+// ── Danh mục loại hàng (port 1:1 Mst_ProductType.cs) ─────────────────
+public class ProductTypeMaster : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string ProductType { get; set; } = "PRODUCT";        // PRODUCT / SERVICE / COMBO (:11)
+    public string ProductTypeName { get; set; } = "";           // Tên loại hàng (:13)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:14)
+}
+
+// ── Danh mục nhóm hàng phân cấp (port 1:1 Mst_ProductGroup.cs) ───────
+public class ProductGroup : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string ProductGrpCode { get; set; } = "";            // Mã nhóm hàng (:12)
+    public string? ProductGrpCodeParent { get; set; }           // Mã nhóm hàng cha (:14)
+    public string ProductGrpName { get; set; } = "";            // Tên nhóm hàng (:17)
+    public string? ProductGrpDesc { get; set; }                 // Mô tả nhóm hàng (:18)
+    public string? BrandCode { get; set; }                      // Mã nhãn hiệu gắn kèm (:19)
+    public int ProductGrpLevel { get; set; }                    // Cấp nhóm hàng (0, 1, 2) (:20)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:21)
+}
+
+// ── Danh mục nhãn hiệu (port 1:1 Mst_Brand.cs) ───────────────────────
+public class ProductBrand : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string BrandCode { get; set; } = "";                 // Mã nhãn hiệu (:13)
+    public string BrandName { get; set; } = "";                 // Tên nhãn hiệu (:17)
+    public string? Remark { get; set; }                         // Ghi chú (:21)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:23)
+}
+
+// ── Danh mục thuế suất VAT (port 1:1 Mst_VATRate.cs) ─────────────────
+public class VatRate : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string VATRateCode { get; set; } = "";               // Mã VAT (0, 5, 8, 10, KCT) (:11)
+    public decimal VATRate { get; set; }                        // Thuế suất (%) (:15)
+    public string VATDesc { get; set; } = "";                   // Mô tả hiển thị (:17)
+    public string? Remark { get; set; }                         // Ghi chú (:19)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:21)
+}
+
+// ── Danh mục thuộc tính hàng hóa (port 1:1 Mst_Attribute.cs) ─────────
+public class ProductAttribute : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string AttributeCode { get; set; } = "";             // Mã thuộc tính (:11)
+    public string AttributeName { get; set; } = "";             // Tên thuộc tính (:13)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:15)
+}
+
+// ── Danh mục trường thông tin động (port 1:1 Prd_DynamicField.cs) ────
+public class ProductDynamicField : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string Code { get; set; } = "";                      // Mã trường thông tin (:69)
+    public string Title { get; set; } = "";                     // Tên trường hiển thị (:70)
+    public int ControlType { get; set; } = 1;                   // 0=Default, 1=TextBox, 3=Select (:50-55)
+    public int DataType { get; set; } = 1;                      // 1=String, 2=Int, 3=Double, 4=Bool, 5=DateTime, 6=Date (:57-65)
+    public string? DefaultValue { get; set; }                   // Giá trị mặc định (:73)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động
+}
+
+// ── Hàng hóa / Dịch vụ / Combo (port 1:1 Mst_Product.cs — đủ 47+ cột) ─
+public class Product : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string? NetworkID { get; set; }                      // NetworkID (Mst_Product:15)
+    public string ProductCode { get; set; } = "";               // Mã hàng hệ thống (:14)
+    public string ProductLevelSys { get; set; } = "ROOTPRD";    // ROOTPRD / BASEPRD / L2PRD (:16)
+    public string ProductCodeUser { get; set; } = "";           // Mã hàng người dùng (:17)
+    public string? BrandCode { get; set; }                      // Mã nhãn hiệu (:18)
+    public string? BrandName { get; set; }                      // Tên nhãn hiệu (mb_BrandName :68)
+    public string ProductType { get; set; } = "PRODUCT";        // PRODUCT / SERVICE / COMBO (:19)
+    public string? ProductTypeName { get; set; }                // Tên loại hàng (mpt_ProductTypeName :72)
+    public string ProductGrpCode { get; set; } = "";            // Mã nhóm hàng (:20)
+    public string? ProductGrpName { get; set; }                 // Tên nhóm hàng (mpg_ProductGrpName :69)
+    public string ProductName { get; set; } = "";               // Tên hàng (:21)
+    public string? ProductNameEN { get; set; }                  // Tên tiếng Anh (:22)
+    public string? ProductBarCode { get; set; }                 // Mã vạch (:23)
+    public string? ProductCodeNetwork { get; set; }             // Mã hàng mạng lưới (:24)
+    public string? ProductCodeBase { get; set; }                // Mã hàng cơ bản (:25)
+    public string? ProductCodeRoot { get; set; }                // Mã hàng gốc (:26)
+    public string? ProductDelType { get; set; } = "ROOTPRD";    // Cấp xóa (BindDataMst_Product:146)
+    public bool FlagSerial { get; set; }                        // Quản lý Serial (:29)
+    public bool FlagLot { get; set; }                           // Quản lý Lô (:30)
+    public bool FlagFG { get; set; }                            // Thành phẩm (:50)
+    public decimal ValConvert { get; set; } = 1m;               // SL quy đổi (:31)
+    public string? VATRateCode { get; set; } = "10";            // Mã VAT (:32)
+    public decimal VATRate { get; set; } = 10m;                 // Thuế suất VAT (mvat_VATRate :74)
+    public string? UnitCode { get; set; }                       // Đơn vị tính (:33)
+    public bool FlagSell { get; set; } = true;                  // Được bán (:34)
+    public bool FlagBuy { get; set; } = true;                   // Được mua (:35)
+    public decimal UPBuy { get; set; }                          // Giá mua (:36)
+    public decimal UPSell { get; set; }                         // Giá bán (:37)
+    public decimal QtyMaxSt { get; set; }                       // Tồn lớn nhất (:38)
+    public decimal QtyMinSt { get; set; }                       // Tồn nhỏ nhất (:39)
+    public decimal QtyEffSt { get; set; }                       // Tồn tối ưu (:40)
+    public string? ListOfPrdDynamicFieldValue { get; set; }     // JSON trường thông tin bổ sung (:41)
+    public string? ProductStd { get; set; }                     // Tiêu chuẩn (:42)
+    public string? ProductExpiry { get; set; }                  // Hạn sử dụng (:43)
+    public string? ProductQuyCach { get; set; }                 // Quy cách (:44)
+    public string? ProductMnfUrl { get; set; }                  // URL nhà sản xuất (:45)
+    public string? ProductIntro { get; set; }                   // Giới thiệu (:46)
+    public string? ProductUserGuide { get; set; }               // Hướng dẫn sử dụng (:47)
+    public string? ProductDrawing { get; set; }                 // Bản vẽ kỹ thuật (:48)
+    public string? ProductOrigin { get; set; }                  // Xuất xứ (:49)
+    public string? CustomField1 { get; set; }                   // Trường tùy biến 1 (:52)
+    public string? CustomField2 { get; set; }                   // Trường tùy biến 2 (:53)
+    public string? CustomField3 { get; set; }                   // Trường tùy biến 3 (:54)
+    public string? CustomField4 { get; set; }                   // Trường tùy biến 4 (:55)
+    public string? CustomField5 { get; set; }                   // Trường tùy biến 5 (:56)
+    public string? Remark { get; set; }                         // Ghi chú (:62)
+    public bool FlagActive { get; set; } = true;                // Trạng thái hoạt động (1=Đang KD, 0=Ngừng KD) (:61)
+    public string? SolutionCode { get; set; }                   // Mã giải pháp (:75)
+    public string? CodeGuid { get; set; }                       // CodeGuid (:79)
+    public string? CreateBy { get; set; }                       // Người tạo (:58)
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo (:57)
+    public string? LUBy { get; set; }                           // Người cập nhật cuối (:60)
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối (:59)
+
+    // ── Navigation ───────────────────────────────────────────────────
+    public List<ProductImage> Images { get; set; } = [];
+    public List<ProductFile> Files { get; set; } = [];
+    public List<ProductAttributeValue> Attributes { get; set; } = [];
+}
+
+// ── Ảnh hàng hóa (port 1:1 Mst_ProductImages.cs) ─────────────────────
+public class ProductImage : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ProductId { get; set; }
+    public int Idx { get; set; }                                // Thứ tự ảnh (0..4) (:12)
+    public string ProductCode { get; set; } = "";               // Mã hàng hệ thống (:14)
+    public string ProductImagePath { get; set; } = "";          // Đường dẫn hoặc base64 (:16)
+    public string? ProductImageSpec { get; set; }               // Thông số ảnh (:17)
+    public bool FlagIsImagePath { get; set; } = true;           // true=URL/path, false=upload base64 (:18)
+    public string? ProductImageName { get; set; }               // Tên file ảnh (:19)
+    public string? ProductImageDesc { get; set; }               // Mô tả ảnh (:20)
+    public bool FlagPrimaryImage { get; set; }                  // Ảnh chính (:21)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:22)
+
+    public Product Product { get; set; } = null!;
+}
+
+// ── File đính kèm hàng hóa (port 1:1 Mst_ProductFiles.cs) ────────────
+public class ProductFile : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ProductId { get; set; }
+    public int Idx { get; set; }                                // Thứ tự file (:12)
+    public string ProductCode { get; set; } = "";               // Mã hàng hệ thống (:14)
+    public string? ProductFileSpec { get; set; }                // Loại MIME / định dạng (:16)
+    public string ProductFilePath { get; set; } = "";           // Đường dẫn tải hoặc data URL (:17)
+    public bool FlagIsFilePath { get; set; } = true;            // true=đã lưu path, false=upload mới (:18)
+    public string ProductFileName { get; set; } = "";           // Tên file (:19)
+    public string? ProductFileDesc { get; set; }                // Mô tả file (:20)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:21)
+
+    public Product Product { get; set; } = null!;
+}
+
+// ── Giá trị thuộc tính gắn hàng hóa (port 1:1 Prd_Attribute.cs) ──────
+public class ProductAttributeValue : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int ProductId { get; set; }
+    public string ProductCode { get; set; } = "";               // Mã hàng hệ thống (:12)
+    public string AttributeCode { get; set; } = "";             // Mã thuộc tính (:13)
+    public string? AttributeName { get; set; }                  // Tên thuộc tính hiển thị
+    public string AttributeValue { get; set; } = "";            // Giá trị thuộc tính (:15)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:16)
+
+    public Product Product { get; set; } = null!;
 }

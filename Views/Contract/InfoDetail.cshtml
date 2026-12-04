@@ -10,11 +10,12 @@
     var chContract = (Model.ChannelTypeContract ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     var chOtp = (Model.ChannelTypeOTP ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     var confirmedElements = Model.Elements.Where(e =>
-        string.Equals(e.ElementSignStatus, "Confirmed", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(e.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase) &&
         (string.Equals(e.ElementType, "DIGITAL", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(e.ElementType, "ELECTRONIC", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(e.ElementType, "SHORT", StringComparison.OrdinalIgnoreCase))).ToList();
     var partyCur = Model.Parties.FirstOrDefault(p => p.FlagOrgCreate) ?? Model.Parties.FirstOrDefault();
+    var sendHists = ViewBag.SendHists as List<ContractSendHist> ?? [];
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -29,8 +30,38 @@
             @if (!string.IsNullOrWhiteSpace(Model.BatchGuid)) { <span class="ms-2">· Lô: <code>@Model.BatchGuid[..Math.Min(8, Model.BatchGuid.Length)]</code></span> }
         </div>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
+        @if (isDraft)
+        {
+            <form asp-action="Send" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-sm btn-info text-white"><i class="bi bi-send me-1"></i>Gửi đối tác</button>
+            </form>
+        }
         <a href="/Contract/InfoSign/@Model.Id" class="btn btn-sm btn-primary"><i class="bi bi-pen me-1"></i>Trang ký (InfoSign)</a>
+        <a href="/Contract/Modal/@Model.Id" class="btn btn-sm btn-outline-success"><i class="bi bi-window-stack me-1"></i>Modal / Kết thúc HĐ</a>
+        <form asp-action="CopyContract" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-copy me-1"></i>Copy &amp; tạo</button>
+        </form>
+        @if (Model.Status != ContractStatus.Completed && Model.Status != ContractStatus.Cancelled)
+        {
+            <form asp-action="Cancel" method="post" class="d-inline" onsubmit="return confirm('Xác nhận hủy hợp đồng này?');">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-x-circle me-1"></i>Hủy HĐ</button>
+            </form>
+        }
+        @if (Model.Status is ContractStatus.Draft or ContractStatus.Cancelled)
+        {
+            <form asp-action="DeleteContract" method="post" class="d-inline" onsubmit="return confirm('Xác nhận xóa vĩnh viễn hợp đồng này?');">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Xóa</button>
+            </form>
+        }
         <a href="/Contract/Pdf/@Model.Id" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-pdf me-1"></i>Tải PDF</a>
         <a href="/Contract/Detail/@Model.Id" class="btn btn-sm btn-outline-secondary">Về tóm tắt</a>
     </div>
@@ -139,6 +170,20 @@
                         <div class="form-check form-check-inline small">
                             <input type="checkbox" class="form-check-input" id="chkOtp" name="FlagCheckOTP" value="true" checked="@Model.FlagCheckOTP" disabled="@(!isDraft)" />
                             <label class="form-check-label" for="chkOtp">Xác thực OTP (FlagCheckOTP)</label>
+                        </div>
+                        <div class="mt-2 pt-2 border-top d-flex flex-wrap gap-3">
+                            <div class="form-check small">
+                                <input type="checkbox" class="form-check-input" id="chkOrderSign" name="FlagCheckOrderSign" value="true" checked="@Model.FlagCheckOrderSign" disabled="@(!isDraft)" />
+                                <label class="form-check-label" for="chkOrderSign">Quy định thứ tự ký (FlagCheckOrderSign)</label>
+                            </div>
+                            <div class="form-check small">
+                                <input type="checkbox" class="form-check-input" id="chkSysGenAk" name="FlagSysGenAccessKey" value="true" checked="@Model.FlagSysGenAccessKey" disabled="@(!isDraft)" />
+                                <label class="form-check-label" for="chkSysGenAk">Sinh AccessKey khi gửi (FlagSysGenAccessKey)</label>
+                            </div>
+                            <div class="form-check small">
+                                <input type="checkbox" class="form-check-input" id="chkPartnerFirst" name="FlagCreatePartnerSignFirst" value="true" checked="@Model.FlagCreatePartnerSignFirst" disabled="@(!isDraft)" />
+                                <label class="form-check-label" for="chkPartnerFirst">Đối tác ký trước (FlagCreatePartnerSignFirst)</label>
+                            </div>
                         </div>
                     </div>
 
@@ -253,7 +298,8 @@
                             <div class="col-6"><input name="ContractFinishReasonName" class="form-control form-control-sm" placeholder="Tên lý do kết thúc" value="@Model.ContractFinishReasonName" @(isDraft ? "" : "readonly") /></div>
                             <div class="col-6"><input name="FinishDescription" class="form-control form-control-sm" placeholder="Diễn giải kết thúc" value="@Model.FinishDescription" @(isDraft ? "" : "readonly") /></div>
                             <div class="col-6"><input name="ContractFinishReasonFilePath" class="form-control form-control-sm" placeholder="File kết thúc" value="@Model.ContractFinishReasonFilePath" @(isDraft ? "" : "readonly") /></div>
-                            <div class="col-6"><input name="FinishFileDesc" class="form-control form-control-sm" placeholder="Mô tả file kết thúc" value="@Model.FinishFileDesc" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="ContractFinishReasonFilePathVersion" class="form-control form-control-sm" placeholder="Version file kết thúc" value="@Model.ContractFinishReasonFilePathVersion" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-12"><input name="FinishFileDesc" class="form-control form-control-sm" placeholder="Mô tả file kết thúc" value="@Model.FinishFileDesc" @(isDraft ? "" : "readonly") /></div>
                         </div>
                     </div>
                 </div>
@@ -298,6 +344,31 @@
                         </tr>
                     }
                     @if (Model.Files.Count == 0) { <tr><td colspan="4" class="text-center text-muted small">Không có tài liệu tham chiếu.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Lịch sử gửi HĐ/OTP (Contract_SendHist) -->
+            <div class="mt-4">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="fw-bold small text-uppercase text-muted mb-0">Lịch sử gửi HĐ / OTP (Contract_SendHist — @sendHists.Count)</h6>
+                    <a href="/Contract/Modal/@Model.Id#cardSendHist" class="btn btn-sm btn-outline-primary py-0">Gửi lại qua Modal</a>
+                </div>
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead><tr><th>Thời gian gửi</th><th>Đối tác / Người nhận</th><th>Kênh</th><th>Loại tin</th><th>Thông tin nhận</th><th>Ghi chú</th></tr></thead>
+                    <tbody>
+                    @foreach (var h in sendHists)
+                    {
+                        <tr>
+                            <td class="small">@h.DTimeSend.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="small">@(h.PartyName ?? h.UserName) <span class="text-muted">(@h.PartyCode)</span></td>
+                            <td><span class="badge bg-info text-dark">@h.ChannelType</span></td>
+                            <td class="small">@h.BulletinType</td>
+                            <td class="small"><code>@h.InfoReceive</code></td>
+                            <td class="small text-muted">@h.Remark</td>
+                        </tr>
+                    }
+                    @if (sendHists.Count == 0) { <tr><td colspan="6" class="text-center text-muted small">Chưa có lịch sử gửi.</td></tr> }
                     </tbody>
                 </table>
             </div>

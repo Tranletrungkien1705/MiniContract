@@ -55,6 +55,8 @@ public class ContractController(IContractService svc) : Controller
         var c = await svc.GetAsync(id);
         if (c == null) return NotFound();
         ViewBag.Types = await svc.TypesAsync();
+        ViewBag.SendHists = await svc.GetSendHistAsync(id);
+        ViewBag.ModalData = await svc.GetModalDataAsync(id);
         return View(c);
     }
 
@@ -78,6 +80,104 @@ public class ContractController(IContractService svc) : Controller
         var (ok, msg) = await svc.UpdateRemarkAsync(id, remark);
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(InfoDetail), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CopyContract(int id)
+    {
+        var (ok, msg, newId) = await svc.CopyContractAsync(id);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return ok && newId.HasValue ? RedirectToAction(nameof(InfoDetail), new { id = newId.Value }) : RedirectToAction(nameof(InfoDetail), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteContract(int id)
+    {
+        var (ok, msg) = await svc.DeleteContractAsync(id);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return ok ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(InfoDetail), new { id });
+    }
+
+    // ── Màn 4 Wave 2: port 1:1 Contract_Contract/Modal.cshtml ────────
+    [HttpGet]
+    public async Task<IActionResult> Modal(int? id)
+    {
+        var vm = await svc.GetModalDataAsync(id);
+        return View("Modal", vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveUserAccess(int contractId, List<UserInContractInput> users)
+    {
+        var (ok, msg, _) = await svc.SaveUserInContractAsync(contractId, users ?? []);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveChecker(int contractId, CheckerInput input)
+    {
+        var (ok, msg, _) = await svc.AddOrUpdateCheckerAsync(contractId, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteChecker(int contractId, int checkerId)
+    {
+        var (ok, msg) = await svc.RemoveCheckerAsync(contractId, checkerId);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateAttr(int contractId, ContractAttrEditInput input)
+    {
+        var (ok, msg, _) = await svc.UpdateAttributeElementAsync(contractId, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> FinishContract(int contractId, FinishContractInput input, string? returnTo)
+    {
+        var (ok, msg) = await svc.FinishContractAsync(contractId, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        if (string.Equals(returnTo, "InfoDetail", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(InfoDetail), new { id = contractId });
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Resend(int contractId, List<ResendItemInput> items)
+    {
+        var (ok, msg, _) = await svc.ResendContractAsync(contractId, items ?? []);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateContractType(int? contractId, ContractTypeInput input)
+    {
+        var (ok, msg, _) = await svc.CreateContractTypeAsync(input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateContractType(int? contractId, int typeId, ContractTypeInput input)
+    {
+        var (ok, msg, _) = await svc.UpdateContractTypeAsync(typeId, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdatePartyZalo(int contractId, int partyId, string zaloUserId)
+    {
+        var (ok, msg) = await svc.UpdatePartyZaloAsync(contractId, partyId, zaloUserId);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Modal), new { id = contractId });
     }
 
     // ── Màn 2: port 1:1 SignMulti.cshtml ─────────────────────────────

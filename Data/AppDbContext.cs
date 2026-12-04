@@ -18,6 +18,25 @@ public class AppDbContext : DbContext
     public DbSet<ContractFile> ContractFiles => Set<ContractFile>();
     public DbSet<ContractElement> ContractElements => Set<ContractElement>();
 
+    // Wave 2 — Modal hợp đồng
+    public DbSet<ContractAttribute> ContractAttributes => Set<ContractAttribute>();
+    public DbSet<ContractChecker> ContractCheckers => Set<ContractChecker>();
+    public DbSet<ContractUserAccess> ContractUserAccesses => Set<ContractUserAccess>();
+    public DbSet<ContractSendHist> ContractSendHists => Set<ContractSendHist>();
+    public DbSet<FinishedContractReason> FinishedContractReasons => Set<FinishedContractReason>();
+
+    // Wave 2 — Danh mục & Hàng hóa (Mst_Product)
+    public DbSet<ProductTypeMaster> ProductTypeMasters => Set<ProductTypeMaster>();
+    public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
+    public DbSet<ProductBrand> ProductBrands => Set<ProductBrand>();
+    public DbSet<VatRate> VatRates => Set<VatRate>();
+    public DbSet<ProductAttribute> ProductAttributes => Set<ProductAttribute>();
+    public DbSet<ProductDynamicField> ProductDynamicFields => Set<ProductDynamicField>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<ProductFile> ProductFiles => Set<ProductFile>();
+    public DbSet<ProductAttributeValue> ProductAttributeValues => Set<ProductAttributeValue>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -60,6 +79,52 @@ public class AppDbContext : DbContext
             e.Property(x => x.ElementWidth).HasPrecision(10, 2);
             e.Property(x => x.ElementHeight).HasPrecision(10, 2);
             e.HasOne(x => x.Contract).WithMany(x => x.Elements).HasForeignKey(x => x.ContractId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        // Wave 2 — Modal hợp đồng
+        b.Entity<ContractAttribute>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<ContractChecker>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<ContractUserAccess>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<ContractSendHist>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<FinishedContractReason>().HasQueryFilter(x => x.OrgId == _orgId);
+
+        // Wave 2 — Hàng hóa & danh mục
+        b.Entity<ProductTypeMaster>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<ProductGroup>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<ProductBrand>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<VatRate>(e =>
+        {
+            e.Property(x => x.VATRate).HasPrecision(10, 2);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ProductAttribute>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<ProductDynamicField>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<Product>(e =>
+        {
+            e.Property(x => x.ValConvert).HasPrecision(18, 4);
+            e.Property(x => x.VATRate).HasPrecision(10, 2);
+            e.Property(x => x.UPBuy).HasPrecision(18, 2);
+            e.Property(x => x.UPSell).HasPrecision(18, 2);
+            e.Property(x => x.QtyMaxSt).HasPrecision(18, 2);
+            e.Property(x => x.QtyMinSt).HasPrecision(18, 2);
+            e.Property(x => x.QtyEffSt).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.ProductCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ProductImage>(e =>
+        {
+            e.HasOne(x => x.Product).WithMany(x => x.Images).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ProductFile>(e =>
+        {
+            e.HasOne(x => x.Product).WithMany(x => x.Files).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ProductAttributeValue>(e =>
+        {
+            e.HasOne(x => x.Product).WithMany(x => x.Attributes).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

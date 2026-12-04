@@ -115,8 +115,11 @@
                     <input name="SigningReason" class="form-control form-control-sm" value="Ký duyệt hàng loạt" />
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Serial chứng thư (SerialNumberCA)</label>
-                    <input name="SerialNumberCA" class="form-control form-control-sm" placeholder="Tự sinh theo HĐ nếu trống" />
+                    <label class="form-label small fw-semibold">Serial chứng thư / Mã OTP</label>
+                    <div class="input-group input-group-sm">
+                        <input name="SerialNumberCA" class="form-control" placeholder="Serial CA" />
+                        <input name="OtpCode" class="form-control" placeholder="OTP 6 số (khi ký OTP)" />
+                    </div>
                 </div>
             </div>
 
