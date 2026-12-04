@@ -139,6 +139,52 @@ public record ProductLookupsVm(
     List<ProductAttribute> Attributes,
     List<ProductDynamicField> DynamicFields);
 
+public class ProductPatchInput
+{
+    public string? ProductCodeUser { get; set; }
+    public string? ProductType { get; set; }
+    public string? ProductGrpCode { get; set; }
+    public string? BrandCode { get; set; }
+    public string? ProductName { get; set; }
+    public string? ProductNameEN { get; set; }
+    public string? ProductBarCode { get; set; }
+    public string? UnitCode { get; set; }
+    public decimal? ValConvert { get; set; }
+    public bool? FlagSell { get; set; }
+    public bool? FlagBuy { get; set; }
+    public decimal? UPBuy { get; set; }
+    public decimal? UPSell { get; set; }
+    public string? VATRateCode { get; set; }
+    public decimal? QtyMinSt { get; set; }
+    public decimal? QtyEffSt { get; set; }
+    public decimal? QtyMaxSt { get; set; }
+    public bool? FlagSerial { get; set; }
+    public bool? FlagLot { get; set; }
+    public bool? FlagFG { get; set; }
+    public string? ProductStd { get; set; }
+    public string? ProductExpiry { get; set; }
+    public string? ProductQuyCach { get; set; }
+    public string? ProductMnfUrl { get; set; }
+    public string? ProductIntro { get; set; }
+    public string? ProductUserGuide { get; set; }
+    public string? ProductDrawing { get; set; }
+    public string? ProductOrigin { get; set; }
+    public string? CustomField1 { get; set; }
+    public string? CustomField2 { get; set; }
+    public string? CustomField3 { get; set; }
+    public string? CustomField4 { get; set; }
+    public string? CustomField5 { get; set; }
+    public string? Remark { get; set; }
+    public bool? FlagActive { get; set; }
+    public bool ConfirmSpecialChar { get; set; }
+    public string? Actor { get; set; }
+    public Dictionary<string, string>? DynamicFields { get; set; }
+    public List<ProductAttributeInput>? Attributes { get; set; }
+    public List<ProductSubUnitInput>? Units { get; set; }
+    public List<ProductImageInput>? Images { get; set; }
+    public List<ProductFileInput>? Files { get; set; }
+}
+
 public interface IProductService
 {
     Task<ProductLookupsVm> GetLookupsAsync();
@@ -146,6 +192,7 @@ public interface IProductService
     Task<ProductDetailVm?> GetDetailAsync(int id);
     Task<ProductSaveResult> CreateAsync(ProductUpsertInput input);
     Task<ProductSaveResult> UpdateAsync(int id, ProductUpsertInput input);
+    Task<ProductSaveResult> PatchAsync(int id, ProductPatchInput patch);
     Task<(bool ok, string msg)> DeleteUnitAsync(int unitId);
     Task<(bool ok, string msg, int count)> DeleteProductsAsync(List<int> ids);
     Task<(bool ok, string msg, int count)> SetActiveProductsAsync(List<int> ids, bool active);
@@ -199,7 +246,7 @@ public class ProductService(AppDbContext db) : IProductService
         if (!string.IsNullOrWhiteSpace(filter.ProductGrpCode))
         {
             var grpPattern = filter.ProductGrpCode.Trim();
-            query = query.Where(p => EF.Functions.Like(p.ProductGrpCode, grpPattern));
+            query = query.Where(p => p.ProductGrpCode == grpPattern);
         }
 
         if (filter.ProductTypes is { Count: > 0 })
@@ -223,7 +270,7 @@ public class ProductService(AppDbContext db) : IProductService
                 var code = kv.Key.Trim();
                 var valPat = $"%{kv.Value.Trim()}%";
                 query = query.Where(p => p.Attributes.Any(a =>
-                    EF.Functions.Like(a.AttributeCode, code) &&
+                    a.AttributeCode == code &&
                     EF.Functions.Like(a.AttributeValue, valPat)));
             }
         }
@@ -589,6 +636,62 @@ public class ProductService(AppDbContext db) : IProductService
             await tx.RollbackAsync();
             throw;
         }
+    }
+
+    public async Task<ProductSaveResult> PatchAsync(int id, ProductPatchInput patch)
+    {
+        var vm = await GetDetailAsync(id);
+        if (vm == null) return new(false, "Không tìm thấy hàng hóa.");
+        var e = vm.Product;
+        var merged = new ProductUpsertInput
+        {
+            NetworkID = e.NetworkID,
+            ProductCode = e.ProductCode,
+            ProductLevelSys = e.ProductLevelSys,
+            ProductCodeUser = patch.ProductCodeUser ?? e.ProductCodeUser,
+            ProductType = patch.ProductType ?? e.ProductType,
+            ProductGrpCode = patch.ProductGrpCode ?? e.ProductGrpCode,
+            BrandCode = patch.BrandCode ?? e.BrandCode,
+            ProductName = patch.ProductName ?? e.ProductName,
+            ProductNameEN = patch.ProductNameEN ?? e.ProductNameEN,
+            ProductBarCode = patch.ProductBarCode ?? e.ProductBarCode,
+            UnitCode = patch.UnitCode ?? e.UnitCode,
+            ValConvert = patch.ValConvert ?? e.ValConvert,
+            FlagSell = patch.FlagSell ?? e.FlagSell,
+            FlagBuy = patch.FlagBuy ?? e.FlagBuy,
+            UPBuy = patch.UPBuy ?? e.UPBuy,
+            UPSell = patch.UPSell ?? e.UPSell,
+            VATRateCode = patch.VATRateCode ?? e.VATRateCode,
+            QtyMinSt = patch.QtyMinSt ?? e.QtyMinSt,
+            QtyEffSt = patch.QtyEffSt ?? e.QtyEffSt,
+            QtyMaxSt = patch.QtyMaxSt ?? e.QtyMaxSt,
+            FlagSerial = patch.FlagSerial ?? e.FlagSerial,
+            FlagLot = patch.FlagLot ?? e.FlagLot,
+            FlagFG = patch.FlagFG ?? e.FlagFG,
+            ProductStd = patch.ProductStd ?? e.ProductStd,
+            ProductExpiry = patch.ProductExpiry ?? e.ProductExpiry,
+            ProductQuyCach = patch.ProductQuyCach ?? e.ProductQuyCach,
+            ProductMnfUrl = patch.ProductMnfUrl ?? e.ProductMnfUrl,
+            ProductIntro = patch.ProductIntro ?? e.ProductIntro,
+            ProductUserGuide = patch.ProductUserGuide ?? e.ProductUserGuide,
+            ProductDrawing = patch.ProductDrawing ?? e.ProductDrawing,
+            ProductOrigin = patch.ProductOrigin ?? e.ProductOrigin,
+            CustomField1 = patch.CustomField1 ?? e.CustomField1,
+            CustomField2 = patch.CustomField2 ?? e.CustomField2,
+            CustomField3 = patch.CustomField3 ?? e.CustomField3,
+            CustomField4 = patch.CustomField4 ?? e.CustomField4,
+            CustomField5 = patch.CustomField5 ?? e.CustomField5,
+            Remark = patch.Remark ?? e.Remark,
+            FlagActive = patch.FlagActive ?? e.FlagActive,
+            ConfirmSpecialChar = patch.ConfirmSpecialChar,
+            Actor = patch.Actor ?? "api",
+            DynamicFields = patch.DynamicFields,
+            Attributes = patch.Attributes,
+            Units = patch.Units,
+            Images = patch.Images,
+            Files = patch.Files
+        };
+        return await UpdateAsync(id, merged);
     }
 
     public async Task<(bool ok, string msg)> DeleteUnitAsync(int unitId)

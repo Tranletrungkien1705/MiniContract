@@ -2,20 +2,39 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
 using MiniContract.Models;
+using MiniContract.Services;
 
 namespace MiniContract.Controllers;
 
-/// <summary>Quản lý tổ chức (multi-tenant): tạo/chuyển tổ chức. UI lưu lựa chọn vào cookie org_key.</summary>
-public class OrgController(AppDbContext db) : Controller
+/// <summary>
+/// Quản lý tổ chức (multi-tenant) &amp; Chi nhánh/Đơn vị (port 1:1 Mst_Organization/Index &amp; Update — Mst_NNT + Mst_OrgSignConfig).
+/// </summary>
+public class OrgController(AppDbContext db, IOrgBranchService branchSvc) : Controller
 {
-    public async Task<IActionResult> Index()
+    [HttpGet("/Org")]
+    [HttpGet("/Org/Index")]
+    [HttpGet("/Mst_Organization")]
+    [HttpGet("/Mst_Organization/Index")]
+    public async Task<IActionResult> Index(string? mst, string? name, string? flagActive, int page = 0, int pageSize = 15)
     {
         var orgs = await db.Orgs.IgnoreQueryFilters().OrderBy(o => o.CreatedAt).ToListAsync();
         Request.Cookies.TryGetValue(TenantContext.CookieName, out var curKey);
         ViewBag.CurrentKey = curKey ?? TenantContext.DefaultApiKey;
-        return View(orgs);
+
+        bool? active = flagActive switch
+        {
+            "1" or "true" => true,
+            "0" or "false" => false,
+            _ => null
+        };
+        var filter = new OrgBranchSearchFilter { Mst = mst, Name = name, FlagActive = active, Page = page, PageSize = pageSize };
+        ViewBag.Filter = filter;
+        ViewBag.FlagActiveRaw = flagActive ?? "";
+        ViewBag.Branches = await branchSvc.SearchAsync(filter);
+        return View("Index", orgs);
     }
 
+    // ── Multi-tenant Org switching ───────────────────────────────────
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(string name)
     {
@@ -44,6 +63,92 @@ public class OrgController(AppDbContext db) : Controller
         Response.Cookies.Delete("org_name");
         TempData["Success"] = "Đã về tổ chức mặc định (Demo Contract).";
         return RedirectToAction("Index", "Home");
+    }
+
+    // ── Mst_Organization/Index: Chi nhánh / Đơn vị (Mst_NNT) ─────────
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateBranch(OrgBranchUpsertInput input)
+    {
+        input.Actor = "web";
+        var (ok, msg, data) = await branchSvc.CreateAsync(input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        if (ok && data != null) return RedirectToAction(nameof(Update), new { id = data.Id });
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleBranchActive(int id, bool active)
+    {
+        var (ok, msg) = await branchSvc.SetActiveAsync(id, active);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Export(string? mst, string? name, string? flagActive)
+    {
+        bool? active = flagActive switch
+        {
+            "1" or "true" => true,
+            "0" or "false" => false,
+            _ => null
+        };
+        var bytes = await branchSvc.ExportCsvAsync(new OrgBranchSearchFilter { Mst = mst, Name = name, FlagActive = active });
+        return File(bytes, "text/csv; charset=utf-8", $"DanhSachChiNhanh-{DateTime.Now:yyyyMMdd}.csv");
+    }
+
+    // ── Mst_Organization/Update: Chi tiết Chi nhánh & CKS ────────────
+    [HttpGet("/Org/Update/{id:int?}")]
+    [HttpGet("/Mst_Organization/Update/{id:int?}")]
+    public async Task<IActionResult> Update(int? id, string? mst)
+    {
+        OrgBranch? branch = null;
+        if (id.HasValue && id.Value > 0) branch = await branchSvc.GetAsync(id.Value);
+        else if (!string.IsNullOrWhiteSpace(mst)) branch = await branchSvc.GetByMstAsync(mst);
+        else
+        {
+            var page = await branchSvc.SearchAsync(new OrgBranchSearchFilter { Page = 0, PageSize = 1 });
+            branch = page.Items.FirstOrDefault();
+        }
+        if (branch == null)
+        {
+            TempData["Error"] = "Không tìm thấy chi nhánh / đơn vị.";
+            return RedirectToAction(nameof(Index));
+        }
+        return View("Update", branch);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Update(int id, OrgBranchUpsertInput input)
+    {
+        input.Actor = "web";
+        var (ok, msg, _) = await branchSvc.UpdateAsync(id, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Update), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveSignConfig(int branchId, OrgSignConfigInput input)
+    {
+        input.Actor = "web";
+        var (ok, msg, _) = await branchSvc.SaveSignConfigAsync(branchId, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Update), new { id = branchId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteSignConfig(int branchId, int configId)
+    {
+        var (ok, msg) = await branchSvc.DeleteSignConfigAsync(branchId, configId);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Update), new { id = branchId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult EGetCert(string mst, string? signType, string? caNumber)
+    {
+        var res = branchSvc.InspectCert(mst, signType, caNumber);
+        return res.Ok ? Json(res) : BadRequest(res);
     }
 
     private void SetOrgCookies(string apiKey, string name)

@@ -9,10 +9,56 @@ namespace MiniContract.Controllers;
 
 public class ContractController(IContractService svc) : Controller
 {
-    public async Task<IActionResult> Index(ContractStatus? status, string? q)
+    [HttpGet("/Contract")]
+    [HttpGet("/Contract/Index")]
+    [HttpGet("/Contract_Contract")]
+    [HttpGet("/Contract_Contract/Index")]
+    public async Task<IActionResult> Index(
+        ContractStatus? status,
+        string? q,
+        string? contractNo,
+        string? contractCode,
+        string? signBy,
+        int? typeId,
+        string? sendStatus,
+        DateTime? fromDate,
+        DateTime? toDate,
+        bool needToSign = false)
     {
-        ViewBag.Status = status; ViewBag.Q = q;
-        return View(await svc.ListAsync(status, q));
+        var filter = new ContractSearchFilter
+        {
+            Status = status,
+            Keyword = q,
+            ContractNo = contractNo,
+            ContractCode = contractCode,
+            SignBy = signBy,
+            TypeId = typeId,
+            SendStatus = sendStatus,
+            FromDate = fromDate,
+            ToDate = toDate,
+            NeedToSign = needToSign
+        };
+        ViewBag.Status = status;
+        ViewBag.Q = q;
+        ViewBag.Filter = filter;
+        ViewBag.Types = await svc.TypesAsync();
+        return View("Index", await svc.SearchContractsAsync(filter));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelMulti(List<int> ids)
+    {
+        var (ok, msg, _) = await svc.CancelMultiAsync(ids ?? []);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteMulti(List<int> ids)
+    {
+        var (ok, msg, _) = await svc.DeleteMultiDraftsAsync(ids ?? []);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Index));
     }
 
     public async Task<IActionResult> Create()

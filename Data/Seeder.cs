@@ -241,7 +241,7 @@ public static class Seeder
                         ElementY = 640,
                         ElementWidth = 180,
                         ElementHeight = 60,
-                        ElementSignStatus = p.signed ? "Confirmed" : "Pending",
+                        ElementSignStatus = p.signed ? "CONFIRMED" : "PENDING",
                         TimeOfSigning = p.signed ? DateTime.Now.AddDays(-n + 1) : null,
                         ConfirmBy = p.signed ? p.name : null,
                         SignTypeCTS = p.signed ? "USBTOKEN" : null,
@@ -267,6 +267,7 @@ public static class Seeder
         }
 
         await SeedWave2Async(db);
+        await SeedWave3Async(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -528,6 +529,340 @@ public static class Seeder
         }
     }
 
+    private static async Task SeedWave3Async(AppDbContext db)
+    {
+        if (!await db.OrgBranches.AnyAsync())
+        {
+            var b1 = new OrgBranch
+            {
+                OrgCode = "0100112233",
+                NetworkID = "NET01",
+                MST = "0100112233",
+                NNTFullName = "Công ty Cổ phần Giải pháp HTC",
+                NNTShortName = "HTC Corp",
+                NNTAddress = "Số 18 Tam Trinh, Hai Bà Trưng, Hà Nội",
+                NNTPhone = "02439990001",
+                NNTMobile = "0901000001",
+                ProvinceCode = "01",
+                ProvinceName = "Thành phố Hà Nội",
+                DistrictCode = "007",
+                DistrictName = "Quận Hai Bà Trưng",
+                AreaCode = "MB",
+                AreaName = "Miền Bắc",
+                BizType = "DN",
+                PresentBy = "Nguyễn Hoàng Minh",
+                NNTPosition = "Tổng Giám đốc",
+                PresentIDNo = "001085001122",
+                PresentIDType = "CCCD",
+                GovTaxID = "10100",
+                ContactName = "Phòng Pháp chế",
+                ContactPhone = "0901000001",
+                ContactEmail = "htc@corp.vn",
+                Website = "https://htc.corp.vn",
+                AccNo = "19001122334455",
+                AccHolder = "CONG TY CP GIAI PHAP HTC",
+                BankName = "Vietcombank — CN Sở Giao Dịch",
+                SignType = "USBTOKEN",
+                CANumber = "5401-0001-9988-7766",
+                CAOrg = "VNPT-CA",
+                CAEffDTimeUTCStart = new DateTime(2025, 1, 1),
+                CAEffDTimeUTCEnd = new DateTime(2028, 1, 1),
+                FlagActive = true,
+                CreateBy = "seed",
+                CreatedAt = DateTime.Now.AddDays(-30)
+            };
+            var b2 = new OrgBranch
+            {
+                OrgCode = "0100112233-001",
+                NetworkID = "NET01",
+                MST = "0100112233-001",
+                MSTParent = "0100112233",
+                NNTFullName = "Chi nhánh HTC Miền Nam",
+                NNTShortName = "HTC HCM",
+                NNTAddress = "Tầng 8, Tòa nhà Pearl Plaza, Bình Thạnh, TP.HCM",
+                NNTPhone = "02838880002",
+                NNTMobile = "0902000002",
+                ProvinceCode = "79",
+                ProvinceName = "Thành phố Hồ Chí Minh",
+                DistrictCode = "765",
+                DistrictName = "Quận Bình Thạnh",
+                AreaCode = "MN",
+                AreaName = "Miền Nam",
+                BizType = "CN",
+                PresentBy = "Trần Quốc Bảo",
+                NNTPosition = "Giám đốc Chi nhánh",
+                PresentIDNo = "079088002233",
+                PresentIDType = "CCCD",
+                ContactName = "Lê Thị Hương",
+                ContactPhone = "0902000002",
+                ContactEmail = "hcm@corp.vn",
+                Website = "https://htc.corp.vn",
+                SignType = "REMOTE",
+                FlagActive = true,
+                CreateBy = "seed",
+                CreatedAt = DateTime.Now.AddDays(-15)
+            };
+            db.OrgBranches.AddRange(b1, b2);
+            await db.SaveChangesAsync();
+
+            db.OrgSignConfigs.AddRange(
+                new OrgSignConfig
+                {
+                    OrgBranchId = b1.Id,
+                    OrgCode = b1.OrgCode,
+                    NetworkID = "NET01",
+                    SignType = "USBTOKEN",
+                    CANumber = "5401-0001-9988-7766",
+                    CAOrg = "VNPT-CA",
+                    CAEffDTimeUTCStart = new DateTime(2025, 1, 1),
+                    CAEffDTimeUTCEnd = new DateTime(2028, 1, 1),
+                    FlagActive = true,
+                    CreateBy = "seed"
+                },
+                new OrgSignConfig
+                {
+                    OrgBranchId = b1.Id,
+                    OrgCode = b1.OrgCode,
+                    NetworkID = "NET01",
+                    SignType = "SERVER",
+                    CANumber = "SRV-9900-1122",
+                    CAOrg = "Viettel-CA HSM",
+                    CAEffDTimeUTCStart = new DateTime(2025, 6, 1),
+                    CAEffDTimeUTCEnd = new DateTime(2027, 6, 1),
+                    ServerSignFilePath = "/certs/htc-server-sign.pfx",
+                    ServerSignPassword = "******",
+                    FlagActive = true,
+                    CreateBy = "seed"
+                },
+                new OrgSignConfig
+                {
+                    OrgBranchId = b2.Id,
+                    OrgCode = b2.OrgCode,
+                    NetworkID = "NET01",
+                    SignType = "REMOTE",
+                    SupplierCode = "VNPT-SMARTCA",
+                    RemoteSignAgreementUUID = "agr-hcm-9988-7766",
+                    RemoteSignPassCode = "123456",
+                    AuthenCode = "EXPLICIT/PIN",
+                    FlagActive = true,
+                    CreateBy = "seed"
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.CustomerGroups.AnyAsync())
+        {
+            db.CustomerGroups.AddRange(
+                new CustomerGroup { CustomerGrpCode = "KH-DN", CustomerGrpName = "Khách hàng Doanh nghiệp", FlagActive = true },
+                new CustomerGroup { CustomerGrpCode = "KH-DL", CustomerGrpName = "Đại lý / Nhà phân phối", FlagActive = true },
+                new CustomerGroup { CustomerGrpCode = "KH-CN", CustomerGrpName = "Khách hàng Cá nhân", FlagActive = true });
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.CustomerTypeMasters.AnyAsync())
+        {
+            db.CustomerTypeMasters.AddRange(
+                new CustomerTypeMaster { CustomerType = "DN", CustomerTypeName = "Doanh nghiệp", FlagActive = true },
+                new CustomerTypeMaster { CustomerType = "DL", CustomerTypeName = "Đại lý", FlagActive = true },
+                new CustomerTypeMaster { CustomerType = "CN", CustomerTypeName = "Cá nhân", FlagActive = true });
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.CustomerSources.AnyAsync())
+        {
+            db.CustomerSources.AddRange(
+                new CustomerSource { CustomerSourceCode = "WEB", CustomerSourceName = "Website / Portal", FlagActive = true },
+                new CustomerSource { CustomerSourceCode = "GT", CustomerSourceName = "Đối tác giới thiệu", FlagActive = true },
+                new CustomerSource { CustomerSourceCode = "TRUCTIEP", CustomerSourceName = "Kinh doanh trực tiếp", FlagActive = true });
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.Customers.AnyAsync())
+        {
+            db.Customers.AddRange(
+                new Customer
+                {
+                    NetworkID = "NET01",
+                    CustomerCodeSys = "SYS-KH-0001",
+                    CustomerCode = "KH-MINHANH",
+                    CustomerType = "DL",
+                    CustomerTypeName = "Đại lý",
+                    CustomerGrpCode = "KH-DL",
+                    CustomerGrpName = "Đại lý / Nhà phân phối",
+                    CustomerSourceCode = "TRUCTIEP",
+                    CustomerSourceName = "Kinh doanh trực tiếp",
+                    CustomerName = "Công ty TNHH Đại lý Minh Anh",
+                    CustomerMobilePhone = "0903112233",
+                    CustomerPhoneNo = "02437778899",
+                    CustomerAddress = "Số 45 Nguyễn Trãi, Thanh Xuân, Hà Nội",
+                    CustomerEmail = "minhanh@dl.vn",
+                    ContactName = "Nguyễn Minh Anh",
+                    ContactPhone = "0903112233",
+                    ContactEmail = "minhanh@dl.vn",
+                    TaxCode = "0300445566",
+                    MST = "0300445566",
+                    RepresentName = "Nguyễn Minh Anh",
+                    RepresentPosition = "Giám đốc",
+                    BankCode = "VCB",
+                    BankName = "Vietcombank",
+                    BankAccountNo = "0011004455667",
+                    ProvinceCode = "01",
+                    ProvinceName = "Thành phố Hà Nội",
+                    InvoiceCustomerName = "Nguyễn Minh Anh",
+                    InvoiceOrgName = "Công ty TNHH Đại lý Minh Anh",
+                    InvoiceCustomerAddress = "Số 45 Nguyễn Trãi, Thanh Xuân, Hà Nội",
+                    InvoiceEmailSend = "ketoan@minhanh.vn",
+                    FlagDealer = true,
+                    FlagActive = true,
+                    CreateBy = "seed"
+                },
+                new Customer
+                {
+                    NetworkID = "NET01",
+                    CustomerCodeSys = "SYS-KH-0002",
+                    CustomerCode = "KH-PHUONGNAM",
+                    CustomerType = "DL",
+                    CustomerTypeName = "Đại lý",
+                    CustomerGrpCode = "KH-DL",
+                    CustomerGrpName = "Đại lý / Nhà phân phối",
+                    CustomerSourceCode = "GT",
+                    CustomerSourceName = "Đối tác giới thiệu",
+                    CustomerName = "Công ty CP Đại lý Phương Nam",
+                    CustomerMobilePhone = "0907778899",
+                    CustomerAddress = "120 Cách Mạng Tháng 8, Quận 3, TP.HCM",
+                    CustomerEmail = "pn@dl.vn",
+                    ContactName = "Lê Phương Nam",
+                    ContactPhone = "0907778899",
+                    ContactEmail = "pn@dl.vn",
+                    TaxCode = "0300778899",
+                    MST = "0300778899",
+                    RepresentName = "Lê Phương Nam",
+                    RepresentPosition = "Chủ tịch HĐQT",
+                    BankCode = "ACB",
+                    BankName = "ACB",
+                    BankAccountNo = "8899007788",
+                    ProvinceCode = "79",
+                    ProvinceName = "Thành phố Hồ Chí Minh",
+                    FlagDealer = true,
+                    FlagEndUser = true,
+                    FlagActive = true,
+                    CreateBy = "seed"
+                },
+                new Customer
+                {
+                    NetworkID = "NET01",
+                    CustomerCodeSys = "SYS-KH-0003",
+                    CustomerCode = "KH-ABC",
+                    CustomerType = "DN",
+                    CustomerTypeName = "Doanh nghiệp",
+                    CustomerGrpCode = "KH-DN",
+                    CustomerGrpName = "Khách hàng Doanh nghiệp",
+                    CustomerSourceCode = "WEB",
+                    CustomerSourceName = "Website / Portal",
+                    CustomerName = "Công ty TNHH Giải pháp ABC",
+                    CustomerMobilePhone = "0909988776",
+                    CustomerAddress = "Lô A2, Khu CN Cao Hòa Lạc, Hà Nội",
+                    CustomerEmail = "abc@sol.vn",
+                    ContactName = "Phạm Tuấn Anh",
+                    ContactPhone = "0909988776",
+                    ContactEmail = "abc@sol.vn",
+                    TaxCode = "0109988776",
+                    MST = "0109988776",
+                    RepresentName = "Phạm Tuấn Anh",
+                    RepresentPosition = "Giám đốc kỹ thuật",
+                    FlagSupplier = true,
+                    FlagEndUser = true,
+                    FlagActive = true,
+                    CreateBy = "seed"
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.SysUsers.AnyAsync())
+        {
+            static string HashSeedPwd(string raw)
+            {
+                var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("mc:" + raw));
+                return Convert.ToHexString(bytes);
+            }
+
+            db.SysUsers.AddRange(
+                new SysUser
+                {
+                    NetworkID = "NET01",
+                    UserCode = "admin@htc.vn",
+                    UserName = "Quản trị hệ thống HTC",
+                    UserPasswordHash = HashSeedPwd("Admin@123"),
+                    EMail = "admin@htc.vn",
+                    PhoneNo = "0901000001",
+                    MST = "0100112233",
+                    OrganCode = "0100112233",
+                    DepartmentCode = "IT",
+                    DepartmentName = "Phòng Công nghệ thông tin",
+                    Position = "Giám đốc CNTT",
+                    UserType = "Admin",
+                    FlagSysAdmin = true,
+                    FlagNNTAdmin = true,
+                    FlagViewOrgCreate = true,
+                    FlagViewOtherOrgCreate = true,
+                    FlagActive = true,
+                    ACLanguage = "vi",
+                    ACTimeZone = "7",
+                    CreateBy = "seed"
+                },
+                new SysUser
+                {
+                    NetworkID = "NET01",
+                    UserCode = "phapche@htc.vn",
+                    UserName = "Trần Minh Pháp",
+                    UserPasswordHash = HashSeedPwd("User@123"),
+                    EMail = "phapche@htc.vn",
+                    PhoneNo = "0901000002",
+                    MST = "0100112233",
+                    OrganCode = "0100112233",
+                    DepartmentCode = "PC",
+                    DepartmentName = "Phòng Pháp chế",
+                    Position = "Trưởng phòng Pháp chế",
+                    UserType = "Manager",
+                    FlagSysAdmin = false,
+                    FlagNNTAdmin = true,
+                    FlagViewOrgCreate = true,
+                    FlagViewOtherOrgCreate = true,
+                    FlagActive = true,
+                    ACLanguage = "vi",
+                    ACTimeZone = "7",
+                    CreateBy = "seed"
+                },
+                new SysUser
+                {
+                    NetworkID = "NET01",
+                    UserCode = "kinhdoanh@htc.vn",
+                    UserName = "Phạm Văn Kinh",
+                    UserPasswordHash = HashSeedPwd("User@123"),
+                    EMail = "kinhdoanh@htc.vn",
+                    PhoneNo = "0901000003",
+                    MST = "0100112233-001",
+                    OrganCode = "0100112233-001",
+                    DepartmentCode = "KD",
+                    DepartmentName = "Phòng Kinh doanh",
+                    Position = "Chuyên viên Hợp đồng",
+                    UserType = "User",
+                    FlagSysAdmin = false,
+                    FlagNNTAdmin = false,
+                    FlagViewOrgCreate = true,
+                    FlagViewOtherOrgCreate = false,
+                    FlagActive = true,
+                    ACLanguage = "vi",
+                    ACTimeZone = "7",
+                    CreateBy = "seed"
+                }
+            );
+            await db.SaveChangesAsync();
+        }
+    }
+
     /// <summary>Idempotent SQLite schema upgrade (tránh bẫy #28: EnsureCreated bỏ qua DB đã tồn tại).</summary>
     private static async Task MigrateSqliteAsync(AppDbContext db)
     {
@@ -570,7 +905,7 @@ public static class Seeder
                 "ElementWidth" TEXT NOT NULL DEFAULT '180',
                 "ElementHeight" TEXT NOT NULL DEFAULT '60',
                 "ElementTypeValue" TEXT NULL,
-                "ElementSignStatus" TEXT NOT NULL DEFAULT 'Pending',
+                "ElementSignStatus" TEXT NOT NULL DEFAULT 'PENDING',
                 "TimeOfSigning" TEXT NULL,
                 "ConfirmBy" TEXT NULL,
                 "SignTypeCTS" TEXT NULL,
@@ -815,7 +1150,210 @@ public static class Seeder
                 "AttributeValue" TEXT NOT NULL DEFAULT '',
                 "FlagActive" INTEGER NOT NULL DEFAULT 1
             );
+            """,
             """
+            CREATE TABLE IF NOT EXISTS "OrgBranches" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_OrgBranches" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "OrgCode" TEXT NOT NULL DEFAULT '',
+                "NetworkID" TEXT NULL,
+                "MST" TEXT NOT NULL DEFAULT '',
+                "MSTParent" TEXT NULL,
+                "NNTFullName" TEXT NOT NULL DEFAULT '',
+                "NNTShortName" TEXT NULL,
+                "NNTAddress" TEXT NOT NULL DEFAULT '',
+                "NNTPhone" TEXT NULL,
+                "NNTMobile" TEXT NULL,
+                "NNTFax" TEXT NULL,
+                "ProvinceCode" TEXT NULL,
+                "ProvinceName" TEXT NULL,
+                "DistrictCode" TEXT NULL,
+                "DistrictName" TEXT NULL,
+                "AreaCode" TEXT NULL,
+                "AreaName" TEXT NULL,
+                "DLCode" TEXT NULL,
+                "BizType" TEXT NULL,
+                "BizFieldCode" TEXT NULL,
+                "BizSizeCode" TEXT NULL,
+                "PresentBy" TEXT NOT NULL DEFAULT '',
+                "NNTPosition" TEXT NULL,
+                "PresentIDNo" TEXT NULL,
+                "PresentIDType" TEXT NULL,
+                "GovTaxID" TEXT NULL,
+                "ContactName" TEXT NOT NULL DEFAULT '',
+                "ContactPhone" TEXT NULL,
+                "ContactEmail" TEXT NOT NULL DEFAULT '',
+                "Website" TEXT NULL,
+                "AccNo" TEXT NULL,
+                "AccHolder" TEXT NULL,
+                "BankName" TEXT NULL,
+                "SignType" TEXT NULL,
+                "CANumber" TEXT NULL,
+                "CAOrg" TEXT NULL,
+                "CAEffDTimeUTCStart" TEXT NULL,
+                "CAEffDTimeUTCEnd" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1,
+                "Remark" TEXT NULL,
+                "CreateBy" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL DEFAULT '',
+                "LUBy" TEXT NULL,
+                "UpdatedAt" TEXT NULL
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "OrgSignConfigs" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_OrgSignConfigs" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "OrgBranchId" INTEGER NOT NULL,
+                "OrgCode" TEXT NOT NULL DEFAULT '',
+                "NetworkID" TEXT NULL,
+                "SignType" TEXT NOT NULL DEFAULT 'USBTOKEN',
+                "CANumber" TEXT NULL,
+                "CAOrg" TEXT NULL,
+                "CAEffDTimeUTCStart" TEXT NULL,
+                "CAEffDTimeUTCEnd" TEXT NULL,
+                "CTSPath" TEXT NULL,
+                "CTSPwd" TEXT NULL,
+                "ServerSignFilePath" TEXT NULL,
+                "ServerSignPassword" TEXT NULL,
+                "SupplierCode" TEXT NULL,
+                "RemoteSignAgreementUUID" TEXT NULL,
+                "RemoteSignPassCode" TEXT NULL,
+                "AuthenCode" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1,
+                "CreateBy" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL DEFAULT '',
+                "UpdateBy" TEXT NULL,
+                "UpdatedAt" TEXT NULL
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "CustomerGroups" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CustomerGroups" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "CustomerGrpCode" TEXT NOT NULL DEFAULT '',
+                "CustomerGrpName" TEXT NOT NULL DEFAULT '',
+                "CustomerGrpDesc" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "CustomerTypeMasters" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CustomerTypeMasters" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "CustomerType" TEXT NOT NULL DEFAULT '',
+                "CustomerTypeName" TEXT NOT NULL DEFAULT '',
+                "FlagActive" INTEGER NOT NULL DEFAULT 1
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "CustomerSources" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CustomerSources" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "CustomerSourceCode" TEXT NOT NULL DEFAULT '',
+                "CustomerSourceName" TEXT NOT NULL DEFAULT '',
+                "FlagActive" INTEGER NOT NULL DEFAULT 1
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "Customers" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_Customers" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "NetworkID" TEXT NULL,
+                "CustomerCodeSys" TEXT NOT NULL DEFAULT '',
+                "CustomerCode" TEXT NOT NULL DEFAULT '',
+                "CustomerType" TEXT NULL,
+                "CustomerTypeName" TEXT NULL,
+                "CustomerGrpCode" TEXT NULL,
+                "CustomerGrpName" TEXT NULL,
+                "CustomerSourceCode" TEXT NULL,
+                "CustomerSourceName" TEXT NULL,
+                "CustomerName" TEXT NOT NULL DEFAULT '',
+                "CustomerNameEN" TEXT NULL,
+                "CustomerGender" TEXT NULL,
+                "CustomerPhoneNo" TEXT NULL,
+                "CustomerMobilePhone" TEXT NULL,
+                "CustomerAddress" TEXT NULL,
+                "CustomerEmail" TEXT NULL,
+                "CustomerDateOfBirth" TEXT NULL,
+                "ProvinceCode" TEXT NULL,
+                "ProvinceName" TEXT NULL,
+                "DistrictCode" TEXT NULL,
+                "DistrictName" TEXT NULL,
+                "WardCode" TEXT NULL,
+                "WardName" TEXT NULL,
+                "AreaCode" TEXT NULL,
+                "AreaName" TEXT NULL,
+                "GovIDType" TEXT NULL,
+                "GovIDCardNo" TEXT NULL,
+                "TaxCode" TEXT NULL,
+                "MST" TEXT NULL,
+                "BankCode" TEXT NULL,
+                "BankName" TEXT NULL,
+                "BankAccountNo" TEXT NULL,
+                "RepresentName" TEXT NULL,
+                "RepresentPosition" TEXT NULL,
+                "UserCodeOwner" TEXT NULL,
+                "ContactName" TEXT NULL,
+                "ContactPhone" TEXT NULL,
+                "ContactEmail" TEXT NULL,
+                "Fax" TEXT NULL,
+                "Facebook" TEXT NULL,
+                "InvoiceCustomerName" TEXT NULL,
+                "InvoiceCustomerAddress" TEXT NULL,
+                "InvoiceOrgName" TEXT NULL,
+                "InvoiceEmailSend" TEXT NULL,
+                "FlagDealer" INTEGER NOT NULL DEFAULT 0,
+                "FlagSupplier" INTEGER NOT NULL DEFAULT 0,
+                "FlagEndUser" INTEGER NOT NULL DEFAULT 0,
+                "FlagShipper" INTEGER NOT NULL DEFAULT 0,
+                "FlagBank" INTEGER NOT NULL DEFAULT 0,
+                "FlagInsurrance" INTEGER NOT NULL DEFAULT 0,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1,
+                "Remark" TEXT NULL,
+                "CreateBy" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL DEFAULT '',
+                "LUBy" TEXT NULL,
+                "UpdatedAt" TEXT NULL
+            );
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS "SysUsers" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_SysUsers" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "NetworkID" TEXT NULL,
+                "UserCode" TEXT NOT NULL DEFAULT '',
+                "UserName" TEXT NOT NULL DEFAULT '',
+                "UserPasswordHash" TEXT NOT NULL DEFAULT '',
+                "PhoneNo" TEXT NULL,
+                "EMail" TEXT NULL,
+                "MST" TEXT NULL,
+                "OrganCode" TEXT NULL,
+                "DepartmentCode" TEXT NULL,
+                "DepartmentName" TEXT NULL,
+                "Position" TEXT NULL,
+                "UserType" TEXT NOT NULL DEFAULT 'User',
+                "Avatar" TEXT NULL,
+                "UUID" TEXT NULL,
+                "FlagDLAdmin" INTEGER NOT NULL DEFAULT 0,
+                "FlagSysAdmin" INTEGER NOT NULL DEFAULT 0,
+                "FlagNNTAdmin" INTEGER NOT NULL DEFAULT 0,
+                "FlagViewOrgCreate" INTEGER NOT NULL DEFAULT 1,
+                "FlagViewOtherOrgCreate" INTEGER NOT NULL DEFAULT 1,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1,
+                "ACId" TEXT NULL,
+                "ACLanguage" TEXT NULL,
+                "ACTimeZone" TEXT NULL,
+                "Remark" TEXT NULL,
+                "CreateBy" TEXT NULL,
+                "CreatedAt" TEXT NOT NULL DEFAULT '',
+                "LUBy" TEXT NULL,
+                "UpdatedAt" TEXT NULL
+            );
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_OrgBranches_OrgId_MST\" ON \"OrgBranches\" (\"OrgId\", \"MST\");",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Customers_OrgId_CustomerCode\" ON \"Customers\" (\"OrgId\", \"CustomerCode\");",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysUsers_OrgId_UserCode\" ON \"SysUsers\" (\"OrgId\", \"UserCode\");"
         };
         foreach (var ddl in createTables)
         {
@@ -858,13 +1396,49 @@ public static class Seeder
     {
         if (!db.Database.IsNpgsql()) return;
         var def = TenantContext.DefaultOrgId;
-        var tables = new[] { "ContractTypes", "Contracts", "Parties", "Signatures", "ContractFiles", "ContractElements" };
+        var tables = new[]
+        {
+            "ContractTypes", "Contracts", "Parties", "Signatures", "ContractFiles", "ContractElements",
+            "ContractAttributes", "ContractCheckers", "ContractUserAccesses", "ContractSendHists", "FinishedContractReasons",
+            "ProductTypeMasters", "ProductGroups", "ProductBrands", "VatRates", "ProductAttributes", "ProductDynamicFields",
+            "Products", "ProductImages", "ProductFiles", "ProductAttributeValues",
+            "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers"
+        };
         var sql = new List<string>
         {
             "CREATE TABLE IF NOT EXISTS minicontract.\"Orgs\" (\"Id\" uuid PRIMARY KEY, \"Name\" text NOT NULL DEFAULT '', \"ApiKey\" text NOT NULL DEFAULT '', \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Orgs_ApiKey\" ON minicontract.\"Orgs\" (\"ApiKey\")",
             "CREATE TABLE IF NOT EXISTS minicontract.\"ContractFiles\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"Idx\" integer NOT NULL DEFAULT 0, \"ContractFileName\" text NOT NULL DEFAULT '', \"ContractFilePath\" text NULL, \"ContractFileDesc\" text NULL, \"RefDocType\" text NULL, \"FlagPublic\" boolean NOT NULL DEFAULT true, \"FlagActive\" boolean NOT NULL DEFAULT true, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
-            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"PartyId\" integer NULL, \"ElementId\" text NOT NULL DEFAULT '', \"PartyCode\" text NULL, \"ElementType\" text NOT NULL DEFAULT 'DIGITAL', \"ElementCode\" text NULL, \"ElementName\" text NULL, \"ElementDes\" text NULL, \"PageIdx\" integer NOT NULL DEFAULT 1, \"ElementX\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementY\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementWidth\" numeric(10,2) NOT NULL DEFAULT 180, \"ElementHeight\" numeric(10,2) NOT NULL DEFAULT 60, \"ElementTypeValue\" text NULL, \"ElementSignStatus\" text NOT NULL DEFAULT 'Pending', \"TimeOfSigning\" timestamp NULL, \"ConfirmBy\" text NULL, \"SignTypeCTS\" text NULL, \"SerialNumberCA\" text NULL, \"SigningReason\" text NULL)"
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"PartyId\" integer NULL, \"ElementId\" text NOT NULL DEFAULT '', \"PartyCode\" text NULL, \"ElementType\" text NOT NULL DEFAULT 'DIGITAL', \"ElementCode\" text NULL, \"ElementName\" text NULL, \"ElementDes\" text NULL, \"PageIdx\" integer NOT NULL DEFAULT 1, \"ElementX\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementY\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementWidth\" numeric(10,2) NOT NULL DEFAULT 180, \"ElementHeight\" numeric(10,2) NOT NULL DEFAULT 60, \"ElementTypeValue\" text NULL, \"ElementSignStatus\" text NOT NULL DEFAULT 'PENDING', \"TimeOfSigning\" timestamp NULL, \"ConfirmBy\" text NULL, \"SignTypeCTS\" text NULL, \"SerialNumberCA\" text NULL, \"SigningReason\" text NULL)",
+            // Wave 2 — Modal hợp đồng
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractAttributes\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"AttributeContractCode\" text NOT NULL DEFAULT '', \"AttributeName\" text NOT NULL DEFAULT '', \"DefaultValues\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractCheckers\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"ContractCode\" text NOT NULL DEFAULT '', \"UserCode\" text NOT NULL DEFAULT '', \"Idx\" integer NOT NULL DEFAULT 1, \"UserName\" text NOT NULL DEFAULT '', \"Email\" text NULL, \"Position\" text NULL, \"FlagChecker\" boolean NOT NULL DEFAULT true, \"FlagCheck\" boolean NOT NULL DEFAULT false, \"FlagSeq\" boolean NOT NULL DEFAULT true, \"Remark\" text NULL, \"ACAvatar\" text NULL, \"CheckDTimeUTC\" timestamp NULL, \"ApprovedDTimeUTC\" timestamp NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractUserAccesses\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"ContractCode\" text NOT NULL DEFAULT '', \"UserCode\" text NOT NULL DEFAULT '', \"UserName\" text NOT NULL DEFAULT '', \"EMail\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractSendHists\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"ContractCode\" text NOT NULL DEFAULT '', \"PartyCode\" text NULL, \"UserToken\" text NULL, \"UserName\" text NULL, \"DTimeSend\" timestamp NOT NULL DEFAULT now(), \"ChannelType\" text NOT NULL DEFAULT 'EMAIL', \"BulletinType\" text NOT NULL DEFAULT 'CONTRACT', \"InfoReceive\" text NOT NULL DEFAULT '', \"PartyName\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"Remark\" text NULL)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"FinishedContractReasons\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractFinishReasonCode\" text NOT NULL DEFAULT '', \"ContractFinishReasonName\" text NOT NULL DEFAULT '', \"FinishType\" text NULL, \"FinishDescription\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            // Wave 2 — Mst_Product
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductTypeMasters\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductType\" text NOT NULL DEFAULT 'PRODUCT', \"ProductTypeName\" text NOT NULL DEFAULT '', \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductGroups\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductGrpCode\" text NOT NULL DEFAULT '', \"ProductGrpCodeParent\" text NULL, \"ProductGrpName\" text NOT NULL DEFAULT '', \"ProductGrpDesc\" text NULL, \"BrandCode\" text NULL, \"ProductGrpLevel\" integer NOT NULL DEFAULT 0, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductBrands\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"BrandCode\" text NOT NULL DEFAULT '', \"BrandName\" text NOT NULL DEFAULT '', \"Remark\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"VatRates\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"VATRateCode\" text NOT NULL DEFAULT '', \"VATRate\" numeric(10,2) NOT NULL DEFAULT 0, \"VATDesc\" text NOT NULL DEFAULT '', \"Remark\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductAttributes\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"AttributeCode\" text NOT NULL DEFAULT '', \"AttributeName\" text NOT NULL DEFAULT '', \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductDynamicFields\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"Code\" text NOT NULL DEFAULT '', \"Title\" text NOT NULL DEFAULT '', \"ControlType\" integer NOT NULL DEFAULT 1, \"DataType\" integer NOT NULL DEFAULT 1, \"DefaultValue\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"Products\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NetworkID\" text NULL, \"ProductCode\" text NOT NULL DEFAULT '', \"ProductLevelSys\" text NOT NULL DEFAULT 'ROOTPRD', \"ProductCodeUser\" text NOT NULL DEFAULT '', \"BrandCode\" text NULL, \"BrandName\" text NULL, \"ProductType\" text NOT NULL DEFAULT 'PRODUCT', \"ProductTypeName\" text NULL, \"ProductGrpCode\" text NOT NULL DEFAULT '', \"ProductGrpName\" text NULL, \"ProductName\" text NOT NULL DEFAULT '', \"ProductNameEN\" text NULL, \"ProductBarCode\" text NULL, \"ProductCodeNetwork\" text NULL, \"ProductCodeBase\" text NULL, \"ProductCodeRoot\" text NULL, \"ProductDelType\" text NULL, \"FlagSerial\" boolean NOT NULL DEFAULT false, \"FlagLot\" boolean NOT NULL DEFAULT false, \"FlagFG\" boolean NOT NULL DEFAULT false, \"ValConvert\" numeric(18,4) NOT NULL DEFAULT 1, \"VATRateCode\" text NULL, \"VATRate\" numeric(10,2) NOT NULL DEFAULT 0, \"UnitCode\" text NULL, \"FlagSell\" boolean NOT NULL DEFAULT true, \"FlagBuy\" boolean NOT NULL DEFAULT true, \"UPBuy\" numeric(18,2) NOT NULL DEFAULT 0, \"UPSell\" numeric(18,2) NOT NULL DEFAULT 0, \"QtyMaxSt\" numeric(18,2) NOT NULL DEFAULT 0, \"QtyMinSt\" numeric(18,2) NOT NULL DEFAULT 0, \"QtyEffSt\" numeric(18,2) NOT NULL DEFAULT 0, \"ListOfPrdDynamicFieldValue\" text NULL, \"ProductStd\" text NULL, \"ProductExpiry\" text NULL, \"ProductQuyCach\" text NULL, \"ProductMnfUrl\" text NULL, \"ProductIntro\" text NULL, \"ProductUserGuide\" text NULL, \"ProductDrawing\" text NULL, \"ProductOrigin\" text NULL, \"CustomField1\" text NULL, \"CustomField2\" text NULL, \"CustomField3\" text NULL, \"CustomField4\" text NULL, \"CustomField5\" text NULL, \"Remark\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"SolutionCode\" text NULL, \"CodeGuid\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Products_OrgId_ProductCode\" ON minicontract.\"Products\" (\"OrgId\", \"ProductCode\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductImages\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductId\" integer NOT NULL, \"Idx\" integer NOT NULL DEFAULT 0, \"ProductCode\" text NOT NULL DEFAULT '', \"ProductImagePath\" text NOT NULL DEFAULT '', \"ProductImageSpec\" text NULL, \"FlagIsImagePath\" boolean NOT NULL DEFAULT true, \"ProductImageName\" text NULL, \"ProductImageDesc\" text NULL, \"FlagPrimaryImage\" boolean NOT NULL DEFAULT false, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductFiles\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductId\" integer NOT NULL, \"Idx\" integer NOT NULL DEFAULT 0, \"ProductCode\" text NOT NULL DEFAULT '', \"ProductFileSpec\" text NULL, \"ProductFilePath\" text NOT NULL DEFAULT '', \"FlagIsFilePath\" boolean NOT NULL DEFAULT true, \"ProductFileName\" text NOT NULL DEFAULT '', \"ProductFileDesc\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ProductAttributeValues\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ProductId\" integer NOT NULL, \"ProductCode\" text NOT NULL DEFAULT '', \"AttributeCode\" text NOT NULL DEFAULT '', \"AttributeName\" text NULL, \"AttributeValue\" text NOT NULL DEFAULT '', \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            // Wave 3 — Chi nhánh / CKS, Khách hàng, Người dùng
+            "CREATE TABLE IF NOT EXISTS minicontract.\"OrgBranches\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"OrgCode\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"MST\" text NOT NULL DEFAULT '', \"MSTParent\" text NULL, \"NNTFullName\" text NOT NULL DEFAULT '', \"NNTShortName\" text NULL, \"NNTAddress\" text NOT NULL DEFAULT '', \"NNTPhone\" text NULL, \"NNTMobile\" text NULL, \"NNTFax\" text NULL, \"ProvinceCode\" text NULL, \"ProvinceName\" text NULL, \"DistrictCode\" text NULL, \"DistrictName\" text NULL, \"AreaCode\" text NULL, \"AreaName\" text NULL, \"DLCode\" text NULL, \"BizType\" text NULL, \"BizFieldCode\" text NULL, \"BizSizeCode\" text NULL, \"PresentBy\" text NOT NULL DEFAULT '', \"NNTPosition\" text NULL, \"PresentIDNo\" text NULL, \"PresentIDType\" text NULL, \"GovTaxID\" text NULL, \"ContactName\" text NOT NULL DEFAULT '', \"ContactPhone\" text NULL, \"ContactEmail\" text NOT NULL DEFAULT '', \"Website\" text NULL, \"AccNo\" text NULL, \"AccHolder\" text NULL, \"BankName\" text NULL, \"SignType\" text NULL, \"CANumber\" text NULL, \"CAOrg\" text NULL, \"CAEffDTimeUTCStart\" timestamp NULL, \"CAEffDTimeUTCEnd\" timestamp NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_OrgBranches_OrgId_MST\" ON minicontract.\"OrgBranches\" (\"OrgId\", \"MST\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"OrgSignConfigs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"OrgBranchId\" integer NOT NULL, \"OrgCode\" text NOT NULL DEFAULT '', \"NetworkID\" text NULL, \"SignType\" text NOT NULL DEFAULT 'USBTOKEN', \"CANumber\" text NULL, \"CAOrg\" text NULL, \"CAEffDTimeUTCStart\" timestamp NULL, \"CAEffDTimeUTCEnd\" timestamp NULL, \"CTSPath\" text NULL, \"CTSPwd\" text NULL, \"ServerSignFilePath\" text NULL, \"ServerSignPassword\" text NULL, \"SupplierCode\" text NULL, \"RemoteSignAgreementUUID\" text NULL, \"RemoteSignPassCode\" text NULL, \"AuthenCode\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"UpdateBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"CustomerGroups\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"CustomerGrpCode\" text NOT NULL DEFAULT '', \"CustomerGrpName\" text NOT NULL DEFAULT '', \"CustomerGrpDesc\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"CustomerTypeMasters\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"CustomerType\" text NOT NULL DEFAULT '', \"CustomerTypeName\" text NOT NULL DEFAULT '', \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"CustomerSources\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"CustomerSourceCode\" text NOT NULL DEFAULT '', \"CustomerSourceName\" text NOT NULL DEFAULT '', \"FlagActive\" boolean NOT NULL DEFAULT true)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"Customers\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NetworkID\" text NULL, \"CustomerCodeSys\" text NOT NULL DEFAULT '', \"CustomerCode\" text NOT NULL DEFAULT '', \"CustomerType\" text NULL, \"CustomerTypeName\" text NULL, \"CustomerGrpCode\" text NULL, \"CustomerGrpName\" text NULL, \"CustomerSourceCode\" text NULL, \"CustomerSourceName\" text NULL, \"CustomerName\" text NOT NULL DEFAULT '', \"CustomerNameEN\" text NULL, \"CustomerGender\" text NULL, \"CustomerPhoneNo\" text NULL, \"CustomerMobilePhone\" text NULL, \"CustomerAddress\" text NULL, \"CustomerEmail\" text NULL, \"CustomerDateOfBirth\" timestamp NULL, \"ProvinceCode\" text NULL, \"ProvinceName\" text NULL, \"DistrictCode\" text NULL, \"DistrictName\" text NULL, \"WardCode\" text NULL, \"WardName\" text NULL, \"AreaCode\" text NULL, \"AreaName\" text NULL, \"GovIDType\" text NULL, \"GovIDCardNo\" text NULL, \"TaxCode\" text NULL, \"MST\" text NULL, \"BankCode\" text NULL, \"BankName\" text NULL, \"BankAccountNo\" text NULL, \"RepresentName\" text NULL, \"RepresentPosition\" text NULL, \"UserCodeOwner\" text NULL, \"ContactName\" text NULL, \"ContactPhone\" text NULL, \"ContactEmail\" text NULL, \"Fax\" text NULL, \"Facebook\" text NULL, \"InvoiceCustomerName\" text NULL, \"InvoiceCustomerAddress\" text NULL, \"InvoiceOrgName\" text NULL, \"InvoiceEmailSend\" text NULL, \"FlagDealer\" boolean NOT NULL DEFAULT false, \"FlagSupplier\" boolean NOT NULL DEFAULT false, \"FlagEndUser\" boolean NOT NULL DEFAULT false, \"FlagShipper\" boolean NOT NULL DEFAULT false, \"FlagBank\" boolean NOT NULL DEFAULT false, \"FlagInsurrance\" boolean NOT NULL DEFAULT false, \"FlagActive\" boolean NOT NULL DEFAULT true, \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Customers_OrgId_CustomerCode\" ON minicontract.\"Customers\" (\"OrgId\", \"CustomerCode\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"SysUsers\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"NetworkID\" text NULL, \"UserCode\" text NOT NULL DEFAULT '', \"UserName\" text NOT NULL DEFAULT '', \"UserPasswordHash\" text NOT NULL DEFAULT '', \"PhoneNo\" text NULL, \"EMail\" text NULL, \"MST\" text NULL, \"OrganCode\" text NULL, \"DepartmentCode\" text NULL, \"DepartmentName\" text NULL, \"Position\" text NULL, \"UserType\" text NOT NULL DEFAULT 'User', \"Avatar\" text NULL, \"UUID\" text NULL, \"FlagDLAdmin\" boolean NOT NULL DEFAULT false, \"FlagSysAdmin\" boolean NOT NULL DEFAULT false, \"FlagNNTAdmin\" boolean NOT NULL DEFAULT false, \"FlagViewOrgCreate\" boolean NOT NULL DEFAULT true, \"FlagViewOtherOrgCreate\" boolean NOT NULL DEFAULT true, \"FlagActive\" boolean NOT NULL DEFAULT true, \"ACId\" text NULL, \"ACLanguage\" text NULL, \"ACTimeZone\" text NULL, \"Remark\" text NULL, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SysUsers_OrgId_UserCode\" ON minicontract.\"SysUsers\" (\"OrgId\", \"UserCode\")"
         };
         foreach (var t in tables)
             sql.Add($"ALTER TABLE minicontract.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");

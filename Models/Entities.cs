@@ -259,7 +259,7 @@ public class ContractElement : IOrgOwned
     public decimal ElementWidth { get; set; } = 180;            // Chiều rộng (:22)
     public decimal ElementHeight { get; set; } = 60;            // Chiều cao (:23)
     public string? ElementTypeValue { get; set; }               // Giá trị điền vào ô (:29)
-    public string ElementSignStatus { get; set; } = "Pending";  // Pending / Confirmed (:67)
+    public string ElementSignStatus { get; set; } = "PENDING";  // PENDING / CONFIRMED (:67)
     public DateTime? TimeOfSigning { get; set; }                // Thời gian ký thực tế (:62)
     public string? ConfirmBy { get; set; }                      // Người ký xác nhận (:70)
     public string? SignTypeCTS { get; set; }                    // Loại chứng thư ký (:64)
@@ -539,4 +539,219 @@ public class ProductAttributeValue : IOrgOwned
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:16)
 
     public Product Product { get; set; } = null!;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// WAVE 3 — CHI NHÁNH/ĐƠN VỊ (Mst_NNT + Mst_OrgSignConfig), KHÁCH HÀNG (Mst_Customer), NGƯỜI DÙNG (Sys_User)
+// ═══════════════════════════════════════════════════════════════════════
+
+// ── Chi nhánh / Đơn vị nộp thuế (port 1:1 Mst_NNT.cs) ────────────────
+public class OrgBranch : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string OrgCode { get; set; } = "";                   // Mã chi nhánh (Mst_NNT.OrgID)
+    public string? NetworkID { get; set; }                      // NetworkID
+    public string MST { get; set; } = "";                       // Mã số thuế (bắt buộc)
+    public string? MSTParent { get; set; }                      // Đơn vị trực thuộc cấp trên
+    public string NNTFullName { get; set; } = "";               // Tên đơn vị / Chi nhánh
+    public string? NNTShortName { get; set; }                   // Tên viết tắt
+    public string NNTAddress { get; set; } = "";                // Địa chỉ
+    public string? NNTPhone { get; set; }                       // ĐT cố định
+    public string? NNTMobile { get; set; }                      // ĐT di động
+    public string? NNTFax { get; set; }                         // Fax
+    public string? ProvinceCode { get; set; }                   // Mã tỉnh/thành
+    public string? ProvinceName { get; set; }                   // Tên tỉnh/thành
+    public string? DistrictCode { get; set; }                   // Mã quận/huyện
+    public string? DistrictName { get; set; }                   // Tên quận/huyện
+    public string? AreaCode { get; set; }                       // Mã vùng thị trường
+    public string? AreaName { get; set; }                       // Tên vùng thị trường
+    public string? DLCode { get; set; }                         // Đại lý giới thiệu
+    public string? BizType { get; set; }                        // Loại hình tổ chức
+    public string? BizFieldCode { get; set; }                   // Lĩnh vực hoạt động
+    public string? BizSizeCode { get; set; }                    // Quy mô tổ chức
+    public string PresentBy { get; set; } = "";                 // Người đại diện
+    public string? NNTPosition { get; set; }                    // Chức vụ người đại diện
+    public string? PresentIDNo { get; set; }                    // Số giấy tờ tùy thân
+    public string? PresentIDType { get; set; }                  // Loại giấy tờ (CCCD/CMND/HC)
+    public string? GovTaxID { get; set; }                       // CQT quản lý
+    public string ContactName { get; set; } = "";               // Người liên hệ
+    public string? ContactPhone { get; set; }                   // ĐT liên hệ
+    public string ContactEmail { get; set; } = "";              // Email liên hệ
+    public string? Website { get; set; }                        // Website
+    public string? AccNo { get; set; }                          // Số tài khoản ngân hàng
+    public string? AccHolder { get; set; }                      // Chủ tài khoản
+    public string? BankName { get; set; }                       // Ngân hàng
+    public string? SignType { get; set; } = "USBTOKEN";         // Loại ký mặc định: USBTOKEN / SERVER / REMOTE
+    public string? CANumber { get; set; }                       // Số seri chứng thư số chính
+    public string? CAOrg { get; set; }                          // Tổ chức cấp CTS
+    public DateTime? CAEffDTimeUTCStart { get; set; }           // Hiệu lực CTS từ
+    public DateTime? CAEffDTimeUTCEnd { get; set; }             // Hiệu lực CTS đến
+    public bool FlagActive { get; set; } = true;                // Trạng thái hoạt động
+    public string? Remark { get; set; }                         // Ghi chú
+    public string? CreateBy { get; set; }                       // Người tạo
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo
+    public string? LUBy { get; set; }                           // Người cập nhật cuối
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối
+
+    public List<OrgSignConfig> SignConfigs { get; set; } = [];
+}
+
+// ── Cấu hình chữ ký số của chi nhánh (port 1:1 Mst_OrgSignConfig.cs) ─
+public class OrgSignConfig : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int OrgBranchId { get; set; }                        // FK tới OrgBranch
+    public string OrgCode { get; set; } = "";                   // Mã chi nhánh (OrgID)
+    public string? NetworkID { get; set; }                      // NetworkID
+    public string SignType { get; set; } = "USBTOKEN";          // USBTOKEN / SERVER / REMOTE
+    public string? CANumber { get; set; }                       // Số seri chứng thư số
+    public string? CAOrg { get; set; }                          // Tổ chức cấp CTS
+    public DateTime? CAEffDTimeUTCStart { get; set; }           // Thời gian bắt đầu hiệu lực
+    public DateTime? CAEffDTimeUTCEnd { get; set; }             // Thời gian hết hiệu lực
+    public string? CTSPath { get; set; }                        // Đường dẫn CTS (nếu có)
+    public string? CTSPwd { get; set; }                         // Mật khẩu CTS
+    public string? ServerSignFilePath { get; set; }             // Đường dẫn file ký server (.pfx/.p12)
+    public string? ServerSignPassword { get; set; }             // Mật khẩu file ký server
+    public string? SupplierCode { get; set; }                   // Nhà cung cấp Remote Signing
+    public string? RemoteSignAgreementUUID { get; set; }        // AgreementUUID ký từ xa
+    public string? RemoteSignPassCode { get; set; }             // PassCode ký từ xa
+    public string? AuthenCode { get; set; }                     // Hình thức xác thực (EXPLICIT/PIN, OTP-SMS...)
+    public bool FlagActive { get; set; } = true;                // Trạng thái hoạt động
+    public string? CreateBy { get; set; }                       // Người tạo
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo
+    public string? UpdateBy { get; set; }                       // Người cập nhật
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật
+
+    public OrgBranch OrgBranch { get; set; } = null!;
+}
+
+// ── Danh mục nhóm khách hàng (port 1:1 Mst_CustomerGroup.cs) ─────────
+public class CustomerGroup : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string CustomerGrpCode { get; set; } = "";           // Mã nhóm khách hàng
+    public string CustomerGrpName { get; set; } = "";           // Tên nhóm khách hàng
+    public string? CustomerGrpDesc { get; set; }                // Mô tả
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động
+}
+
+// ── Danh mục loại khách hàng (port 1:1 Mst_CustomerType.cs) ──────────
+public class CustomerTypeMaster : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string CustomerType { get; set; } = "";              // Mã loại khách hàng (DN, CN, DL)
+    public string CustomerTypeName { get; set; } = "";          // Tên loại khách hàng
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động
+}
+
+// ── Danh mục nguồn khách hàng (port 1:1 Mst_CustomerSource.cs) ───────
+public class CustomerSource : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string CustomerSourceCode { get; set; } = "";        // Mã nguồn khách
+    public string CustomerSourceName { get; set; } = "";        // Tên nguồn khách
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động
+}
+
+// ── Khách hàng / Đối tác (port 1:1 Mst_Customer.cs) ──────────────────
+public class Customer : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string? NetworkID { get; set; }                      // NetworkID
+    public string CustomerCodeSys { get; set; } = "";           // Mã KH hệ thống
+    public string CustomerCode { get; set; } = "";              // Mã khách hàng
+    public string? CustomerType { get; set; }                   // Mã loại khách hàng
+    public string? CustomerTypeName { get; set; }               // Tên loại khách hàng (mct_CustomerTypeName)
+    public string? CustomerGrpCode { get; set; }                // Mã nhóm khách hàng
+    public string? CustomerGrpName { get; set; }                // Tên nhóm khách hàng (mcg_CustomerGrpName)
+    public string? CustomerSourceCode { get; set; }             // Mã nguồn khách
+    public string? CustomerSourceName { get; set; }             // Tên nguồn khách (mcs_CustomerSourceName)
+    public string CustomerName { get; set; } = "";              // Tên khách hàng
+    public string? CustomerNameEN { get; set; }                 // Tên tiếng Anh
+    public string? CustomerGender { get; set; }                 // Giới tính
+    public string? CustomerPhoneNo { get; set; }                // ĐT cố định
+    public string? CustomerMobilePhone { get; set; }            // ĐT di động
+    public string? CustomerAddress { get; set; }                // Địa chỉ
+    public string? CustomerEmail { get; set; }                  // Email
+    public DateTime? CustomerDateOfBirth { get; set; }          // Ngày sinh / Ngày thành lập
+    public string? ProvinceCode { get; set; }                   // Mã tỉnh/thành
+    public string? ProvinceName { get; set; }                   // Tên tỉnh/thành
+    public string? DistrictCode { get; set; }                   // Mã quận/huyện
+    public string? DistrictName { get; set; }                   // Tên quận/huyện
+    public string? WardCode { get; set; }                       // Mã phường/xã
+    public string? WardName { get; set; }                       // Tên phường/xã
+    public string? AreaCode { get; set; }                       // Mã khu vực
+    public string? AreaName { get; set; }                       // Tên khu vực
+    public string? GovIDType { get; set; }                      // Loại giấy tờ
+    public string? GovIDCardNo { get; set; }                    // Số CCCD/CMND
+    public string? TaxCode { get; set; }                        // Mã số thuế (TaxCode)
+    public string? MST { get; set; }                            // Mã số thuế xuất HĐ/ký kết
+    public string? BankCode { get; set; }                       // Mã ngân hàng
+    public string? BankName { get; set; }                       // Tên ngân hàng
+    public string? BankAccountNo { get; set; }                  // Số tài khoản
+    public string? RepresentName { get; set; }                  // Người đại diện
+    public string? RepresentPosition { get; set; }              // Chức vụ người đại diện
+    public string? UserCodeOwner { get; set; }                  // Người phụ trách (Sở hữu)
+    public string? ContactName { get; set; }                    // Người liên hệ
+    public string? ContactPhone { get; set; }                   // ĐT liên hệ
+    public string? ContactEmail { get; set; }                   // Email liên hệ
+    public string? Fax { get; set; }                            // Fax
+    public string? Facebook { get; set; }                       // Facebook
+    public string? InvoiceCustomerName { get; set; }            // Người mua hàng
+    public string? InvoiceCustomerAddress { get; set; }         // Địa chỉ nhận HĐ
+    public string? InvoiceOrgName { get; set; }                 // Tên tổ chức nhận HĐ
+    public string? InvoiceEmailSend { get; set; }               // Email nhận HĐ
+    public bool FlagDealer { get; set; }                        // Là đại lý
+    public bool FlagSupplier { get; set; }                      // Là nhà cung cấp
+    public bool FlagEndUser { get; set; }                       // Là khách hàng cuối
+    public bool FlagShipper { get; set; }                       // Là đơn vị giao hàng
+    public bool FlagBank { get; set; }                          // Là ngân hàng
+    public bool FlagInsurrance { get; set; }                    // Là bảo hiểm
+    public bool FlagActive { get; set; } = true;                // Trạng thái hoạt động
+    public string? Remark { get; set; }                         // Ghi chú
+    public string? CreateBy { get; set; }                       // Người tạo
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo
+    public string? LUBy { get; set; }                           // Người cập nhật cuối
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối
+}
+
+// ── Người dùng hệ thống (port 1:1 Sys_User.cs) ────────────────────────
+public class SysUser : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string? NetworkID { get; set; }                      // NetworkID
+    public string UserCode { get; set; } = "";                  // Mã người dùng / Tên đăng nhập
+    public string UserName { get; set; } = "";                  // Họ tên đầy đủ
+    public string UserPasswordHash { get; set; } = "";          // Mật khẩu đã băm (không trả qua API)
+    public string? PhoneNo { get; set; }                        // Số điện thoại
+    public string? EMail { get; set; }                          // Email
+    public string? MST { get; set; }                            // MST chi nhánh trực thuộc
+    public string? OrganCode { get; set; }                      // Mã cơ quan/đơn vị
+    public string? DepartmentCode { get; set; }                 // Mã phòng ban
+    public string? DepartmentName { get; set; }                 // Tên phòng ban
+    public string? Position { get; set; }                       // Chức vụ
+    public string UserType { get; set; } = "User";              // Loại người dùng: Admin / Manager / User
+    public string? Avatar { get; set; }                         // Ảnh đại diện
+    public string? UUID { get; set; }                           // UUID
+    public bool FlagDLAdmin { get; set; }                       // Quản trị đại lý
+    public bool FlagSysAdmin { get; set; }                      // Quản trị hệ thống
+    public bool FlagNNTAdmin { get; set; }                      // Quản trị đơn vị
+    public bool FlagViewOrgCreate { get; set; } = true;         // Quyền xem/QL HĐ đi
+    public bool FlagViewOtherOrgCreate { get; set; } = true;    // Quyền xem/QL HĐ đến
+    public bool FlagActive { get; set; } = true;                // Trạng thái hoạt động
+    public string? ACId { get; set; }                           // Account ID (SSO)
+    public string? ACLanguage { get; set; } = "vi";             // Ngôn ngữ
+    public string? ACTimeZone { get; set; } = "7";              // Múi giờ
+    public string? Remark { get; set; }                         // Ghi chú
+    public string? CreateBy { get; set; }                       // Người tạo
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo
+    public string? LUBy { get; set; }                           // Người cập nhật cuối
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối
 }

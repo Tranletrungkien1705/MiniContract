@@ -8,6 +8,65 @@ namespace MiniContract.Services;
 public record ContractDash(int Total, int Draft, int AwaitingSign, int Completed, decimal TotalValue,
     List<(string Status, int Count)> ByStatus);
 
+public class ContractSearchFilter
+{
+    public string? Keyword { get; set; }
+    public string? ContractNo { get; set; }
+    public string? ContractCode { get; set; }
+    public string? SignBy { get; set; }
+    public int? TypeId { get; set; }
+    public ContractStatus? Status { get; set; }
+    public string? SendStatus { get; set; } // "" | "1" Đã gửi | "0" Chưa gửi
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
+    public bool NeedToSign { get; set; }
+}
+
+public class ContractInfoPatchInput
+{
+    public string? ContractNo { get; set; }
+    public string? Title { get; set; }
+    public int? TypeId { get; set; }
+    public string? TContractCode { get; set; }
+    public string? TContracName { get; set; }
+    public string? ContractRefNo { get; set; }
+    public DateTime? ContractDate { get; set; }
+    public DateTime? EffDateStart { get; set; }
+    public DateTime? EffDateEnd { get; set; }
+    public string? CurrencyCode { get; set; }
+    public string? CurrencyName { get; set; }
+    public decimal? CurrencyRate { get; set; }
+    public decimal? Value { get; set; }
+    public decimal? ValPaymented { get; set; }
+    public string? Note { get; set; }
+    public string? Body { get; set; }
+    public string? ChannelTypeContract { get; set; }
+    public string? ChannelTypeOTP { get; set; }
+    public bool? FlagContractAnnex { get; set; }
+    public bool? FlagCheckOrderSign { get; set; }
+    public bool? FlagSysGenAccessKey { get; set; }
+    public bool? FlagCheckOTP { get; set; }
+    public bool? FlagCreatePartnerSignFirst { get; set; }
+    public string? ContractFileName { get; set; }
+    public string? ContractFilePath { get; set; }
+    public string? ContractFileVersion { get; set; }
+    public string? SignType { get; set; }
+    public string? SolutionCodeSignature { get; set; }
+    public string? NNTFullName { get; set; }
+    public string? ContactName { get; set; }
+    public string? UserNameCreate { get; set; }
+    public string? PositionCreate { get; set; }
+    public string? PhoneNoCreate { get; set; }
+    public string? EMailCreate { get; set; }
+    public EffStatus? EffStatus { get; set; }
+    public string? ContractFinishReasonCode { get; set; }
+    public string? ContractFinishReasonName { get; set; }
+    public string? FinishDescription { get; set; }
+    public string? ContractFinishReasonFilePath { get; set; }
+    public string? ContractFinishReasonFilePathVersion { get; set; }
+    public string? FinishFileDesc { get; set; }
+}
+
 public class ContractInfoUpdateInput
 {
     public string? ContractNo { get; set; }
@@ -305,6 +364,12 @@ public interface IContractService
     Task<(bool ok, string msg, ContractType? data)> UpdateContractTypeAsync(int id, ContractTypeInput input);
     Task<List<CustomerDirectoryItem>> SearchCustomersAsync(string? q);
     Task<(bool ok, string msg)> UpdatePartyZaloAsync(int contractId, int partyId, string zaloUserId);
+
+    // ── Wave 3: Contract_Contract/Index + partial update safe ────────
+    Task<List<Contract>> SearchContractsAsync(ContractSearchFilter filter);
+    Task<(bool ok, string msg)> PatchInfoDetailAsync(int id, ContractInfoPatchInput patch);
+    Task<(bool ok, string msg, int count)> CancelMultiAsync(List<int> ids);
+    Task<(bool ok, string msg, int count)> DeleteMultiDraftsAsync(List<int> ids);
 }
 
 public class ContractService(AppDbContext db, ISignatureService signer, OtpService otp) : IContractService
@@ -315,19 +380,145 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         { "DIGITAL", "ELECTRONIC", "SHORT", "CONTRACTNO", "CONTRACTDATE", "TEXT", "DATE", "NUMBER" };
 
     public async Task<List<Contract>> ListAsync(ContractStatus? status, string? q)
+        => await SearchContractsAsync(new ContractSearchFilter { Status = status, Keyword = q });
+
+    public async Task<List<Contract>> SearchContractsAsync(ContractSearchFilter filter)
     {
         var query = db.Contracts.Include(c => c.Type).Include(c => c.Parties).AsQueryable();
-        if (status.HasValue) query = query.Where(c => c.Status == status.Value);
-        if (!string.IsNullOrWhiteSpace(q))
+        if (filter.Status.HasValue) query = query.Where(c => c.Status == filter.Status.Value);
+        if (filter.TypeId.HasValue) query = query.Where(c => c.TypeId == filter.TypeId.Value);
+
+        if (filter.SendStatus == "1") query = query.Where(c => c.SentAt != null || c.Status != ContractStatus.Draft);
+        else if (filter.SendStatus == "0") query = query.Where(c => c.SentAt == null && c.Status == ContractStatus.Draft);
+
+        if (filter.FromDate.HasValue)
         {
-            var pattern = $"%{q.Trim()}%";
+            var fd = filter.FromDate.Value.Date;
+            query = query.Where(c => (c.ContractDate ?? c.CreatedAt) >= fd);
+        }
+        if (filter.ToDate.HasValue)
+        {
+            var td = filter.ToDate.Value.Date.AddDays(1);
+            query = query.Where(c => (c.ContractDate ?? c.CreatedAt) < td);
+        }
+        if (filter.NeedToSign)
+        {
+            query = query.Where(c =>
+                (c.Status == ContractStatus.Sent || c.Status == ContractStatus.PartiallySigned) &&
+                c.Parties.Any(p => !p.HasSigned));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.ContractNo))
+        {
+            var pat = $"%{filter.ContractNo.Trim()}%";
+            query = query.Where(c => c.ContractNo != null && EF.Functions.Like(c.ContractNo, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.ContractCode))
+        {
+            var pat = $"%{filter.ContractCode.Trim()}%";
+            query = query.Where(c => EF.Functions.Like(c.Code, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.SignBy))
+        {
+            var pat = $"%{filter.SignBy.Trim()}%";
+            query = query.Where(c => c.Parties.Any(p =>
+                EF.Functions.Like(p.Name, pat) ||
+                (p.RepresentName != null && EF.Functions.Like(p.RepresentName, pat)) ||
+                (p.Email != null && EF.Functions.Like(p.Email, pat))));
+        }
+        if (!string.IsNullOrWhiteSpace(filter.Keyword))
+        {
+            var pattern = $"%{filter.Keyword.Trim()}%";
             query = query.Where(c =>
                 EF.Functions.Like(c.Title, pattern) ||
                 EF.Functions.Like(c.Code, pattern) ||
-                (c.ContractNo != null && EF.Functions.Like(c.ContractNo, pattern)));
+                (c.ContractNo != null && EF.Functions.Like(c.ContractNo, pattern)) ||
+                c.Parties.Any(p => EF.Functions.Like(p.Name, pattern) ||
+                    (p.CustomerName != null && EF.Functions.Like(p.CustomerName, pattern))));
         }
         var list = await query.ToListAsync();
         return list.OrderByDescending(c => c.CreatedAt).ToList();
+    }
+
+    public async Task<(bool ok, string msg)> PatchInfoDetailAsync(int id, ContractInfoPatchInput patch)
+    {
+        var c = await GetAsync(id);
+        if (c == null) return (false, "Không tìm thấy hợp đồng.");
+        var merged = new ContractInfoUpdateInput
+        {
+            ContractNo = patch.ContractNo ?? c.ContractNo,
+            Title = patch.Title ?? c.Title,
+            TypeId = patch.TypeId ?? c.TypeId,
+            TContractCode = patch.TContractCode ?? c.TContractCode,
+            TContracName = patch.TContracName ?? c.TContracName,
+            ContractRefNo = patch.ContractRefNo ?? c.ContractRefNo,
+            ContractDate = patch.ContractDate ?? c.ContractDate,
+            EffDateStart = patch.EffDateStart ?? c.EffDateStart,
+            EffDateEnd = patch.EffDateEnd ?? c.EffDateEnd,
+            CurrencyCode = patch.CurrencyCode ?? c.CurrencyCode,
+            CurrencyName = patch.CurrencyName ?? c.CurrencyName,
+            CurrencyRate = patch.CurrencyRate ?? c.CurrencyRate,
+            Value = patch.Value ?? c.Value,
+            ValPaymented = patch.ValPaymented ?? c.ValPaymented,
+            Note = patch.Note ?? c.Note,
+            Body = patch.Body ?? c.Body,
+            ChannelTypeContract = patch.ChannelTypeContract ?? c.ChannelTypeContract,
+            ChannelTypeOTP = patch.ChannelTypeOTP ?? c.ChannelTypeOTP,
+            FlagContractAnnex = patch.FlagContractAnnex ?? c.FlagContractAnnex,
+            FlagCheckOrderSign = patch.FlagCheckOrderSign ?? c.FlagCheckOrderSign,
+            FlagSysGenAccessKey = patch.FlagSysGenAccessKey ?? c.FlagSysGenAccessKey,
+            FlagCheckOTP = patch.FlagCheckOTP ?? c.FlagCheckOTP,
+            FlagCreatePartnerSignFirst = patch.FlagCreatePartnerSignFirst ?? c.FlagCreatePartnerSignFirst,
+            ContractFileName = patch.ContractFileName ?? c.ContractFileName,
+            ContractFilePath = patch.ContractFilePath ?? c.ContractFilePath,
+            ContractFileVersion = patch.ContractFileVersion ?? c.ContractFileVersion,
+            SignType = patch.SignType ?? c.SignType,
+            SolutionCodeSignature = patch.SolutionCodeSignature ?? c.SolutionCodeSignature,
+            NNTFullName = patch.NNTFullName ?? c.NNTFullName,
+            ContactName = patch.ContactName ?? c.ContactName,
+            UserNameCreate = patch.UserNameCreate ?? c.UserNameCreate,
+            PositionCreate = patch.PositionCreate ?? c.PositionCreate,
+            PhoneNoCreate = patch.PhoneNoCreate ?? c.PhoneNoCreate,
+            EMailCreate = patch.EMailCreate ?? c.EMailCreate,
+            EffStatus = patch.EffStatus ?? c.EffStatus,
+            ContractFinishReasonCode = patch.ContractFinishReasonCode ?? c.ContractFinishReasonCode,
+            ContractFinishReasonName = patch.ContractFinishReasonName ?? c.ContractFinishReasonName,
+            FinishDescription = patch.FinishDescription ?? c.FinishDescription,
+            ContractFinishReasonFilePath = patch.ContractFinishReasonFilePath ?? c.ContractFinishReasonFilePath,
+            ContractFinishReasonFilePathVersion = patch.ContractFinishReasonFilePathVersion ?? c.ContractFinishReasonFilePathVersion,
+            FinishFileDesc = patch.FinishFileDesc ?? c.FinishFileDesc
+        };
+        return await UpdateInfoDetailAsync(id, merged);
+    }
+
+    public async Task<(bool ok, string msg, int count)> CancelMultiAsync(List<int> ids)
+    {
+        if (ids == null || ids.Count == 0) return (false, "Chưa chọn hợp đồng nào.", 0);
+        var items = await db.Contracts.Where(c => ids.Contains(c.Id)).ToListAsync();
+        int count = 0;
+        foreach (var c in items)
+        {
+            if (c.Status is ContractStatus.Completed or ContractStatus.Cancelled) continue;
+            c.Status = ContractStatus.Cancelled;
+            c.CancelAt = DateTime.Now;
+            count++;
+        }
+        if (count == 0) return (false, "Không có hợp đồng hợp lệ để hủy (đã hoàn tất hoặc đã hủy).", 0);
+        await db.SaveChangesAsync();
+        return (true, $"Đã hủy {count} hợp đồng.", count);
+    }
+
+    public async Task<(bool ok, string msg, int count)> DeleteMultiDraftsAsync(List<int> ids)
+    {
+        if (ids == null || ids.Count == 0) return (false, "Chưa chọn hợp đồng nào.", 0);
+        var items = await db.Contracts
+            .Include(c => c.Parties).Include(c => c.Signatures).Include(c => c.Files).Include(c => c.Elements)
+            .Where(c => ids.Contains(c.Id) && c.Status == ContractStatus.Draft)
+            .ToListAsync();
+        if (items.Count == 0) return (false, "Chỉ xóa được hợp đồng ở trạng thái Bản nháp.", 0);
+        db.Contracts.RemoveRange(items);
+        await db.SaveChangesAsync();
+        return (true, $"Đã xóa {items.Count} hợp đồng nháp.", items.Count);
     }
 
     public Task<Contract?> GetAsync(int id) =>

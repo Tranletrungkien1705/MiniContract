@@ -37,6 +37,15 @@ public class AppDbContext : DbContext
     public DbSet<ProductFile> ProductFiles => Set<ProductFile>();
     public DbSet<ProductAttributeValue> ProductAttributeValues => Set<ProductAttributeValue>();
 
+    // Wave 3 — Chi nhánh / CKS, Khách hàng, Người dùng
+    public DbSet<OrgBranch> OrgBranches => Set<OrgBranch>();
+    public DbSet<OrgSignConfig> OrgSignConfigs => Set<OrgSignConfig>();
+    public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
+    public DbSet<CustomerTypeMaster> CustomerTypeMasters => Set<CustomerTypeMaster>();
+    public DbSet<CustomerSource> CustomerSources => Set<CustomerSource>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<SysUser> SysUsers => Set<SysUser>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -125,6 +134,31 @@ public class AppDbContext : DbContext
         b.Entity<ProductAttributeValue>(e =>
         {
             e.HasOne(x => x.Product).WithMany(x => x.Attributes).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        // Wave 3 — Chi nhánh / CKS, Khách hàng, Người dùng
+        b.Entity<OrgBranch>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.MST }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<OrgSignConfig>(e =>
+        {
+            e.HasOne(x => x.OrgBranch).WithMany(x => x.SignConfigs).HasForeignKey(x => x.OrgBranchId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<CustomerGroup>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<CustomerTypeMaster>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<CustomerSource>().HasQueryFilter(x => x.OrgId == _orgId);
+        b.Entity<Customer>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.CustomerCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<SysUser>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.UserCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

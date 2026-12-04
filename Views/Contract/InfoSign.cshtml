@@ -138,12 +138,15 @@
 
                         <div class="form-check small mb-2">
                             <input type="checkbox" class="form-check-input" id="chkSignAllPos" name="SignAllPositions" value="true" checked onchange="toggleElementPicker()" />
+                            <input type="hidden" name="SignAllPositions" value="false" />
                             <label class="form-check-label" for="chkSignAllPos">Ký tất cả vị trí của bên đã chọn</label>
                         </div>
 
                         <div id="elementPickerBox" class="border rounded p-2 mb-2 bg-light d-none">
                             <div class="small fw-semibold mb-1">Chọn từng vị trí ô ký (ElementIds):</div>
-                            @foreach (var el in Model.Elements.Where(e => !string.Equals(e.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.PageIdx).ThenBy(x => x.Id))
+                            @foreach (var el in Model.Elements.Where(e =>
+                                (e.ElementType == "DIGITAL" || e.ElementType == "ELECTRONIC" || e.ElementType == "SHORT") &&
+                                !string.Equals(e.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.PageIdx).ThenBy(x => x.Id))
                             {
                                 <div class="form-check small">
                                     <input type="checkbox" class="form-check-input" name="ElementIds" value="@el.Id" id="elChk_@el.Id" />
@@ -156,6 +159,7 @@
                         {
                             <div class="form-check small mb-3">
                                 <input type="checkbox" class="form-check-input" id="chkSendAfterSign" name="SendAfterSign" value="true" checked />
+                                <input type="hidden" name="SendAfterSign" value="false" />
                                 <label class="form-check-label" for="chkSendAfterSign">Ký và gửi HĐ/TL cho các bên (tự chuyển từ Bản nháp sang Đang xử lý)</label>
                             </div>
                         }

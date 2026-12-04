@@ -26,6 +26,9 @@ builder.Services.AddSingleton<ISignatureService, SignatureService>();
 builder.Services.AddSingleton<OtpService>();
 builder.Services.AddScoped<IContractService, ContractService>();
 builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IOrgBranchService, OrgBranchService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddFleetObs();
 builder.Services.AddControllersWithViews();
 

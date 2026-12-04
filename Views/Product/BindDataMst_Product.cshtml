@@ -16,13 +16,13 @@
     <div>
         <h1 class="h4 fw-bold mb-1">
             Quản lý hàng hóa
-            <small class="text-muted fw-normal fs-6">(port 1:1 BindDataMst_Product.cshtml — Mst_Product)</small>
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_Product/Index.cshtml + BindDataMst_Product.cshtml — Mst_Product)</small>
         </h1>
         <div class="small text-muted">Hiển thị @showText · Danh sách hàng hóa gốc (<code>ROOTPRD</code>) kèm số biến thể &amp; đơn vị quy đổi</div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a href="/Product/ProductInformation" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i>Tạo mới</a>
-        <a href="/Product/Export?keyword=@Uri.EscapeDataString(filter.Keyword ?? "")&productGrpCode=@Uri.EscapeDataString(filter.ProductGrpCode ?? "")&flagActive=@flagActiveRaw" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Xuất Excel/CSV</a>
+        <a href="/Product/Export?keyword=@Uri.EscapeDataString(filter.Keyword ?? "")&productGrpCode=@Uri.EscapeDataString(filter.ProductGrpCode ?? "")&types=@Uri.EscapeDataString(string.Join(",", selectedTypes))&flagActive=@flagActiveRaw&attrCode=@Uri.EscapeDataString(attrCode)&attrValue=@Uri.EscapeDataString(attrValue)" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Xuất Excel/CSV</a>
         <a href="/Product/ExportTemplate" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Xuất Template</a>
     </div>
 </div>
@@ -229,7 +229,7 @@
                     @for (int p = 0; p < Model.TotalPages; p++)
                     {
                         <li class="page-item @(p == Model.Page ? "active" : "")">
-                            <a class="page-link" href="/Product?keyword=@Uri.EscapeDataString(filter.Keyword ?? "")&productGrpCode=@Uri.EscapeDataString(filter.ProductGrpCode ?? "")&types=@string.Join(",", selectedTypes)&flagActive=@flagActiveRaw&page=@p&pageSize=@Model.PageSize">@(p + 1)</a>
+                            <a class="page-link" href="/Product?keyword=@Uri.EscapeDataString(filter.Keyword ?? "")&productGrpCode=@Uri.EscapeDataString(filter.ProductGrpCode ?? "")&types=@Uri.EscapeDataString(string.Join(",", selectedTypes))&flagActive=@flagActiveRaw&attrCode=@Uri.EscapeDataString(attrCode)&attrValue=@Uri.EscapeDataString(attrValue)&page=@p&pageSize=@Model.PageSize">@(p + 1)</a>
                         </li>
                     }
                 </ul>

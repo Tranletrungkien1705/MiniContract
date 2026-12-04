@@ -12,7 +12,14 @@ namespace MiniContract.Controllers;
 [ApiController]
 [Route("api/v1")]
 [Produces("application/json")]
-public class ApiV1Controller(IContractService svc, IProductService productSvc, ICache cache, ITenantContext tenant) : ControllerBase
+public class ApiV1Controller(
+    IContractService svc,
+    IProductService productSvc,
+    IOrgBranchService orgBranchSvc,
+    ICustomerService customerSvc,
+    IUserService userSvc,
+    ICache cache,
+    ITenantContext tenant) : ControllerBase
 {
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard()
@@ -33,8 +40,33 @@ public class ApiV1Controller(IContractService svc, IProductService productSvc, I
         => Ok((await svc.TypesAsync()).Select(t => new { t.Id, t.Name, t.Code, t.Description, t.FlagActive, t.BodyTemplate }));
 
     [HttpGet("contracts")]
-    public async Task<IActionResult> Contracts([FromQuery] ContractStatus? status, [FromQuery] string? q)
-        => Ok((await svc.ListAsync(status, q)).Select(ToListDto));
+    public async Task<IActionResult> Contracts(
+        [FromQuery] ContractStatus? status,
+        [FromQuery] string? q,
+        [FromQuery] string? contractNo,
+        [FromQuery] string? contractCode,
+        [FromQuery] string? signBy,
+        [FromQuery] int? typeId,
+        [FromQuery] string? sendStatus,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        [FromQuery] bool needToSign = false)
+    {
+        var filter = new ContractSearchFilter
+        {
+            Status = status,
+            Keyword = q,
+            ContractNo = contractNo,
+            ContractCode = contractCode,
+            SignBy = signBy,
+            TypeId = typeId,
+            SendStatus = sendStatus,
+            FromDate = fromDate,
+            ToDate = toDate,
+            NeedToSign = needToSign
+        };
+        return Ok((await svc.SearchContractsAsync(filter)).Select(ToListDto));
+    }
 
     [HttpGet("contracts/{id:int}")]
     public async Task<IActionResult> Contract(int id)
@@ -150,11 +182,11 @@ public class ApiV1Controller(IContractService svc, IProductService productSvc, I
         return Ok(new { id, code = created!.Code, contractNo = created.ContractNo, contract = ToDetailDto(created) });
     }
 
-    // ── Màn 1 API: cập nhật InfoDetail & Remark ──────────────────────
+    // ── Màn 1 API: cập nhật InfoDetail & Remark (partial-safe) ───────
     [HttpPut("contracts/{id:int}/info")]
-    public async Task<IActionResult> UpdateInfo(int id, [FromBody] ContractInfoUpdateInput input)
+    public async Task<IActionResult> UpdateInfo(int id, [FromBody] ContractInfoPatchInput input)
     {
-        var (ok, msg) = await svc.UpdateInfoDetailAsync(id, input);
+        var (ok, msg) = await svc.PatchInfoDetailAsync(id, input);
         if (!ok) return BadRequest(new { ok, error = msg });
         var updated = await svc.GetAsync(id);
         return Ok(new { ok, msg, contract = updated != null ? ToDetailDto(updated) : null });
@@ -344,8 +376,8 @@ public class ApiV1Controller(IContractService svc, IProductService productSvc, I
         return Ok(new { ok, msg, type = new { data!.Id, data.Code, data.Name, data.Description, data.FlagActive, data.BodyTemplate } });
     }
 
-    [HttpGet("customers")]
-    public async Task<IActionResult> Customers([FromQuery] string? q)
+    [HttpGet("customers/directory")]
+    public async Task<IActionResult> CustomerDirectory([FromQuery] string? q)
         => Ok(await svc.SearchCustomersAsync(q));
 
     [HttpPut("contracts/{id:int}/parties/{partyId:int}/zalo")]
@@ -439,10 +471,10 @@ public class ApiV1Controller(IContractService svc, IProductService productSvc, I
     }
 
     [HttpPut("products/{id:int}")]
-    public async Task<IActionResult> UpdateProduct(int id, [FromBody] ProductUpsertInput input)
+    public async Task<IActionResult> UpdateProduct(int id, [FromBody] ProductPatchInput input)
     {
         input.Actor = "api";
-        var res = await productSvc.UpdateAsync(id, input);
+        var res = await productSvc.PatchAsync(id, input);
         if (!res.Ok) return BadRequest(new { ok = false, error = res.Message, requiresSpecialCharConfirm = res.RequiresSpecialCharConfirm });
         var vm = await productSvc.GetDetailAsync(id);
         return Ok(new { ok = true, message = res.Message, product = vm != null ? ToProductDetailDto(vm) : null });
@@ -517,6 +549,271 @@ public class ApiV1Controller(IContractService svc, IProductService productSvc, I
         var (ok, msg, data) = await productSvc.UpdateDynamicFieldAsync(code, r.Title ?? "", r.ControlType, r.DataType);
         return ok ? Ok(new { ok, msg, data }) : BadRequest(new { ok, error = msg });
     }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 3 API — ORG BRANCHES & CKS (Mst_NNT + Mst_OrgSignConfig)
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("org-branches")]
+    public async Task<IActionResult> OrgBranches(
+        [FromQuery] string? mst,
+        [FromQuery] string? name,
+        [FromQuery] bool? flagActive,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 15)
+    {
+        var res = await orgBranchSvc.SearchAsync(new OrgBranchSearchFilter
+        {
+            Mst = mst,
+            Name = name,
+            FlagActive = flagActive,
+            Page = page,
+            PageSize = pageSize
+        });
+        return Ok(new { res.Page, res.PageSize, res.TotalCount, res.TotalPages, items = res.Items.Select(ToOrgBranchDto) });
+    }
+
+    [HttpGet("org-branches/{id:int}")]
+    public async Task<IActionResult> OrgBranch(int id)
+    {
+        var b = await orgBranchSvc.GetAsync(id);
+        return b == null ? NotFound(new { error = "Không tìm thấy chi nhánh." }) : Ok(ToOrgBranchDto(b));
+    }
+
+    [HttpPost("org-branches")]
+    public async Task<IActionResult> CreateOrgBranch([FromBody] OrgBranchUpsertInput input)
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await orgBranchSvc.CreateAsync(input);
+        return ok && data != null
+            ? Ok(new { ok, msg, id = data.Id, branch = ToOrgBranchDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("org-branches/{id:int}")]
+    public async Task<IActionResult> UpdateOrgBranch(int id, [FromBody] OrgBranchUpsertInput input)
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await orgBranchSvc.UpdateAsync(id, input);
+        return ok && data != null
+            ? Ok(new { ok, msg, branch = ToOrgBranchDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("org-branches/{id:int}/active")]
+    public async Task<IActionResult> SetOrgBranchActive(int id, [FromBody] ActiveToggleReq r)
+    {
+        var (ok, msg) = await orgBranchSvc.SetActiveAsync(id, r.Active);
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("org-branches/{id:int}/sign-configs")]
+    public async Task<IActionResult> SaveOrgSignConfig(int id, [FromBody] OrgSignConfigInput input)
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await orgBranchSvc.SaveSignConfigAsync(id, input);
+        return ok && data != null
+            ? Ok(new { ok, msg, signConfig = ToOrgSignConfigDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpDelete("org-branches/{id:int}/sign-configs/{configId:int}")]
+    public async Task<IActionResult> DeleteOrgSignConfig(int id, int configId)
+    {
+        var (ok, msg) = await orgBranchSvc.DeleteSignConfigAsync(id, configId);
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("org-branches/check-cert")]
+    public IActionResult CheckOrgCert([FromBody] CheckCertReq r)
+    {
+        var res = orgBranchSvc.InspectCert(r.MST ?? "", r.SignType, r.CANumber);
+        return res.Ok ? Ok(res) : BadRequest(res);
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 3 API — CUSTOMERS (Mst_Customer)
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("customers/lookups")]
+    public async Task<IActionResult> CustomerLookups() => Ok(await customerSvc.GetLookupsAsync());
+
+    [HttpGet("customers")]
+    public async Task<IActionResult> Customers(
+        [FromQuery] string? keyword,
+        [FromQuery] string? q,
+        [FromQuery] string? customerGrpCode,
+        [FromQuery] string? customerType,
+        [FromQuery] string? customerSourceCode,
+        [FromQuery] string? mobilePhone,
+        [FromQuery] string? contactEmail,
+        [FromQuery] bool? flagActive,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 15)
+    {
+        var res = await customerSvc.SearchAsync(new CustomerSearchFilter
+        {
+            Keyword = string.IsNullOrWhiteSpace(keyword) ? q : keyword,
+            CustomerGrpCode = customerGrpCode,
+            CustomerType = customerType,
+            CustomerSourceCode = customerSourceCode,
+            MobilePhone = mobilePhone,
+            ContactEmail = contactEmail,
+            FlagActive = flagActive,
+            Page = page,
+            PageSize = pageSize
+        });
+        return Ok(new { res.Page, res.PageSize, res.TotalCount, res.TotalPages, items = res.Items.Select(ToCustomerDto) });
+    }
+
+    [HttpGet("customers/{id:int}")]
+    public async Task<IActionResult> Customer(int id)
+    {
+        var c = await customerSvc.GetAsync(id);
+        return c == null ? NotFound(new { error = "Không tìm thấy khách hàng." }) : Ok(ToCustomerDto(c));
+    }
+
+    [HttpPost("customers")]
+    public async Task<IActionResult> CreateCustomer([FromBody] CustomerUpsertInput input)
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await customerSvc.CreateAsync(input);
+        return ok && data != null
+            ? Ok(new { ok, msg, id = data.Id, customer = ToCustomerDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("customers/{id:int}")]
+    public async Task<IActionResult> UpdateCustomer(int id, [FromBody] CustomerUpsertInput input)
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await customerSvc.UpdateAsync(id, input);
+        return ok && data != null
+            ? Ok(new { ok, msg, customer = ToCustomerDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("customers/delete")]
+    public async Task<IActionResult> DeleteCustomers([FromBody] IdListReq r)
+    {
+        var (ok, msg, count) = await customerSvc.DeleteAsync(r.Ids ?? []);
+        return ok ? Ok(new { ok, msg, count }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("customers/import")]
+    public async Task<IActionResult> ImportCustomers([FromBody] List<CustomerUpsertInput> rows)
+    {
+        var (ok, msg, added, skipped) = await customerSvc.ImportRowsAsync(rows ?? []);
+        return ok ? Ok(new { ok, msg, added, skipped }) : BadRequest(new { ok, error = msg, added, skipped });
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 3 API — USERS (Sys_User)
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("users")]
+    public async Task<IActionResult> Users(
+        [FromQuery] string? keyword,
+        [FromQuery] string? userType,
+        [FromQuery] bool? flagActive,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 15)
+    {
+        var res = await userSvc.SearchAsync(new UserSearchFilter
+        {
+            Keyword = keyword,
+            UserType = userType,
+            FlagActive = flagActive,
+            Page = page,
+            PageSize = pageSize
+        });
+        return Ok(new { res.Page, res.PageSize, res.TotalCount, res.TotalPages, items = res.Items.Select(ToUserDto) });
+    }
+
+    [HttpGet("users/{id:int}")]
+    public async Task<IActionResult> UserById(int id)
+    {
+        var u = await userSvc.GetAsync(id);
+        return u == null ? NotFound(new { error = "Không tìm thấy người dùng." }) : Ok(ToUserDto(u));
+    }
+
+    [HttpPost("users")]
+    public async Task<IActionResult> CreateUser([FromBody] SysUserUpsertInput input)
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await userSvc.CreateAsync(input);
+        return ok && data != null
+            ? Ok(new { ok, msg, id = data.Id, user = ToUserDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("users/{id:int}")]
+    public async Task<IActionResult> UpdateUser(int id, [FromBody] SysUserUpsertInput input)
+    {
+        input.Actor = "api";
+        var (ok, msg, data) = await userSvc.UpdateAsync(id, input);
+        return ok && data != null
+            ? Ok(new { ok, msg, user = ToUserDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("users/{id:int}/change-password")]
+    public async Task<IActionResult> ChangeUserPassword(int id, [FromBody] ChangePasswordReq r)
+    {
+        var (ok, msg) = await userSvc.ChangePasswordAsync(id, r.NewPassword ?? "", r.ConfirmPassword ?? "");
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPost("users/delete")]
+    public async Task<IActionResult> DeleteUsers([FromBody] IdListReq r)
+    {
+        var (ok, msg, count) = await userSvc.DeleteAsync(r.Ids ?? []);
+        return ok ? Ok(new { ok, msg, count }) : BadRequest(new { ok, error = msg });
+    }
+
+    private static object ToOrgBranchDto(OrgBranch b) => new
+    {
+        b.Id, b.OrgId, b.OrgCode, b.NetworkID, b.MST, b.MSTParent, b.NNTFullName, b.NNTShortName,
+        b.NNTAddress, b.NNTPhone, b.NNTMobile, b.NNTFax, b.ProvinceCode, b.ProvinceName,
+        b.DistrictCode, b.DistrictName, b.AreaCode, b.AreaName, b.DLCode, b.BizType,
+        b.PresentBy, b.NNTPosition, b.PresentIDNo, b.PresentIDType, b.GovTaxID,
+        b.ContactName, b.ContactPhone, b.ContactEmail, b.Website, b.AccNo, b.AccHolder, b.BankName,
+        b.SignType, b.CANumber, b.CAOrg, b.CAEffDTimeUTCStart, b.CAEffDTimeUTCEnd,
+        b.FlagActive, b.Remark, b.CreatedAt, b.UpdatedAt,
+        signConfigs = b.SignConfigs.OrderBy(s => s.Id).Select(ToOrgSignConfigDto)
+    };
+
+    private static object ToOrgSignConfigDto(OrgSignConfig s) => new
+    {
+        s.Id, s.OrgBranchId, s.OrgCode, s.SignType, s.CANumber, s.CAOrg,
+        s.CAEffDTimeUTCStart, s.CAEffDTimeUTCEnd, s.ServerSignFilePath,
+        s.SupplierCode, s.RemoteSignAgreementUUID, s.AuthenCode, s.FlagActive, s.CreatedAt, s.UpdatedAt
+    };
+
+    private static object ToCustomerDto(Customer c) => new
+    {
+        c.Id, c.OrgId, c.NetworkID, c.CustomerCodeSys, c.CustomerCode,
+        c.CustomerType, c.CustomerTypeName, c.CustomerGrpCode, c.CustomerGrpName,
+        c.CustomerSourceCode, c.CustomerSourceName, c.CustomerName, c.CustomerNameEN,
+        c.CustomerGender, c.CustomerPhoneNo, c.CustomerMobilePhone, c.CustomerAddress,
+        c.CustomerEmail, c.CustomerDateOfBirth, c.ProvinceCode, c.ProvinceName,
+        c.DistrictCode, c.DistrictName, c.WardCode, c.WardName, c.AreaCode, c.AreaName,
+        c.GovIDType, c.GovIDCardNo, c.TaxCode, c.MST, c.BankCode, c.BankName, c.BankAccountNo,
+        c.RepresentName, c.RepresentPosition, c.UserCodeOwner,
+        c.ContactName, c.ContactPhone, c.ContactEmail, c.Fax, c.Facebook,
+        c.InvoiceCustomerName, c.InvoiceCustomerAddress, c.InvoiceOrgName, c.InvoiceEmailSend,
+        c.FlagDealer, c.FlagSupplier, c.FlagEndUser, c.FlagShipper, c.FlagBank, c.FlagInsurrance,
+        c.FlagActive, c.Remark, c.CreatedAt, c.UpdatedAt
+    };
+
+    private static object ToUserDto(SysUser u) => new
+    {
+        u.Id, u.OrgId, u.NetworkID, u.UserCode, u.UserName,
+        u.PhoneNo, u.EMail, u.MST, u.OrganCode, u.DepartmentCode, u.DepartmentName,
+        u.Position, u.UserType, u.UUID, u.FlagDLAdmin, u.FlagSysAdmin, u.FlagNNTAdmin,
+        u.FlagViewOrgCreate, u.FlagViewOtherOrgCreate, u.FlagActive,
+        u.ACLanguage, u.ACTimeZone, u.Remark, u.CreatedAt, u.UpdatedAt
+    };
 
     private static object ToProductListDto(Product p, int countPrdBase, int subUnitCount) => new
     {
@@ -682,3 +979,6 @@ public class IdListReq { public List<int>? Ids { get; set; } }
 public class NameReq { public string? Name { get; set; } }
 public class ProductGroupReq { public string? ProductGrpName { get; set; } public string? ProductGrpCodeParent { get; set; } }
 public class DynamicFieldReq { public string? Code { get; set; } public string? Title { get; set; } public int ControlType { get; set; } = 1; public int DataType { get; set; } = 1; }
+public class ActiveToggleReq { public bool Active { get; set; } }
+public class CheckCertReq { public string? MST { get; set; } public string? SignType { get; set; } public string? CANumber { get; set; } }
+public class ChangePasswordReq { public string? NewPassword { get; set; } public string? ConfirmPassword { get; set; } }

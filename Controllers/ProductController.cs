@@ -12,8 +12,13 @@ namespace MiniContract.Controllers;
 /// </summary>
 public class ProductController(IProductService svc) : Controller
 {
+    [HttpGet("/Product")]
+    [HttpGet("/Product/Index")]
+    [HttpGet("/Mst_Product")]
+    [HttpGet("/Mst_Product/Index")]
     public async Task<IActionResult> Index(
         string? keyword,
+        string? productCodeUserName,
         string? productGrpCode,
         string? types,
         string? flagActive,
@@ -22,7 +27,8 @@ public class ProductController(IProductService svc) : Controller
         int page = 0,
         int pageSize = 10)
     {
-        var filter = BuildFilter(keyword, productGrpCode, types, flagActive, attrCode, attrValue, page, pageSize);
+        var kw = string.IsNullOrWhiteSpace(keyword) ? productCodeUserName : keyword;
+        var filter = BuildFilter(kw, productGrpCode, types, flagActive, attrCode, attrValue, page, pageSize);
         ViewBag.Filter = filter;
         ViewBag.Lookups = await svc.GetLookupsAsync();
         ViewBag.FlagActiveRaw = flagActive ?? "";
@@ -35,6 +41,7 @@ public class ProductController(IProductService svc) : Controller
     // Route chuẩn cho màn BindDataMst_Product.cshtml
     public Task<IActionResult> BindData(
         string? keyword,
+        string? productCodeUserName,
         string? productGrpCode,
         string? types,
         string? flagActive,
@@ -42,7 +49,7 @@ public class ProductController(IProductService svc) : Controller
         string? attrValue,
         int page = 0,
         int pageSize = 10)
-        => Index(keyword, productGrpCode, types, flagActive, attrCode, attrValue, page, pageSize);
+        => Index(keyword, productCodeUserName, productGrpCode, types, flagActive, attrCode, attrValue, page, pageSize);
 
     // ── Màn 1 Wave 2: ProductInformation.cshtml ──────────────────────
     [HttpGet]
@@ -91,6 +98,11 @@ public class ProductController(IProductService svc) : Controller
     public async Task<IActionResult> ProductInformationUpdate(int id, ProductUpsertInput input,
         string[]? dynKeys, string[]? dynVals)
     {
+        // MVC form: khởi tạo collection rỗng nếu người dùng xóa sạch dòng cuối cùng
+        input.Images ??= [];
+        input.Files ??= [];
+        input.Attributes ??= [];
+        input.Units ??= [];
         input.DynamicFields = MergeDynamicFields(dynKeys, dynVals, input.DynamicFields);
         input.Actor = "web";
         var res = await svc.UpdateAsync(id, input);

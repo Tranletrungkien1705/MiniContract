@@ -152,6 +152,7 @@
                         </div>
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="chkActive" name="FlagActive" value="true" checked="@(prev == null || prev.FlagActive)" />
+                            <input type="hidden" name="FlagActive" value="false" />
                             <label class="form-check-label" for="chkActive">Đang kinh doanh</label>
                         </div>
                     </div>
@@ -245,10 +246,12 @@
                 <div class="col-md-4 pt-3 d-flex gap-4 small">
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="FlagSell_Root" name="FlagSell" value="true" checked="@(prev == null || prev.FlagSell)" />
+                        <input type="hidden" name="FlagSell" value="false" />
                         <label class="form-check-label" for="FlagSell_Root">Được bán (FlagSell)</label>
                     </div>
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="FlagBuy_Root" name="FlagBuy" value="true" checked="@(prev == null || prev.FlagBuy)" />
+                        <input type="hidden" name="FlagBuy" value="false" />
                         <label class="form-check-label" for="FlagBuy_Root">Được mua (FlagBuy)</label>
                     </div>
                 </div>
@@ -410,8 +413,8 @@
             '<td><input name="Units[' + idx + '].ValConvert" type="number" step="0.01" min="0.01" class="form-control form-control-sm text-end" value="10" /></td>' +
             '<td><input name="Units[' + idx + '].UPBuy" type="number" step="0.01" min="0" class="form-control form-control-sm text-end" value="0" /></td>' +
             '<td><input name="Units[' + idx + '].UPSell" type="number" step="0.01" min="0" class="form-control form-control-sm text-end" value="0" /></td>' +
-            '<td class="text-center"><input name="Units[' + idx + '].FlagSell" type="checkbox" class="form-check-input" value="true" checked /></td>' +
-            '<td class="text-center"><input name="Units[' + idx + '].FlagBuy" type="checkbox" class="form-check-input" value="true" checked /></td>';
+            '<td class="text-center"><input name="Units[' + idx + '].FlagSell" type="checkbox" class="form-check-input" value="true" checked /><input name="Units[' + idx + '].FlagSell" type="hidden" value="false" /></td>' +
+            '<td class="text-center"><input name="Units[' + idx + '].FlagBuy" type="checkbox" class="form-check-input" value="true" checked /><input name="Units[' + idx + '].FlagBuy" type="hidden" value="false" /></td>';
         tb.appendChild(tr);
     }
     async function postPopupForm(url, bodyObj) {

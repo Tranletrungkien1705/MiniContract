@@ -1,31 +1,151 @@
 @model List<MiniContract.Models.Org>
 @{
-    ViewData["Title"] = "Tổ chức (multi-tenant)";
+    ViewData["Title"] = "Quản lý Chi nhánh & Tổ chức";
     var curKey = (string)ViewBag.CurrentKey;
+    var filter = ViewBag.Filter as OrgBranchSearchFilter ?? new OrgBranchSearchFilter();
+    var flagActiveRaw = ViewBag.FlagActiveRaw as string ?? "";
+    var branches = ViewBag.Branches as OrgBranchListPage ?? new OrgBranchListPage([], 0, 15, 0, 0);
 }
 
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Quản lý Chi nhánh / Đơn vị
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_Organization/Index.cshtml — Mst_NNT)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị @branches.Items.Count / @branches.TotalCount chi nhánh thuộc tenant hiện tại</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalCreateBranch">
+            <i class="bi bi-plus-circle me-1"></i>Thêm chi nhánh
+        </button>
+        <a href="/Org/Export?mst=@Uri.EscapeDataString(filter.Mst ?? "")&name=@Uri.EscapeDataString(filter.Name ?? "")&flagActive=@flagActiveRaw" class="btn btn-sm btn-outline-success">
+            <i class="bi bi-download me-1"></i>Xuất CSV
+        </a>
+    </div>
+</div>
+
+<!-- Bộ lọc Mst_Organization/Index.cshtml -->
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <form method="get" action="/Org" id="manageForm">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Mã số thuế / Mã chi nhánh (MST)</label>
+                    <input type="text" name="mst" value="@filter.Mst" class="form-control form-control-sm" placeholder="Nhập MST hoặc OrgCode..." />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Tên đơn vị / Chi nhánh (NNTFullName)</label>
+                    <input type="text" name="name" value="@filter.Name" class="form-control form-control-sm" placeholder="Tên đơn vị, liên hệ, email..." />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Trạng thái (FlagActive)</label>
+                    <select name="flagActive" class="form-select form-select-sm">
+                        <option value="" selected="@(flagActiveRaw == "")">Tất cả</option>
+                        <option value="1" selected="@(flagActiveRaw == "1")">Hoạt động</option>
+                        <option value="0" selected="@(flagActiveRaw == "0")">Đã khóa</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="bi bi-search me-1"></i>Tìm</button>
+                    <a href="/Org" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bảng danh sách Chi nhánh (Mst_NNT) -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0" id="dynamic-table-thead">
+                <thead class="table-light">
+                    <tr>
+                        <th fieldid="CONTROL" style="width:120px" class="text-center">Thao tác</th>
+                        <th fieldid="STT" style="width:45px" class="text-center">STT</th>
+                        <th fieldid="ORGID">Mã chi nhánh</th>
+                        <th fieldid="MST">MST</th>
+                        <th fieldid="NNTFULLNAME">Tên đơn vị / Chi nhánh</th>
+                        <th fieldid="NNTADDRESS">Địa chỉ</th>
+                        <th fieldid="CONTACTEMAIL">Email / SĐT</th>
+                        <th fieldid="SIGNTYPE">Loại CKS</th>
+                        <th fieldid="FLAGACTIVE" class="text-center">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @{ int stt = branches.Page * branches.PageSize + 1; }
+                @foreach (var b in branches.Items)
+                {
+                    <tr>
+                        <td class="text-center text-nowrap">
+                            <a href="/Org/Update/@b.Id" class="btn btn-sm btn-outline-primary py-0 px-2" title="Cập nhật &amp; CKS">Sửa / CKS</a>
+                            <form asp-action="ToggleBranchActive" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@b.Id" />
+                                <input type="hidden" name="active" value="@(b.FlagActive ? "false" : "true")" />
+                                <button type="submit" class="btn btn-sm btn-outline-@(b.FlagActive ? "warning" : "success") py-0 px-2">
+                                    @(b.FlagActive ? "Khóa" : "Mở")
+                                </button>
+                            </form>
+                        </td>
+                        <td class="text-center small">@(stt++)</td>
+                        <td class="small"><code>@b.OrgCode</code></td>
+                        <td class="fw-semibold">@b.MST</td>
+                        <td>
+                            <a href="/Org/Update/@b.Id" class="fw-semibold text-decoration-none">@b.NNTFullName</a>
+                            @if (!string.IsNullOrWhiteSpace(b.PresentBy))
+                            {
+                                <div class="small text-muted">Đại diện: @b.PresentBy</div>
+                            }
+                        </td>
+                        <td class="small">@b.NNTAddress</td>
+                        <td class="small">
+                            <div>@b.ContactEmail</div>
+                            <div class="text-muted">@(b.ContactPhone ?? b.NNTMobile ?? b.NNTPhone)</div>
+                        </td>
+                        <td class="small">
+                            <span class="badge bg-info text-dark">@(b.SignType ?? "USBTOKEN")</span>
+                            <div class="text-muted">@b.SignConfigs.Count cấu hình CKS</div>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-@(b.FlagActive ? "success" : "danger")">@(b.FlagActive ? "Hoạt động" : "Đã khóa")</span>
+                        </td>
+                    </tr>
+                }
+                @if (branches.Items.Count == 0)
+                {
+                    <tr><td colspan="9" class="text-center text-muted py-4">Chưa có chi nhánh nào phù hợp.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Multi-tenant Org Switcher (giữ nguyên tính năng gốc) -->
 <div class="row g-3">
     <div class="col-lg-5">
         <div class="card"><div class="card-body">
-            <h6 class="fw-bold mb-3"><i class="bi bi-building-add me-2"></i>Tạo tổ chức mới (nhận khách)</h6>
+            <h6 class="fw-bold mb-3"><i class="bi bi-building-add me-2"></i>Tạo tổ chức tenant mới</h6>
             <form asp-action="Create" method="post">
                 @Html.AntiForgeryToken()
                 <div class="mb-3">
                     <label class="form-label small text-muted">Tên tổ chức</label>
-                    <input name="name" class="form-control" placeholder="VD: Công ty ABC" required />
+                    <input name="name" class="form-control form-control-sm" placeholder="VD: Công ty ABC" required />
                 </div>
-                <button class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Tạo & chuyển sang tổ chức</button>
+                <button class="btn btn-sm btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Tạo &amp; chuyển sang tổ chức</button>
             </form>
-            <p class="text-muted small mt-3 mb-0">Mỗi tổ chức có kho hợp đồng <b>cô lập</b>. API dùng header <code>X-Api-Key</code>; giao diện dùng cookie khi chọn tổ chức.</p>
+            <p class="text-muted small mt-3 mb-0">Mỗi tổ chức tenant có kho hợp đồng &amp; chi nhánh <b>cô lập</b>. API dùng header <code>X-Api-Key</code>.</p>
         </div></div>
     </div>
     <div class="col-lg-7">
         <div class="card"><div class="card-body">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0"><i class="bi bi-list-ul me-2"></i>Các tổ chức</h6>
+                <h6 class="fw-bold mb-0"><i class="bi bi-list-ul me-2"></i>Các tổ chức tenant</h6>
                 <a asp-action="Reset" class="btn btn-sm btn-outline-secondary">Về mặc định</a>
             </div>
-            <table class="table table-sm align-middle">
+            <table class="table table-sm align-middle mb-0">
                 <thead><tr><th>Tổ chức</th><th>API key</th><th class="text-end">Thao tác</th></tr></thead>
                 <tbody>
                 @foreach (var o in Model)
@@ -48,5 +168,41 @@
                 </tbody>
             </table>
         </div></div>
+    </div>
+</div>
+
+<!-- Modal thêm chi nhánh -->
+<div class="modal fade" id="modalCreateBranch" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form asp-action="CreateBranch" method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title fw-bold">Thêm chi nhánh / đơn vị mới (Mst_NNT)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-md-4"><label class="form-label small">Mã chi nhánh (OrgID) *</label><input name="OrgCode" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Mã số thuế (MST) *</label><input name="MST" class="form-control form-control-sm" placeholder="10 hoặc 10-3 số" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Loại CTS mặc định</label>
+                        <select name="SignType" class="form-select form-select-sm">
+                            <option value="USBTOKEN">USBTOKEN</option>
+                            <option value="SERVER">SERVER</option>
+                            <option value="REMOTE">REMOTE</option>
+                        </select>
+                    </div>
+                    <div class="col-md-8"><label class="form-label small">Tên đơn vị / Chi nhánh (NNTFullName) *</label><input name="NNTFullName" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Tên viết tắt</label><input name="NNTShortName" class="form-control form-control-sm" /></div>
+                    <div class="col-12"><label class="form-label small">Địa chỉ (NNTAddress) *</label><input name="NNTAddress" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Người đại diện (PresentBy) *</label><input name="PresentBy" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Người liên hệ (ContactName) *</label><input name="ContactName" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-4"><label class="form-label small">Email liên hệ (ContactEmail) *</label><input name="ContactEmail" type="email" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-4"><label class="form-label small">ĐT liên hệ</label><input name="ContactPhone" class="form-control form-control-sm" /></div>
+                    <div class="col-md-4"><label class="form-label small">Tỉnh/Thành</label><input name="ProvinceName" class="form-control form-control-sm" /></div>
+                    <div class="col-md-4"><label class="form-label small">Quận/Huyện</label><input name="DistrictName" class="form-control form-control-sm" /></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-sm btn-primary">Lưu chi nhánh</button>
+            </div>
+        </form>
     </div>
 </div>
