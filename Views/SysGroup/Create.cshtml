@@ -1,0 +1,41 @@
+@model SysGroup
+@{
+    ViewData["Title"] = "Tạo mới nhóm người dùng";
+}
+<h1 class="h4 fw-bold mb-3">
+    Tạo mới nhóm người dùng
+    <small class="text-muted fw-normal fs-6">(port 1:1 Sys_Group/Create.cshtml — Sys_Group)</small>
+</h1>
+
+<div class="card">
+    <div class="card-body">
+        <form method="post" action="/Sys_Group/Create">
+            @Html.AntiForgeryToken()
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Mã nhóm <span class="text-danger">*</span></label>
+                    <input type="text" name="GroupCode" value="@Model.GroupCode" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Tên nhóm <span class="text-danger">*</span></label>
+                    <input type="text" name="GroupName" value="@Model.GroupName" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Mã đơn vị (MST)</label>
+                    <input type="text" name="MST" value="@Model.MST" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-4">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="FlagActive" name="FlagActive" value="true" checked="@Model.FlagActive" />
+                        <input type="hidden" name="FlagActive" value="false" />
+                        <label class="form-check-label small fw-semibold" for="FlagActive">Hoạt động</label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-3 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu</button>
+                <a href="/Sys_Group" class="btn btn-sm btn-outline-secondary">Quay lại</a>
+            </div>
+        </form>
+    </div>
+</div>

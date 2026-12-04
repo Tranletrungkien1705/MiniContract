@@ -1,0 +1,121 @@
+@model ChannelBundleVm
+@{
+    bool standalone = ViewBag.Standalone is true;
+    if (!standalone) { Layout = null; }
+    else { ViewData["Title"] = "Cấu hình kênh Zalo"; }
+    var za = Model.Zalo;
+    bool isConnected = za.FlagIsConnect && !string.IsNullOrWhiteSpace(za.ZaloOAID);
+}
+
+@if (standalone)
+{
+    <h1 class="h4 fw-bold mb-3">
+        Cấu hình kênh Zalo OA / ZNS
+        <small class="text-muted fw-normal fs-6">(port 1:1 BindDataMst_ChannelZalo.cshtml — Mst_ChannelZalo)</small>
+    </h1>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Cấu hình kênh Zalo OA <small class="text-muted fw-normal">(port 1:1 BindDataMst_ChannelZalo.cshtml — Mst_ChannelZalo)</small></h2>
+        <a href="/Mst_Channel/BindDataMst_ChannelZalo" class="small text-decoration-none">Mở trang riêng</a>
+    </div>
+}
+
+<div class="card @(standalone ? "" : "border-0")">
+    <div class="card-body @(standalone ? "" : "p-0")">
+        <div class="p-3 bg-light rounded border mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div>
+                @if (isConnected)
+                {
+                    <div class="fw-bold text-success"><i class="bi bi-check-circle-fill me-1"></i>Đã kết nối Zalo OA: @(za.moa_OAName ?? za.ZaloOAID)</div>
+                    <div class="small text-muted">AppID: <code>@za.AppID</code> · OA ID: <code>@za.ZaloOAID</code></div>
+                }
+                else
+                {
+                    <div class="fw-semibold text-muted"><i class="bi bi-plug me-1"></i>Chưa kết nối Zalo OA</div>
+                }
+            </div>
+            <div>
+                @if (!standalone)
+                {
+                    if (isConnected)
+                    {
+                        <button type="submit" form="frmZaloDisconnect" class="btn btn-sm btn-warning">Ngừng kết nối</button>
+                    }
+                    else
+                    {
+                        <button type="submit" form="frmZaloConnect" class="btn btn-sm btn-primary">Kết nối Zalo OA</button>
+                    }
+                }
+            </div>
+        </div>
+
+        <input type="hidden" name="AppID" value="@za.AppID" />
+        <input type="hidden" name="ZaloOAID" value="@za.ZaloOAID" />
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="chkCustomApp" name="FlagIsCustomApp" value="true" checked="@za.FlagIsCustomApp" />
+                    <input type="hidden" name="FlagIsCustomApp" value="false" />
+                    <label class="form-check-label small fw-semibold" for="chkCustomApp">Dùng App Zalo tùy biến (FlagIsCustomApp)</label>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="chkIsConnect" name="FlagIsConnect" value="true" checked="@za.FlagIsConnect" />
+                    <input type="hidden" name="FlagIsConnect" value="false" />
+                    <label class="form-check-label small fw-semibold" for="chkIsConnect">Đang kết nối OA (FlagIsConnect)</label>
+                </div>
+            </div>
+        </div>
+
+        <h6 class="fw-semibold text-secondary mb-2">Mẫu nội dung gửi ký HĐ/TL</h6>
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">ZaloUserID</label>
+                <div class="input-group input-group-sm">
+                    <select class="form-select" name="SubFormCodeContractZaloUserId">
+                        <option value="">--</option>
+                        @foreach (var f in Model.ZaloUserIdContractForms)
+                        {
+                            <option value="@f.SubFormCode" selected="@(za.SubFormCodeContractZaloUserId == f.SubFormCode)">@f.SubFormName</option>
+                        }
+                    </select>
+                    <button type="button" class="btn btn-outline-secondary" data-sel="SubFormCodeContractZaloUserId" onclick="previewZaloForm(this.dataset.sel)">Preview</button>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Gửi SĐT (ZNS)</label>
+                <div class="input-group input-group-sm">
+                    <select class="form-select" name="SubFormCodeContractPhone">
+                        <option value="">--</option>
+                        @foreach (var f in Model.ZaloZnsContractForms)
+                        {
+                            <option value="@f.SubFormCode" selected="@(za.SubFormCodeContractPhone == f.SubFormCode)">@f.SubFormName</option>
+                        }
+                    </select>
+                    <button type="button" class="btn btn-outline-secondary" data-sel="SubFormCodeContractPhone" onclick="previewZaloForm(this.dataset.sel)">Preview</button>
+                </div>
+            </div>
+        </div>
+
+        <h6 class="fw-semibold text-secondary mb-2">Mẫu nội dung gửi OTP</h6>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Gửi SĐT (ZNS OTP)</label>
+                <div class="input-group input-group-sm">
+                    <select class="form-select" name="SubFormCodeOTP">
+                        <option value="">--</option>
+                        @foreach (var f in Model.ZaloZnsOtpForms)
+                        {
+                            <option value="@f.SubFormCode" selected="@(za.SubFormCodeOTP == f.SubFormCode)">@f.SubFormName</option>
+                        }
+                    </select>
+                    <button type="button" class="btn btn-outline-secondary" data-sel="SubFormCodeOTP" onclick="previewZaloForm(this.dataset.sel)">Preview</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

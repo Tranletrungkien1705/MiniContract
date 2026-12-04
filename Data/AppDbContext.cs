@@ -3,7 +3,7 @@ using MiniContract.Models;
 
 namespace MiniContract.Data;
 
-public class AppDbContext : DbContext
+public partial class AppDbContext : DbContext
 {
     private readonly Guid _orgId;
 
@@ -161,6 +161,7 @@ public class AppDbContext : DbContext
             e.HasIndex(x => new { x.OrgId, x.UserCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
+        OnModelCreatingTurboB(b);
     }
 
     public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }

@@ -1,0 +1,24 @@
+@model SysGroup
+@{
+    ViewData["Title"] = $"Chi tiết nhóm: {Model.GroupCode}";
+}
+<h1 class="h4 fw-bold mb-3">
+    Chi tiết nhóm người dùng: @Model.GroupCode
+    <small class="text-muted fw-normal fs-6">(port 1:1 Sys_Group/Detail.cshtml — Sys_Group)</small>
+</h1>
+
+<div class="card">
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">Mã nhóm</dt><dd class="col-sm-9">@Model.GroupCode</dd>
+            <dt class="col-sm-3">Tên nhóm</dt><dd class="col-sm-9">@Model.GroupName</dd>
+            <dt class="col-sm-3">Mã đơn vị (MST)</dt><dd class="col-sm-9">@Model.MST</dd>
+            <dt class="col-sm-3">Trạng thái</dt><dd class="col-sm-9">@(Model.FlagActive ? "Active" : "Inactive")</dd>
+        </dl>
+        <div class="mt-3 d-flex gap-2">
+            <a href="/Sys_Group/GetSysObject?groupcode=@Uri.EscapeDataString(Model.GroupCode)" class="btn btn-sm btn-info text-white">Gán Menu - Button</a>
+            <a href="/Sys_Group/Update?groupcode=@Uri.EscapeDataString(Model.GroupCode)" class="btn btn-sm btn-primary">Sửa</a>
+            <a href="/Sys_Group" class="btn btn-sm btn-outline-secondary">Quay lại</a>
+        </div>
+    </div>
+</div>

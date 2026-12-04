@@ -1,0 +1,56 @@
+@model SubmissionFormDetailVm
+@{
+    bool standalone = ViewBag.Standalone is true;
+    if (!standalone) { Layout = null; }
+    else { ViewData["Title"] = "Chi tiết mẫu nội dung Email/SMS/Zalo"; }
+    var isEmail = Model.Form.ChannelType == "EMAIL";
+}
+
+@if (standalone)
+{
+    <h1 class="h4 fw-bold mb-3">
+        Chi tiết mẫu nội dung (Email / SMS / Zalo thường)
+        <small class="text-muted fw-normal fs-6">(port 1:1 DetailOtherTemplate.cshtml — Mst_SubmissionFormMessage)</small>
+    </h1>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Nội dung mẫu gửi <small class="text-muted fw-normal">(port 1:1 DetailOtherTemplate.cshtml — Mst_SubmissionFormMessage)</small></h2>
+        <a href="/Mst_SubmissionForm/DetailOtherTemplate?subformcode=@Uri.EscapeDataString(Model.Form.SubFormCode)" class="small text-decoration-none">Mở trang riêng</a>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-header bg-light fw-semibold small">THAM SỐ HỆ THỐNG</div>
+            <div class="list-group list-group-flush" style="max-height:360px;overflow-y:auto">
+                @foreach (var p in Model.SystemParams)
+                {
+                    <button type="button" class="list-group-item list-group-item-action py-2 small d-flex justify-content-between align-items-center"
+                            data-param="@p.ParamContractName" onclick="if(window.insertParam) insertParam(this.dataset.param)">
+                        <code>${@p.ParamContractName}</code>
+                        <span class="text-muted">@p.ParamContractDes</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="mb-3 @(isEmail ? "" : "d-none")" id="grpSubTitle">
+                    <label class="form-label small fw-semibold">Tiêu đề email (SubTitle)</label>
+                    <input type="text" name="SubTitle" value="@Model.Message.SubTitle" class="form-control form-control-sm" />
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label small fw-semibold mb-0">Nội dung mẫu (Message)</label>
+                    <span class="small text-muted" id="lblCharCount">0 ký tự</span>
+                </div>
+                <textarea name="Message" id="txtMessageContent" rows="12" class="form-control form-control-sm font-monospace" oninput="if(window.updateCharCount) updateCharCount()">@Model.Message.Message</textarea>
+                <div class="form-text small">(Lưu ý: Khi sử dụng tham số thì số lượng ký tự thực tế sẽ khác số lượng ký tự được đếm tại đây)</div>
+            </div>
+        </div>
+    </div>
+</div>

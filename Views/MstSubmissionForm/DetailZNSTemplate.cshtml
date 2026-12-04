@@ -1,0 +1,107 @@
+@model SubmissionFormDetailVm
+@{
+    bool standalone = ViewBag.Standalone is true;
+    if (!standalone) { Layout = null; }
+    else { ViewData["Title"] = "Cấu hình tham số Zalo ZNS"; }
+    var znsDtl = Model.ZnsTemplateDtl ?? new ZaloTemplateDtlVm { TemplateId = Model.Form.IDZNS ?? "ZNS-HD-001", TemplateName = "Mẫu ZNS" };
+    var specs = znsDtl.ListParams.Count > 0
+        ? znsDtl.ListParams
+        : Model.ZnsParams.Select(z => new ZaloParamSpecDto { Name = z.ParamContractCodeZNS }).ToList();
+}
+
+@if (standalone)
+{
+    <h1 class="h4 fw-bold mb-3">
+        Cấu hình tham số mẫu Zalo ZNS
+        <small class="text-muted fw-normal fs-6">(port 1:1 DetailZNSTemplate.cshtml — Mst_SubmissionFormZNS)</small>
+    </h1>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0">Cấu hình tham số ZNS <small class="text-muted fw-normal">(port 1:1 DetailZNSTemplate.cshtml — Mst_SubmissionFormZNS)</small></h2>
+        <a href="/Mst_SubmissionForm/DetailZNSTemplate?idZNS=@Uri.EscapeDataString(znsDtl.TemplateId)&subformcode=@Uri.EscapeDataString(Model.Form.SubFormCode)" class="small text-decoration-none">Mở trang riêng</a>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header bg-light fw-semibold small">Cấu hình tham số ZNS: @znsDtl.TemplateId</div>
+            <div class="card-body">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tham số Zalo ZNS</th>
+                            <th>Nguồn dữ liệu</th>
+                            <th>Giá trị / Tham số hệ thống</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var spec in specs)
+                        {
+                            var saved = Model.ZnsParams.FirstOrDefault(x => string.Equals(x.ParamContractCodeZNS, spec.Name, StringComparison.OrdinalIgnoreCase));
+                            var srcType = saved?.SourceDataType ?? "";
+                            <tr>
+                                <td class="fw-semibold font-monospace">
+                                    @spec.Name
+                                    <input type="hidden" name="paramZnsKeys" value="@spec.Name" />
+                                </td>
+                                <td>
+                                    <select name="paramZnsSourceTypes" class="form-select form-select-sm" onchange="onZnsSourceChange(this)">
+                                        <option value="">--</option>
+                                        <option value="SYS" selected="@(srcType == "SYS")">Lấy từ hệ thống</option>
+                                        <option value="INPUT" selected="@(srcType == "INPUT")">Nhập</option>
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="paramZnsSysCodes" class="form-select form-select-sm zns-sys @(srcType == "SYS" ? "" : "d-none")">
+                                        @foreach (var p in Model.SystemParams)
+                                        {
+                                            <option value="@p.ParamContractCode" selected="@(string.Equals(saved?.ParamContractCode, p.ParamContractCode, StringComparison.OrdinalIgnoreCase))">@p.ParamContractDes</option>
+                                        }
+                                    </select>
+                                    <input type="text" name="paramZnsValues" value="@saved?.ParamValue" class="form-control form-control-sm zns-input @(srcType == "INPUT" ? "" : "d-none")" placeholder="Nhập giá trị..." />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="card h-100">
+            <div class="card-header bg-light fw-semibold small">Xem trước mẫu ZNS</div>
+            <div class="card-body">
+                <div class="fw-bold mb-2">@znsDtl.TemplateName</div>
+                <div class="small text-muted mb-2">Template ID: <code>@znsDtl.TemplateId</code> · Trạng thái: <span class="badge bg-success">@znsDtl.Status</span></div>
+                <div class="p-3 bg-light rounded border small">
+                    @foreach (var spec in specs)
+                    {
+                        <div>• <strong>@spec.Name</strong> (&lt;@spec.Type, max @spec.MaxLength&gt;)</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function onZnsSourceChange(sel) {
+        const row = sel.closest('tr');
+        if (!row) return;
+        const sys = row.querySelector('.zns-sys');
+        const inp = row.querySelector('.zns-input');
+        if (sel.value === 'SYS') {
+            sys.classList.remove('d-none');
+            inp.classList.add('d-none');
+        } else if (sel.value === 'INPUT') {
+            inp.classList.remove('d-none');
+            sys.classList.add('d-none');
+        } else {
+            sys.classList.add('d-none');
+            inp.classList.add('d-none');
+        }
+    }
+</script>

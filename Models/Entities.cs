@@ -343,11 +343,14 @@ public class FinishedContractReason : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
+    public string? NetworkID { get; set; }                        // Mã mạng (:11)
     public string ContractFinishReasonCode { get; set; } = "";  // Mã lý do (VD: F01) (:12)
     public string ContractFinishReasonName { get; set; } = "";  // Tên lý do (:13)
     public string? FinishType { get; set; }                     // Loại kết thúc (:14)
     public string? FinishDescription { get; set; }              // Diễn giải mặc định (:15)
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:16)
+    public DateTime? LogLUDTimeUTC { get; set; }                // Thời gian cập nhật cuối UTC (:17)
+    public string? LogLUBy { get; set; }                        // Người cập nhật cuối (:18)
 }
 
 // ═══════════════════════════════════════════════════════════════════════

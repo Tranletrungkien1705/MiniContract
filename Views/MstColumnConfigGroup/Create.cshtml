@@ -1,0 +1,45 @@
+@model ColumnConfigGroup
+@{
+    ViewData["Title"] = "Tạo mới nhóm cấu hình";
+}
+<h1 class="h4 fw-bold mb-3">
+    Tạo mới nhóm cấu hình số thập phân
+    <small class="text-muted fw-normal fs-6">(port 1:1 Mst_ColumnConfigGroup/Create.cshtml — Mst_ColumnConfigGroup)</small>
+</h1>
+
+<div class="card">
+    <div class="card-body">
+        <form method="post" action="/Mst_ColumnConfigGroup/Create">
+            @Html.AntiForgeryToken()
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Mã nhóm <span class="text-danger">*</span></label>
+                    <input type="text" name="ColumnConfigGrpCode" value="@Model.ColumnConfigGrpCode" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Tên nhóm <span class="text-danger">*</span></label>
+                    <input type="text" name="ColumnGrpName" value="@Model.ColumnGrpName" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Số chữ số phần thập phân <span class="text-danger">*</span></label>
+                    <input type="number" min="0" max="10" name="ColumnGrpFormat" value="@Model.ColumnGrpFormat" class="form-control form-control-sm text-end" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Mô tả</label>
+                    <textarea name="ColumnGrpDesc" class="form-control form-control-sm" rows="2">@Model.ColumnGrpDesc</textarea>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="FlagActive" name="FlagActive" value="true" checked="@Model.FlagActive" />
+                        <input type="hidden" name="FlagActive" value="false" />
+                        <label class="form-check-label small fw-semibold" for="FlagActive">Hoạt động</label>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-3 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu</button>
+                <a href="/Mst_ColumnConfigGroup" class="btn btn-sm btn-outline-secondary">Quay lại</a>
+            </div>
+        </form>
+    </div>
+</div>

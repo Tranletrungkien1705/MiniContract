@@ -1,0 +1,162 @@
+@model SubmissionFormDetailVm
+@{
+    ViewData["Title"] = Model.IsCreate ? "Tạo mới mẫu nội dung gửi" : $"Cập nhật mẫu: {Model.Form.SubFormCode}";
+    bool isZns = Model.Form.ChannelType == "ZALO" && !string.IsNullOrWhiteSpace(Model.Form.IDZNS);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            @(Model.IsCreate ? "Tạo mới mẫu nội dung gửi" : $"Chi tiết mẫu nội dung gửi: {Model.Form.SubFormCode}")
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_SubmissionForm/Update.cshtml — Mst_SubmissionForm)</small>
+        </h1>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="submit" form="frmSubFormSave" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu</button>
+        @if (!Model.IsCreate)
+        {
+            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#CopyFormModal"><i class="bi bi-files me-1"></i>Nhân bản</button>
+            <button type="submit" form="frmSubFormDelete" class="btn btn-sm btn-outline-danger" onclick="return confirm('Xóa mẫu nội dung này?')"><i class="bi bi-trash me-1"></i>Xóa</button>
+        }
+        <a href="/Mst_SubmissionForm" class="btn btn-sm btn-outline-secondary">Danh sách</a>
+    </div>
+</div>
+
+<form method="post" action="/Mst_SubmissionForm/Save" id="frmSubFormSave">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="isCreate" value="@(Model.IsCreate ? "1" : "0")" />
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Mã mẫu <span class="text-danger">*</span></label>
+                    @if (Model.IsCreate)
+                    {
+                        <input type="text" name="SubFormCode" value="@Model.Form.SubFormCode" class="form-control form-control-sm" required />
+                    }
+                    else
+                    {
+                        <input type="hidden" name="SubFormCode" value="@Model.Form.SubFormCode" />
+                        <input type="text" value="@Model.Form.SubFormCode" class="form-control form-control-sm" disabled />
+                    }
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Tên mẫu <span class="text-danger">*</span></label>
+                    <input type="text" name="SubFormName" value="@Model.Form.SubFormName" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Kênh gửi <span class="text-danger">*</span></label>
+                    <select name="ChannelType" id="selChannelType" class="form-select form-select-sm" onchange="toggleTemplateSection()">
+                        @foreach (var c in Model.AvailableChannels)
+                        {
+                            <option value="@c" selected="@(Model.Form.ChannelType == c)">@c</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Loại bản tin <span class="text-danger">*</span></label>
+                    <select name="BulletinType" class="form-select form-select-sm">
+                        <option value="CONTRACT" selected="@(Model.Form.BulletinType == "CONTRACT")">Gửi HĐ/TL (CONTRACT)</option>
+                        <option value="OTP" selected="@(Model.Form.BulletinType == "OTP")">Gửi OTP (OTP)</option>
+                    </select>
+                </div>
+                <div class="col-md-4 @(Model.Form.ChannelType == "ZALO" ? "" : "d-none")" id="grpIdZns">
+                    <label class="form-label small fw-semibold">ID mẫu ZNS</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="IDZNS" id="txtIdZns" value="@Model.Form.IDZNS" class="form-control" placeholder="VD: ZNS-HD-001 (để trống nếu mẫu thường)" />
+                        <button type="button" class="btn btn-outline-primary" onclick="loadZnsTemplate()">Nạp ZNS</button>
+                    </div>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="FlagActive" name="FlagActive" value="true" checked="@Model.Form.FlagActive" />
+                        <input type="hidden" name="FlagActive" value="false" />
+                        <label class="form-check-label small fw-semibold" for="FlagActive">Sử dụng</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="secOtherTemplate" class="@(isZns ? "d-none" : "")">
+        @await Html.PartialAsync("DetailOtherTemplate", Model)
+    </div>
+    <div id="secZnsTemplate" class="@(isZns ? "" : "d-none")">
+        @await Html.PartialAsync("DetailZNSTemplate", Model)
+    </div>
+</form>
+
+@if (!Model.IsCreate)
+{
+    <form method="post" action="/Mst_SubmissionForm/Delete" id="frmSubFormDelete">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="subformcode" value="@Model.Form.SubFormCode" />
+    </form>
+
+    <div class="modal fade" id="CopyFormModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="post" action="/Mst_SubmissionForm/CreateCopy" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="sourceSubFormCode" value="@Model.Form.SubFormCode" />
+                <div class="modal-header"><h5 class="modal-title">Nhân bản mẫu nội dung gửi</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <div class="mb-2"><label class="form-label small fw-semibold">Mã mẫu mới *</label><input type="text" name="newSubFormCode" class="form-control form-control-sm" value="@(Model.Form.SubFormCode)_COPY" required /></div>
+                    <div class="mb-2"><label class="form-label small fw-semibold">Tên mẫu mới</label><input type="text" name="newSubFormName" class="form-control form-control-sm" value="@Model.Form.SubFormName (Bản sao)" /></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button><button type="submit" class="btn btn-sm btn-primary">Nhân bản</button></div>
+            </form>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    function toggleTemplateSection() {
+        const ch = document.getElementById('selChannelType').value;
+        const grpZns = document.getElementById('grpIdZns');
+        const idZns = document.getElementById('txtIdZns').value.trim();
+        const titleGrp = document.getElementById('grpSubTitle');
+        if (ch === 'ZALO') {
+            grpZns.classList.remove('d-none');
+        } else {
+            grpZns.classList.add('d-none');
+            document.getElementById('txtIdZns').value = '';
+        }
+        if (titleGrp) {
+            if (ch === 'EMAIL') titleGrp.classList.remove('d-none');
+            else titleGrp.classList.add('d-none');
+        }
+        if (ch === 'ZALO' && idZns.length > 0) {
+            document.getElementById('secZnsTemplate').classList.remove('d-none');
+            document.getElementById('secOtherTemplate').classList.add('d-none');
+        } else {
+            document.getElementById('secZnsTemplate').classList.add('d-none');
+            document.getElementById('secOtherTemplate').classList.remove('d-none');
+        }
+    }
+
+    function insertParam(paramName) {
+        const token = '${' + paramName + '}';
+        const area = document.getElementById('txtMessageContent');
+        if (!area) return;
+        const pos = area.selectionStart || area.value.length;
+        area.value = area.value.slice(0, pos) + token + area.value.slice(pos);
+        updateCharCount();
+    }
+
+    function updateCharCount() {
+        const area = document.getElementById('txtMessageContent');
+        const lbl = document.getElementById('lblCharCount');
+        if (area && lbl) lbl.textContent = area.value.length + ' ký tự';
+    }
+
+    function loadZnsTemplate() {
+        const idZns = document.getElementById('txtIdZns').value.trim();
+        if (!idZns) { toggleTemplateSection(); return; }
+        window.location.href = '/Mst_SubmissionForm/DetailZNSTemplate?idZNS=' + encodeURIComponent(idZns);
+    }
+
+    document.addEventListener('DOMContentLoaded', updateCharCount);
+</script>
+}
