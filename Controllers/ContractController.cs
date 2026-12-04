@@ -49,6 +49,124 @@ public class ContractController(IContractService svc) : Controller
         return View(c);
     }
 
+    // ── Màn 1: port 1:1 Contract_Contract_Info_Detail.cshtml ─────────
+    public async Task<IActionResult> InfoDetail(int id)
+    {
+        var c = await svc.GetAsync(id);
+        if (c == null) return NotFound();
+        ViewBag.Types = await svc.TypesAsync();
+        return View(c);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveInfoDetail(int id, ContractInfoUpdateInput input,
+        string[]? channelContract, string[]? channelOtp)
+    {
+        if (channelContract is { Length: > 0 })
+            input.ChannelTypeContract = string.Join(",", channelContract);
+        if (channelOtp is { Length: > 0 })
+            input.ChannelTypeOTP = string.Join(",", channelOtp);
+
+        var (ok, msg) = await svc.UpdateInfoDetailAsync(id, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(InfoDetail), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateRemark(int id, string? remark)
+    {
+        var (ok, msg) = await svc.UpdateRemarkAsync(id, remark);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(InfoDetail), new { id });
+    }
+
+    // ── Màn 2: port 1:1 SignMulti.cshtml ─────────────────────────────
+    public async Task<IActionResult> SignMulti(string? q, ContractStatus? status)
+    {
+        ViewBag.Q = q;
+        ViewBag.Status = status;
+        ViewBag.BatchGuid = Guid.NewGuid().ToString("N");
+        var list = await svc.ListForSignMultiAsync(q, status);
+        return View(list);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SignMulti(SignMultiInput input)
+    {
+        if (input.ContractIds == null || input.ContractIds.Count == 0)
+        {
+            TempData["Error"] = "Vui lòng chọn ít nhất 1 hợp đồng để ký.";
+            return RedirectToAction(nameof(SignMulti));
+        }
+        var result = await svc.SignMultiAsync(input);
+        ViewBag.Result = result;
+        ViewBag.BatchGuid = Guid.NewGuid().ToString("N");
+        if (result.FailedCount == 0)
+            TempData["Success"] = $"Đã ký thành công {result.SignedCount}/{result.Total} HĐ/TL (lô {result.BatchGuid[..Math.Min(8, result.BatchGuid.Length)]}).";
+        else
+            TempData["Error"] = $"Ký thành công {result.SignedCount}/{result.Total}, lỗi {result.FailedCount} HĐ/TL.";
+
+        var list = await svc.ListForSignMultiAsync(null, null);
+        return View(list);
+    }
+
+    // ── Màn 3: port 1:1 CreateMulti.cshtml ───────────────────────────
+    public async Task<IActionResult> CreateMulti()
+    {
+        ViewBag.Types = await svc.TypesAsync();
+        ViewBag.BatchGuid = Guid.NewGuid().ToString("N");
+        return View();
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateMulti(CreateMultiInput input,
+        string[]? channelContract, string[]? channelOtp)
+    {
+        if (channelContract is { Length: > 0 })
+            input.ChannelTypeContract = string.Join(",", channelContract);
+        if (channelOtp is { Length: > 0 })
+            input.ChannelTypeOTP = string.Join(",", channelOtp);
+        input.CreatedBy = "web";
+
+        var result = await svc.CreateMultiAsync(input);
+        if (!result.Ok)
+        {
+            TempData["Error"] = result.Message;
+            ViewBag.Types = await svc.TypesAsync();
+            ViewBag.BatchGuid = result.BatchGuid;
+            ViewBag.PrevInput = input;
+            return View();
+        }
+
+        TempData["Success"] = $"{result.Message} Số HĐ: {string.Join(", ", result.CreatedNumbers)}";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // ── Màn 4: port 1:1 Contract_Contract_Info_Sign.cshtml ───────────
+    public async Task<IActionResult> InfoSign(int id)
+    {
+        var c = await svc.GetAsync(id);
+        if (c == null) return NotFound();
+        return View(c);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> InfoSign(int id, SignInfoInput input)
+    {
+        var (ok, msg) = await svc.SignInfoAsync(id, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(InfoSign), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult InfoSignOtp(int id, int partyId)
+    {
+        var code = svc.OtpGenerate(partyId);
+        TempData["Success"] = $"Mã OTP (demo): {code} — nhập để ký vị trí (hết hạn 5 phút).";
+        return RedirectToAction(nameof(InfoSign), new { id });
+    }
+
+    // ── Các action cũ giữ nguyên ─────────────────────────────────────
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Send(int id)
     {
@@ -106,12 +224,12 @@ public class ContractController(IContractService svc) : Controller
                 {
                     col.Item().Text("HỢP ĐỒNG").FontSize(20).Bold().AlignCenter();
                     col.Item().Text(c.Title).FontSize(13).AlignCenter();
-                    col.Item().Text($"Số: {c.Code} — Trạng thái: {statusText}").FontSize(9).AlignCenter().FontColor(Colors.Grey.Darken1);
+                    col.Item().Text($"Số: {c.DisplayNo} (Mã: {c.Code}) — Trạng thái: {statusText}").FontSize(9).AlignCenter().FontColor(Colors.Grey.Darken1);
                 });
                 page.Content().PaddingVertical(15).Column(col =>
                 {
                     col.Spacing(8);
-                    col.Item().Text($"Giá trị: {c.Value:N0} đ");
+                    col.Item().Text($"Giá trị: {c.Value:N0} {c.CurrencyCode} (Quy đổi: {c.ValExchange:N0} VND)");
                     col.Item().Text("Nội dung:").Bold();
                     col.Item().Text(c.Body);
                     col.Item().PaddingTop(10).Text("Các bên & chữ ký:").Bold();

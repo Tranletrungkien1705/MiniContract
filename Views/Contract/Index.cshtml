@@ -15,7 +15,11 @@
                 <a href="/Contract?status=2" class="btn @sel(ContractStatus.PartiallySigned)">Ký một phần</a>
                 <a href="/Contract?status=3" class="btn @sel(ContractStatus.Completed)">Hoàn tất</a>
             </div>
-            <a href="/Contract/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Soạn hợp đồng</a>
+            <div class="d-flex gap-2">
+                <a href="/Contract/SignMulti" class="btn btn-sm btn-outline-primary"><i class="bi bi-pen me-1"></i>Ký nhiều</a>
+                <a href="/Contract/CreateMulti" class="btn btn-sm btn-outline-primary"><i class="bi bi-files me-1"></i>Tạo nhiều</a>
+                <a href="/Contract/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Soạn hợp đồng</a>
+            </div>
         </div>
         <table class="table table-hover align-middle">
             <thead><tr><th>Số HĐ</th><th>Tiêu đề</th><th>Loại</th><th class="text-end">Giá trị</th><th>Ký</th><th>Ngày tạo</th><th>Trạng thái</th></tr></thead>

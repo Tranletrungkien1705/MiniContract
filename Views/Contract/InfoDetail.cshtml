@@ -1,0 +1,434 @@
+@model Contract
+@{
+    ViewData["Title"] = $"Chi tiết HĐ {Model.DisplayNo}";
+    var types = ViewBag.Types as List<ContractType> ?? [];
+    var (st, css) = Ui.Status(Model.Status);
+    var (effText, effCss) = Ui.Eff(Model.EffStatus);
+    var statusCode = Ui.QContractStatusCode(Model.Status);
+    bool isDraft = Model.Status == ContractStatus.Draft;
+    bool canEditRemark = Model.Status is ContractStatus.Draft or ContractStatus.Sent or ContractStatus.PartiallySigned;
+    var chContract = (Model.ChannelTypeContract ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var chOtp = (Model.ChannelTypeOTP ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var confirmedElements = Model.Elements.Where(e =>
+        string.Equals(e.ElementSignStatus, "Confirmed", StringComparison.OrdinalIgnoreCase) &&
+        (string.Equals(e.ElementType, "DIGITAL", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(e.ElementType, "ELECTRONIC", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(e.ElementType, "SHORT", StringComparison.OrdinalIgnoreCase))).ToList();
+    var partyCur = Model.Parties.FirstOrDefault(p => p.FlagOrgCreate) ?? Model.Parties.FirstOrDefault();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Chi tiết hợp đồng @Model.DisplayNo
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract_Info_Detail.cshtml — Contract_Contract)</small>
+        </h1>
+        <div class="small text-muted">
+            Mã tra cứu: <b>@Model.Code</b> · Trạng thái: <span class="badge bg-@css">@st (@statusCode)</span>
+            · Hiệu lực: <span class="badge bg-@effCss">@effText</span>
+            @if (!string.IsNullOrWhiteSpace(Model.BatchGuid)) { <span class="ms-2">· Lô: <code>@Model.BatchGuid[..Math.Min(8, Model.BatchGuid.Length)]</code></span> }
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Contract/InfoSign/@Model.Id" class="btn btn-sm btn-primary"><i class="bi bi-pen me-1"></i>Trang ký (InfoSign)</a>
+        <a href="/Contract/Pdf/@Model.Id" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-pdf me-1"></i>Tải PDF</a>
+        <a href="/Contract/Detail/@Model.Id" class="btn btn-sm btn-outline-secondary">Về tóm tắt</a>
+    </div>
+</div>
+
+<!-- Hidden metadata chuẩn Contract_Contract_Info_Detail.cshtml:375-398 -->
+<div class="d-none" id="meta-info-detail">
+    <input type="hidden" name="ContractCode" value="@Model.Code" />
+    <input type="hidden" name="ContractStatus" value="@statusCode" />
+    <input type="hidden" name="ContractStatusName" value="@st" />
+    <input type="hidden" name="ContractFileVersion" value="@Model.ContractFileVersion" />
+    <input type="hidden" name="ContractFinishReasonFilePathVersion" value="@Model.ContractFinishReasonFilePathVersion" />
+    <input type="hidden" name="FlagOrgCreate" value="@(Model.FlagOrgCreate ? "1" : "0")" />
+    <input type="hidden" name="FlagElement" value="@(Model.Elements.Count > 0 ? "1" : "0")" />
+    <input type="hidden" name="PartyCurStatus" value="@(partyCur?.ContractPartyStatus ?? "PENDING")" />
+    <input type="hidden" name="UserToken" value="@(partyCur?.UserToken ?? "")" />
+    <input type="hidden" name="SolutionCodeSignature" value="@(Model.SolutionCodeSignature ?? "")" />
+    <input type="hidden" name="SerialNumberCA" value="@(Model.Signatures.LastOrDefault()?.SerialNumberCA ?? "")" />
+</div>
+
+<div class="card">
+    <div class="card-header bg-white pb-0 border-bottom-0">
+        <ul class="nav nav-tabs" id="infoDetailTabs" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab_contract_info" type="button">Thông tin chung</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_contract_parties" type="button">Các bên ký kết (@Model.Parties.Count)</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_contract_details_view" type="button">Nội dung HĐ/TL &amp; Chữ ký (@Model.Signatures.Count)</button></li>
+        </ul>
+    </div>
+    <div class="card-body tab-content">
+
+        <!-- ═══ TAB 1: THÔNG TIN CHUNG ═══ -->
+        <div class="tab-pane fade show active" id="tab_contract_info">
+            <form asp-action="SaveInfoDetail" method="post" id="frmInfoDetail">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+
+                <div class="row g-3">
+                    <!-- Cột 1 -->
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Mẫu hợp đồng (TContractCode / TContracName)</label>
+                            <div class="input-group input-group-sm">
+                                <input name="TContractCode" class="form-control" value="@Model.TContractCode" placeholder="Mã mẫu" @(isDraft ? "" : "readonly") />
+                                <input name="TContracName" class="form-control" value="@Model.TContracName" placeholder="Tên mẫu" @(isDraft ? "" : "readonly") />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Số hợp đồng (ContractNo) <span class="text-danger">*</span></label>
+                            <input name="ContractNo" id="ContractNo" class="form-control form-control-sm" required value="@Model.ContractNo" @(isDraft ? "" : "readonly") />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Tên hợp đồng (ContractName) <span class="text-danger">*</span></label>
+                            <input name="Title" id="ContractName" data-col="ContractName" class="form-control form-control-sm" required value="@Model.Title" @(isDraft ? "" : "readonly") />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Mã tra cứu HĐ (ContractCode)</label>
+                            <input class="form-control form-control-sm bg-light" value="@Model.Code" readonly />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Hình thức ký (SignType) / Giải pháp</label>
+                            <div class="input-group input-group-sm">
+                                <select name="SignType" class="form-select" disabled="@(!isDraft)">
+                                    <option value="USBTOKEN" selected="@(Model.SignType == "USBTOKEN")">USBTOKEN</option>
+                                    <option value="SERVER" selected="@(Model.SignType == "SERVER")">SERVER</option>
+                                    <option value="REMOTE" selected="@(Model.SignType == "REMOTE")">REMOTE</option>
+                                </select>
+                                <input name="SolutionCodeSignature" class="form-control" value="@Model.SolutionCodeSignature" placeholder="SolutionCode" @(isDraft ? "" : "readonly") />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cột 2 -->
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Loại hợp đồng (ContractType)</label>
+                            <select name="TypeId" class="form-select form-select-sm" disabled="@(!isDraft)">
+                                <option value="">-- Chọn loại --</option>
+                                @foreach (var t in types)
+                                {
+                                    <option value="@t.Id" selected="@(Model.TypeId == t.Id)">@t.Name (@t.Code)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Ngày hợp đồng (ContractDateUTC)</label>
+                            <input type="date" name="ContractDate" data-col="ContractDateUTC" class="form-control form-control-sm" value="@Model.ContractDate?.ToString("yyyy-MM-dd")" @(isDraft ? "" : "readonly") />
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hiệu lực (EffDateStart)</label>
+                                <input type="date" name="EffDateStart" class="form-control form-control-sm" value="@Model.EffDateStart?.ToString("yyyy-MM-dd")" @(isDraft ? "" : "readonly") />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Hết hiệu lực (EffDateEnd)</label>
+                                <input type="date" name="EffDateEnd" class="form-control form-control-sm" value="@Model.EffDateEnd?.ToString("yyyy-MM-dd")" @(isDraft ? "" : "readonly") />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Ghi chú (Remark, tối đa 400 ký tự)</label>
+                            <textarea name="Note" data-col="Remark" rows="2" maxlength="400" class="form-control form-control-sm" @(isDraft ? "" : "readonly")>@Model.Note</textarea>
+                        </div>
+                        <div class="form-check form-check-inline small mt-1">
+                            <input type="checkbox" class="form-check-input" id="chkAnnex" name="FlagContractAnnex" value="true" checked="@Model.FlagContractAnnex" disabled="@(!isDraft)" />
+                            <label class="form-check-label" for="chkAnnex">Là phụ lục (FlagContractAnnex)</label>
+                        </div>
+                        <div class="form-check form-check-inline small">
+                            <input type="checkbox" class="form-check-input" id="chkOtp" name="FlagCheckOTP" value="true" checked="@Model.FlagCheckOTP" disabled="@(!isDraft)" />
+                            <label class="form-check-label" for="chkOtp">Xác thực OTP (FlagCheckOTP)</label>
+                        </div>
+                    </div>
+
+                    <!-- Cột 3 -->
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">HĐ/TL tham chiếu (ContractRefNo)</label>
+                            <input name="ContractRefNo" class="form-control form-control-sm" value="@Model.ContractRefNo" placeholder="Bắt buộc nếu là phụ lục" @(isDraft ? "" : "readonly") />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Kênh gửi HĐ/TL (contractchannel) <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-3">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <div class="form-check small">
+                                        <input type="checkbox" class="form-check-input" name="channelContract" value="@ch" id="chC_@ch" checked="@chContract.Contains(ch)" disabled="@(!isDraft)" />
+                                        <label class="form-check-label" for="chC_@ch">@ch</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Kênh gửi OTP (contractchannelotp) <span class="text-danger">*</span></label>
+                            <div class="d-flex gap-3">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <div class="form-check small">
+                                        <input type="checkbox" class="form-check-input" name="channelOtp" value="@ch" id="chO_@ch" checked="@chOtp.Contains(ch)" disabled="@(!isDraft)" />
+                                        <label class="form-check-label" for="chO_@ch">@ch</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Giá trị HĐ (ValContract)</label>
+                                <input type="number" step="0.01" name="Value" id="inpValContract" class="form-control form-control-sm text-end" value="@Model.Value" @(isDraft ? "" : "readonly") />
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Tiền tệ</label>
+                                <select name="CurrencyCode" class="form-select form-select-sm" disabled="@(!isDraft)">
+                                    @foreach (var cur in new[] { "VND", "USD", "EUR", "JPY" })
+                                    {
+                                        <option value="@cur" selected="@(Model.CurrencyCode == cur)">@cur</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Tỉ giá</label>
+                                <input type="number" step="0.0001" name="CurrencyRate" id="inpCurrencyRate" class="form-control form-control-sm text-end" value="@Model.CurrencyRate" @(isDraft ? "" : "readonly") />
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Quy đổi (ValExchange)</label>
+                                <input id="dispValExchange" class="form-control form-control-sm text-end bg-light" value="@Model.ValExchange.ToString("N2")" readonly />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Đã TT (ValPaymented)</label>
+                                <input type="number" step="0.01" name="ValPaymented" id="inpValPaymented" class="form-control form-control-sm text-end" value="@Model.ValPaymented" @(isDraft ? "" : "readonly") />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Còn lại (ValRemain)</label>
+                                <input id="dispValRemain" class="form-control form-control-sm text-end bg-light" value="@Model.ValRemain.ToString("N2")" readonly />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="my-3" />
+
+                <!-- File HĐ/TL & Đơn vị tạo & Kết thúc HĐ -->
+                <div class="row g-3">
+                    <div class="col-lg-4">
+                        <h6 class="fw-bold small text-uppercase text-muted">File HĐ/TL</h6>
+                        <div class="mb-2">
+                            <label class="form-label small">Tên file (ContractFileName)</label>
+                            <input name="ContractFileName" class="form-control form-control-sm" value="@Model.ContractFileName" @(isDraft ? "" : "readonly") />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-8">
+                                <label class="form-label small">Đường dẫn (ContractFilePath)</label>
+                                <input name="ContractFilePath" class="form-control form-control-sm" value="@Model.ContractFilePath" @(isDraft ? "" : "readonly") />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small">Version</label>
+                                <input name="ContractFileVersion" class="form-control form-control-sm" value="@Model.ContractFileVersion" @(isDraft ? "" : "readonly") />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <h6 class="fw-bold small text-uppercase text-muted">Đơn vị &amp; Người tạo</h6>
+                        <div class="row g-2">
+                            <div class="col-6"><input name="NNTFullName" class="form-control form-control-sm" placeholder="Đơn vị tạo (NNTFullName)" value="@Model.NNTFullName" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="ContactName" class="form-control form-control-sm" placeholder="Liên hệ (ContactName)" value="@Model.ContactName" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="UserNameCreate" class="form-control form-control-sm" placeholder="Người tạo (UserNameCreate)" value="@Model.UserNameCreate" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="PositionCreate" class="form-control form-control-sm" placeholder="Chức vụ (PositionCreate)" value="@Model.PositionCreate" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="PhoneNoCreate" class="form-control form-control-sm" placeholder="SĐT (PhoneNoCreate)" value="@Model.PhoneNoCreate" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="EMailCreate" class="form-control form-control-sm" placeholder="Email (EMailCreate)" value="@Model.EMailCreate" @(isDraft ? "" : "readonly") /></div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <h6 class="fw-bold small text-uppercase text-muted">Trạng thái thực hiện / Kết thúc</h6>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <select name="EffStatus" class="form-select form-select-sm" disabled="@(!isDraft)">
+                                    <option value="0" selected="@(Model.EffStatus == EffStatus.Processing)">Đang thực hiện (PROCESSING)</option>
+                                    <option value="1" selected="@(Model.EffStatus == EffStatus.Finished)">Đã kết thúc (FINISHED)</option>
+                                </select>
+                            </div>
+                            <div class="col-6"><input name="ContractFinishReasonCode" class="form-control form-control-sm" placeholder="Mã lý do kết thúc" value="@Model.ContractFinishReasonCode" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="ContractFinishReasonName" class="form-control form-control-sm" placeholder="Tên lý do kết thúc" value="@Model.ContractFinishReasonName" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="FinishDescription" class="form-control form-control-sm" placeholder="Diễn giải kết thúc" value="@Model.FinishDescription" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="ContractFinishReasonFilePath" class="form-control form-control-sm" placeholder="File kết thúc" value="@Model.ContractFinishReasonFilePath" @(isDraft ? "" : "readonly") /></div>
+                            <div class="col-6"><input name="FinishFileDesc" class="form-control form-control-sm" placeholder="Mô tả file kết thúc" value="@Model.FinishFileDesc" @(isDraft ? "" : "readonly") /></div>
+                        </div>
+                    </div>
+                </div>
+
+                @if (isDraft)
+                {
+                    <div class="mt-3 d-flex justify-content-end gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save me-1"></i>Lưu thông tin chi tiết</button>
+                    </div>
+                }
+            </form>
+
+            @if (!isDraft && canEditRemark)
+            {
+                <!-- UpdRemark inline khi trạng thái ONPROCESS (Contract_Contract_Info_Detail.cshtml:544-556) -->
+                <form asp-action="UpdateRemark" method="post" class="mt-3 p-2 bg-light rounded d-flex gap-2 align-items-center">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <span class="small fw-semibold text-nowrap">Sửa ghi chú nhanh:</span>
+                    <input name="remark" maxlength="400" class="form-control form-control-sm" value="@Model.Note" placeholder="Nhập ghi chú (tối đa 400 ký tự)..." />
+                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Lưu ghi chú</button>
+                </form>
+            }
+
+            <!-- Tài liệu tham chiếu (Contract_Contract_Info_Detail.cshtml:779-834) -->
+            <div class="mt-4">
+                <h6 class="fw-bold small text-uppercase text-muted">Tài liệu tham chiếu (Contract_ContractFiles)</h6>
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead><tr><th>#</th><th>Tên tài liệu</th><th>Mô tả</th><th>Phạm vi</th></tr></thead>
+                    <tbody>
+                    @foreach (var f in Model.Files.OrderBy(x => x.Idx))
+                    {
+                        <tr>
+                            <td>@f.Idx</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(f.ContractFilePath))
+                                { <a href="@f.ContractFilePath" target="_blank"><i class="bi bi-paperclip me-1"></i>@f.ContractFileName</a> }
+                                else { @f.ContractFileName }
+                            </td>
+                            <td>@f.ContractFileDesc</td>
+                            <td><span class="badge bg-@(f.FlagPublic ? "info" : "secondary")">@(f.FlagPublic ? "Công khai" : "Nội bộ")</span></td>
+                        </tr>
+                    }
+                    @if (Model.Files.Count == 0) { <tr><td colspan="4" class="text-center text-muted small">Không có tài liệu tham chiếu.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ═══ TAB 2: CÁC BÊN KÝ KẾT ═══ -->
+        <div class="tab-pane fade" id="tab_contract_parties">
+            <div class="d-flex gap-4 mb-3 p-2 bg-light rounded small">
+                <div><i class="bi @(Model.FlagCheckOrderSign ? "bi-check-square-fill text-success" : "bi-square text-muted") me-1"></i>Quy định thứ tự ký (<code>FlagCheckOrderSign</code>)</div>
+                <div><i class="bi @(Model.FlagSysGenAccessKey ? "bi-check-square-fill text-success" : "bi-square text-muted") me-1"></i>Hệ thống sinh Mã truy cập AccessKey khi gửi (<code>FlagSysGenAccessKey</code>)</div>
+                <div><i class="bi @(Model.FlagCreatePartnerSignFirst ? "bi-check-square-fill text-success" : "bi-square text-muted") me-1"></i>Bên tạo ký trước (<code>FlagCreatePartnerSignFirst</code>)</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Thứ tự</th><th>Mã bên</th><th>Tên đơn vị / Đối tác</th><th>MST</th>
+                            <th>Người đại diện</th><th>Email / SĐT</th><th>Ngân hàng</th>
+                            <th class="text-end">Giá trị / Còn lại</th><th>AccessKey</th><th>Trạng thái ký</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var p in Model.Parties.OrderBy(x => x.SignOrder))
+                    {
+                        <tr>
+                            <td>@p.SignOrder</td>
+                            <td><code>@(p.PartyCode ?? Ui.Role(p.Role))</code></td>
+                            <td>
+                                <div class="fw-semibold">@(p.CustomerName ?? p.Name)</div>
+                                @if (!string.IsNullOrWhiteSpace(p.CustomerCode)) { <div class="small text-muted">Mã KH: @p.CustomerCode</div> }
+                                @if (!string.IsNullOrWhiteSpace(p.CustomerAddress)) { <div class="small text-muted">@p.CustomerAddress</div> }
+                            </td>
+                            <td class="small">@(p.TaxCode ?? "—")</td>
+                            <td class="small">
+                                @(p.RepresentName ?? p.Name)
+                                @if (!string.IsNullOrWhiteSpace(p.RepresentPosition)) { <div class="text-muted">@p.RepresentPosition</div> }
+                            </td>
+                            <td class="small">@p.Email<br /><span class="text-muted">@p.Phone</span></td>
+                            <td class="small">@p.BankAccountNo<br /><span class="text-muted">@p.BankName</span></td>
+                            <td class="text-end small">@p.ValContract.ToString("N0")<br /><span class="text-muted">CL: @p.ValRemain.ToString("N0")</span></td>
+                            <td class="small"><code>@(p.AccessKey ?? "—")</code></td>
+                            <td>
+                                <span class="badge bg-@(p.HasSigned ? "success" : "warning text-dark")">@Ui.PartyStatusLabel(p.ContractPartyStatus)</span>
+                                @if (p.SignedAt.HasValue) { <div class="small text-muted">@p.SignedAt?.ToString("dd/MM/yyyy HH:mm")</div> }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ═══ TAB 3: NỘI DUNG HĐ/TL & CHỮ KÝ SỐ ═══ -->
+        <div class="tab-pane fade" id="tab_contract_details_view">
+            <div class="row g-3">
+                <div class="col-lg-8">
+                    <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
+                        <span class="small fw-semibold"><i class="bi bi-file-earmark-text me-1"></i>@(Model.ContractFileName ?? $"{Model.Code}.pdf")</span>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" onclick="setZoom(0.8)">80%</button>
+                            <button type="button" class="btn btn-outline-secondary active" onclick="setZoom(1.0)">100%</button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="setZoom(1.25)">125%</button>
+                        </div>
+                    </div>
+                    <div id="docPreviewBox" class="border rounded p-4 bg-white" style="min-height:320px;white-space:pre-wrap;transform-origin:top left;">
+                        <h5 class="text-center fw-bold">@Model.Title</h5>
+                        <p class="text-center small text-muted">Số: @Model.DisplayNo · Ngày: @Model.ContractDate?.ToString("dd/MM/yyyy")</p>
+                        <hr />
+                        <div>@Model.Body</div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="border rounded p-3 mb-3">
+                        <h6 class="fw-bold small text-uppercase text-muted mb-2">Vị trí ký &amp; Tham số (@Model.Elements.Count)</h6>
+                        @foreach (var el in Model.Elements.OrderBy(x => x.PageIdx).ThenBy(x => x.Id))
+                        {
+                            var isConf = string.Equals(el.ElementSignStatus, "Confirmed", StringComparison.OrdinalIgnoreCase);
+                            <div class="border rounded p-2 mb-2 small">
+                                <div class="d-flex justify-content-between">
+                                    <b>@el.ElementName</b>
+                                    <span class="badge bg-@(isConf ? "success" : "secondary")">@el.ElementSignStatus</span>
+                                </div>
+                                <div class="text-muted">@Ui.ElementTypeLabel(el.ElementType) · @el.PartyCode · Trang @el.PageIdx</div>
+                                @if (el.TimeOfSigning.HasValue) { <div class="text-success">Ký lúc: @el.TimeOfSigning?.ToString("dd/MM/yyyy HH:mm")</div> }
+                            </div>
+                        }
+                        @if (Model.Elements.Count == 0) { <div class="text-muted small">Chưa thiết lập ô ký.</div> }
+                    </div>
+
+                    <div class="border rounded p-3">
+                        <h6 class="fw-bold small text-uppercase text-muted mb-2">Danh sách chữ ký (@Model.Signatures.Count · xác nhận: @confirmedElements.Count)</h6>
+                        @foreach (var s in Model.Signatures)
+                        {
+                            <div class="border rounded p-2 mb-2 small bg-light">
+                                <div class="fw-semibold text-success"><i class="bi bi-patch-check-fill me-1"></i>@s.SignerName</div>
+                                <div>Phương thức: <b>@Ui.Method(s.Method)</b> (@Ui.SignTypeLabel(s.SignType)) · Loại: @Ui.ElementTypeLabel(s.ElementType)</div>
+                                <div>Thời gian ký: @s.SignedAt.ToString("dd/MM/yyyy HH:mm:ss") · Trang @s.PageIdx</div>
+                                @if (!string.IsNullOrWhiteSpace(s.SigningReason)) { <div>Lý do: @s.SigningReason</div> }
+                                @if (!string.IsNullOrWhiteSpace(s.CertSubject)) { <div class="text-muted">Chủ thể: @s.CertSubject</div> }
+                                @if (!string.IsNullOrWhiteSpace(s.CertTaxCode)) { <div class="text-muted">MST: @s.CertTaxCode</div> }
+                                @if (!string.IsNullOrWhiteSpace(s.SerialNumberCA)) { <div class="text-muted">Số serial: <code>@s.SerialNumberCA</code></div> }
+                                @if (!string.IsNullOrWhiteSpace(s.CertIssuer)) { <div class="text-muted">Tổ chức cấp: @s.CertIssuer</div> }
+                                @if (s.CertNotBefore.HasValue && s.CertNotAfter.HasValue) { <div class="text-muted">Hiệu lực: @s.CertNotBefore?.ToString("dd/MM/yyyy") - @s.CertNotAfter?.ToString("dd/MM/yyyy")</div> }
+                            </div>
+                        }
+                        @if (Model.Signatures.Count == 0) { <div class="text-muted small">Chưa có chữ ký nào.</div> }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function recalcMoney() {
+        var val = parseFloat(document.getElementById('inpValContract')?.value || '0') || 0;
+        var rate = parseFloat(document.getElementById('inpCurrencyRate')?.value || '1') || 1;
+        var paid = parseFloat(document.getElementById('inpValPaymented')?.value || '0') || 0;
+        var ex = document.getElementById('dispValExchange');
+        var rem = document.getElementById('dispValRemain');
+        if (ex) ex.value = (val * rate).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (rem) rem.value = (val - paid).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    ['inpValContract', 'inpCurrencyRate', 'inpValPaymented'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', recalcMoney);
+    });
+    function setZoom(scale) {
+        var box = document.getElementById('docPreviewBox');
+        if (box) box.style.transform = 'scale(' + scale + ')';
+    }
+</script>
+}
