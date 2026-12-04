@@ -1,65 +1,263 @@
 @model Contract
 @{
-    ViewData["Title"] = $"Hợp đồng {Model.Code}";
+    ViewData["Title"] = $"Chi tiết HĐ {Model.DisplayNo}";
+    var types = ViewBag.Types as List<ContractType> ?? [];
+    var sendHists = ViewBag.SendHists as List<ContractSendHist> ?? [];
+    var modalData = ViewBag.ModalData as ContractModalDataVm;
+    var checkers = modalData?.Checkers ?? [];
+    var userAccesses = modalData?.UserAccesses ?? [];
     var (st, css) = Ui.Status(Model.Status);
-    bool canSign = Model.Status is ContractStatus.Sent or ContractStatus.PartiallySigned;
+    var (effText, effCss) = Ui.Eff(Model.EffStatus);
+    var statusCode = Ui.QContractStatusCode(Model.Status);
+    bool isDraft = Model.Status == ContractStatus.Draft;
+    bool isOnProcess = Model.Status is ContractStatus.Sent or ContractStatus.PartiallySigned;
+    bool canEditRemark = isDraft || isOnProcess;
+    var partyCur = Model.Parties.FirstOrDefault(p => p.FlagOrgCreate) ?? Model.Parties.FirstOrDefault();
+    bool hasPendingSign = Model.Parties.Any(p => !p.HasSigned) && Model.Status is ContractStatus.Draft or ContractStatus.Sent or ContractStatus.PartiallySigned;
+    var confirmedSignatures = Model.Signatures.OrderBy(s => s.SignedAt).ToList();
+    var confirmedElements = Model.Elements.Where(e => string.Equals(e.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase)).ToList();
 }
 
-<div class="row g-3">
-    <div class="col-lg-8">
-        <div class="card mb-3">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                        <h5 class="fw-bold mb-1">@Model.Title</h5>
-                        <div class="text-muted small">Số @Model.Code · @(Model.Type?.Name ?? "—") · tạo @Model.CreatedAt.ToString("dd/MM/yyyy")</div>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Chi tiết hợp đồng @Model.DisplayNo
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Detail.cshtml — Contract_Contract)</small>
+        </h1>
+        <div class="small text-muted">
+            Mã tra cứu: <code>@Model.Code</code> · @(Model.Type?.Name ?? "Chưa phân loại")
+            · Trạng thái: <span class="badge bg-@css">@st (@statusCode)</span>
+            · Hiệu lực: <span class="badge bg-@effCss">@effText</span>
+            @if (Model.FlagContractAnnex)
+            {
+                <span class="badge bg-info text-dark ms-1">Phụ lục @(string.IsNullOrWhiteSpace(Model.ContractRefNo) ? "" : $"(Gốc: {Model.ContractRefNo})")</span>
+            }
+        </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if (hasPendingSign)
+        {
+            <a href="/Contract/Sign/@Model.Id" class="btn btn-sm btn-primary"><i class="bi bi-pen me-1"></i>Ký HĐ/TL</a>
+            <a href="/Contract/Sign/@Model.Id?send=true" class="btn btn-sm btn-success"><i class="bi bi-send-check me-1"></i>Ký và gửi</a>
+        }
+        @if (isDraft)
+        {
+            <a href="/Contract/Update/@Model.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil-square me-1"></i>Chỉnh sửa</a>
+            <form asp-action="Send" method="post" class="d-inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-sm btn-info text-white"><i class="bi bi-send me-1"></i>Gửi đối tác</button>
+            </form>
+            <form asp-action="DeleteContract" method="post" class="d-inline" onsubmit="return confirm('Xác nhận xóa hợp đồng bản nháp này?')">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Xóa</button>
+            </form>
+        }
+        else if (isOnProcess)
+        {
+            <form asp-action="Cancel" method="post" class="d-inline" onsubmit="return confirm('Xác nhận hủy hợp đồng này?')">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-x-circle me-1"></i>Hủy</button>
+            </form>
+        }
+        <form asp-action="CopyContract" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-copy me-1"></i>Copy &amp; tạo</button>
+        </form>
+        <a href="/Contract/Modal/@Model.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-window-stack me-1"></i>Modal / Kết thúc</a>
+        <a href="/Contract/InfoDetail/@Model.Id" class="btn btn-sm btn-outline-secondary">InfoDetail</a>
+        <a href="/Contract/Pdf/@Model.Id" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-pdf me-1"></i>Tải PDF</a>
+    </div>
+</div>
+
+<!-- Hidden metadata chuẩn Contract_Contract/Detail.cshtml -->
+<div class="d-none" id="meta-contract-detail">
+    <input type="hidden" name="ContractCode" value="@Model.Code" />
+    <input type="hidden" name="ContractStatus" value="@statusCode" />
+    <input type="hidden" name="ContractStatusName" value="@st" />
+    <input type="hidden" name="EffStatus" value="@Model.EffStatus" />
+    <input type="hidden" name="ContractFileVersion" value="@Model.ContractFileVersion" />
+    <input type="hidden" name="FlagOrgCreate" value="@(Model.FlagOrgCreate ? "1" : "0")" />
+    <input type="hidden" name="FlagElement" value="@(Model.Elements.Count > 0 ? "1" : "0")" />
+    <input type="hidden" name="PartyCurStatus" value="@(partyCur?.ContractPartyStatus ?? "PENDING")" />
+    <input type="hidden" name="UserToken" value="@(partyCur?.UserToken ?? "")" />
+    <input type="hidden" name="SolutionCodeSignature" value="@(Model.SolutionCodeSignature ?? "")" />
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-white pb-0 border-bottom-0">
+        <ul class="nav nav-tabs" id="detailTabs" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab_detail_info" type="button">1. Thông tin chung</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_detail_parties" type="button">2. Các bên ký kết (@Model.Parties.Count)</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_detail_sign" type="button">3. Nội dung, Vị trí ký &amp; Chữ ký (@confirmedSignatures.Count)</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_detail_history" type="button">4. Luồng kiểm tra &amp; Lịch sử gửi (@sendHists.Count)</button></li>
+        </ul>
+    </div>
+    <div class="card-body tab-content">
+
+        <!-- ═══ TAB 1: THÔNG TIN CHUNG (Contract_Contract/Detail.cshtml) ═══ -->
+        <div class="tab-pane fade show active" id="tab_detail_info">
+            <div class="row g-3">
+                <!-- Cột 1 -->
+                <div class="col-lg-4">
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Mẫu hợp đồng (TContractCode / TContracName)</label>
+                        <div class="fw-semibold">@(string.IsNullOrWhiteSpace(Model.TContractCode) ? "—" : $"{Model.TContractCode} — {Model.TContracName}")</div>
                     </div>
-                    <span class="badge bg-@css fs-6">@st</span>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Số hợp đồng (ContractNo)</label>
+                        <div class="fw-bold">@(Model.ContractNo ?? "—")</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Tên hợp đồng (ContractName)</label>
+                        <div class="fw-semibold">@Model.Title</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Mã tra cứu HĐ (ContractCode)</label>
+                        <div><code>@Model.Code</code></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">File HĐ/TL chính</label>
+                        <div>
+                            <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
+                            <a href="/Contract/Pdf/@Model.Id" target="_blank">@(Model.ContractFileName ?? $"{Model.DisplayNo}.pdf")</a>
+                            <span class="text-muted small ms-1">(v@(Model.ContractFileVersion ?? "1.0"))</span>
+                        </div>
+                    </div>
                 </div>
-                <div class="mb-2"><span class="text-muted small">Giá trị:</span> <b>@Model.Value.ToString("N0") đ</b></div>
-                <div class="p-3 rounded" style="background:#f6faf9;white-space:pre-wrap">@Model.Body</div>
+
+                <!-- Cột 2 -->
+                <div class="col-lg-4">
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Loại hợp đồng (ContractType)</label>
+                        <div class="fw-semibold">@(Model.Type?.Name ?? "—") @if (Model.Type?.Code != null) { <span class="badge bg-light text-dark border">@Model.Type.Code</span> }</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Ngày hợp đồng (ContractDateUTC)</label>
+                        <div>@((Model.ContractDate ?? Model.CreatedAt).ToString("dd/MM/yyyy"))</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Thời gian hiệu lực (EffDateStart — EffDateEnd)</label>
+                        <div>@(Model.EffDateStart?.ToString("dd/MM/yyyy") ?? "—") → @(Model.EffDateEnd?.ToString("dd/MM/yyyy") ?? "—")</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Ghi chú (Remark)</label>
+                        @if (canEditRemark)
+                        {
+                            <form asp-action="UpdateDetailRemark" method="post" class="mt-1">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <textarea name="remark" rows="2" maxlength="400" class="form-control form-control-sm mb-1" placeholder="Nhập ghi chú (tối đa 400 ký tự)...">@Model.Note</textarea>
+                                <button type="submit" class="btn btn-sm btn-outline-primary py-0">Lưu ghi chú</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <div>@(string.IsNullOrWhiteSpace(Model.Note) ? "—" : Model.Note)</div>
+                        }
+                    </div>
+                </div>
+
+                <!-- Cột 3 -->
+                <div class="col-lg-4">
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">HĐ/TL tham chiếu (ContractRefNo)</label>
+                        <div>@(string.IsNullOrWhiteSpace(Model.ContractRefNo) ? "—" : Model.ContractRefNo)</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Kênh gửi HĐ/TL &amp; Kênh gửi OTP</label>
+                        <div>
+                            <span class="badge bg-light text-dark border">HĐ: @(Model.ChannelTypeContract ?? "EMAIL")</span>
+                            <span class="badge bg-light text-dark border">OTP: @(Model.ChannelTypeOTP ?? "EMAIL")</span>
+                            @if (Model.FlagCheckOTP) { <span class="badge bg-warning text-dark">Bắt buộc OTP</span> }
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Giá trị &amp; Tiền tệ</label>
+                        <div class="fw-bold text-primary">@Model.Value.ToString("N0") @Model.CurrencyCode <span class="text-muted fw-normal small">(Tỉ giá @Model.CurrencyRate.ToString("N2") · QĐ @Model.ValExchange.ToString("N0") VND)</span></div>
+                        <div class="small text-muted">Đã thanh toán: @Model.ValPaymented.ToString("N0") · Còn lại: @Model.ValRemain.ToString("N0")</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-muted mb-0">Đơn vị / Người tạo</label>
+                        <div class="small">@(Model.NNTFullName ?? "Demo Contract") · @(Model.UserNameCreate ?? Model.CreatedBy) (@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm"))</div>
+                    </div>
+                    @if (Model.EffStatus == EffStatus.Finished)
+                    {
+                        <div class="alert alert-secondary py-2 px-3 small mb-0">
+                            <div><b>Kết thúc:</b> @Model.FinishedAt?.ToString("dd/MM/yyyy HH:mm") — @Model.ContractFinishReasonName (@Model.ContractFinishReasonCode)</div>
+                            @if (!string.IsNullOrWhiteSpace(Model.FinishDescription)) { <div>@Model.FinishDescription</div> }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <hr class="my-3" />
+            <h6 class="fw-bold mb-2">Tài liệu tham chiếu đính kèm (Contract_ContractFiles — @Model.Files.Count)</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light"><tr><th style="width:50px" class="text-center">STT</th><th>Tên tài liệu</th><th>Mô tả</th><th>Loại</th><th class="text-center">Phạm vi</th></tr></thead>
+                    <tbody>
+                    @foreach (var f in Model.Files.OrderBy(x => x.Idx))
+                    {
+                        <tr>
+                            <td class="text-center small">@f.Idx</td>
+                            <td class="small fw-semibold">@f.ContractFileName</td>
+                            <td class="small text-muted">@(f.ContractFileDesc ?? "—")</td>
+                            <td class="small"><code>@(f.RefDocType ?? "REF")</code></td>
+                            <td class="text-center small"><span class="badge bg-@(f.FlagPublic ? "info text-dark" : "secondary")">@(f.FlagPublic ? "Công khai" : "Nội bộ")</span></td>
+                        </tr>
+                    }
+                    @if (Model.Files.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted small py-2">Không có tài liệu tham chiếu đính kèm.</td></tr>
+                    }
+                    </tbody>
+                </table>
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-body">
-                <h6 class="fw-bold mb-3">Các bên & chữ ký</h6>
+        <!-- ═══ TAB 2: CÁC BÊN KÝ KẾT ═══ -->
+        <div class="tab-pane fade" id="tab_detail_parties">
+            <div class="d-flex gap-3 mb-3 small">
+                <span class="badge bg-light text-dark border">Thứ tự ký: @(Model.FlagCheckOrderSign ? "Bắt buộc theo thứ tự" : "Không bắt buộc thứ tự")</span>
+                <span class="badge bg-light text-dark border">AccessKey tự sinh: @(Model.FlagSysGenAccessKey ? "Có" : "Không")</span>
+                <span class="badge bg-light text-dark border">Đối tác ký trước: @(Model.FlagCreatePartnerSignFirst ? "Có" : "Không")</span>
+                <span class="badge bg-light text-dark border">Tiến độ: @Model.SignedCount / @Model.Parties.Count bên đã ký</span>
+            </div>
+            <div class="row g-3">
                 @foreach (var p in Model.Parties.OrderBy(x => x.SignOrder))
                 {
                     var sig = Model.Signatures.FirstOrDefault(s => s.PartyId == p.Id);
-                    <div class="border rounded p-3 mb-2">
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                            <div>
-                                <span class="badge bg-secondary me-1">@Ui.Role(p.Role)</span>
-                                <b>@p.Name</b> @if (p.Email != null) { <span class="text-muted small">· @p.Email</span> }
-                                @if (p.HasSigned)
-                                {
-                                    <div class="text-success small mt-1"><i class="bi bi-patch-check-fill me-1"></i>Đã ký @(sig != null ? "bằng " + Ui.Method(sig.Method) : "") lúc @p.SignedAt?.ToString("dd/MM/yyyy HH:mm")
-                                        @if (sig?.CertSubject != null) { <div class="text-muted" style="font-size:11px">CTS: @sig.CertSubject</div> }
-                                        @if (sig?.SignatureValue != null) { <div class="text-muted text-truncate" style="font-size:10px;max-width:420px" title="@sig.SignatureValue">Chữ ký: @sig.SignatureValue</div> }
-                                    </div>
-                                }
-                                else { <span class="text-muted small ms-1">· chưa ký</span> }
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 h-100 @(p.HasSigned ? "border-success bg-light" : "")">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <span class="badge bg-secondary me-1">[@p.SignOrder] @Ui.Role(p.Role)</span>
+                                    <span class="fw-bold">@(p.CustomerName ?? p.Name)</span>
+                                    @if (p.FlagOrgCreate) { <span class="badge bg-info text-dark ms-1">Đơn vị tạo</span> }
+                                </div>
+                                <span class="badge bg-@(p.HasSigned ? "success" : "warning text-dark")">@Ui.PartyStatusLabel(p.ContractPartyStatus)</span>
                             </div>
-                            @if (canSign && !p.HasSigned)
+                            <div class="small text-muted mb-1">Mã bên: <code>@p.PartyCode</code> · MST: <code>@(p.TaxCode ?? "—")</code> · Mã KH: <code>@(p.CustomerCode ?? "—")</code></div>
+                            <div class="small mb-1">Đại diện ký: <b>@(p.RepresentName ?? p.Name)</b> @if (!string.IsNullOrWhiteSpace(p.RepresentPosition)) { <span>(@p.RepresentPosition)</span> }</div>
+                            <div class="small mb-1">Liên hệ: @(p.Email ?? "—") · @(p.Phone ?? "—") @if (!string.IsNullOrWhiteSpace(p.ZaloUserID)) { <span class="badge bg-light text-dark border">Zalo: @p.ZaloUserID</span> }</div>
+                            @if (!string.IsNullOrWhiteSpace(p.CustomerAddress)) { <div class="small text-muted mb-1">Địa chỉ: @p.CustomerAddress</div> }
+                            @if (!string.IsNullOrWhiteSpace(p.BankAccountNo)) { <div class="small text-muted mb-1">TK: @p.BankAccountNo — @p.BankName</div> }
+                            @if (!string.IsNullOrWhiteSpace(p.AccessKey)) { <div class="small text-muted mb-1">AccessKey: <code>@p.AccessKey</code></div> }
+                            @if (p.HasSigned)
                             {
-                                <div class="d-flex gap-2 align-items-center">
-                                    <form asp-action="SignCks" method="post" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="partyId" value="@p.Id" />
-                                        <button class="btn btn-sm btn-primary"><i class="bi bi-pen me-1"></i>Ký số (CKS)</button>
-                                    </form>
-                                    <form asp-action="OtpGenerate" method="post" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="partyId" value="@p.Id" />
-                                        <button class="btn btn-sm btn-outline-primary" title="Gửi OTP"><i class="bi bi-shield-lock"></i> OTP</button>
-                                    </form>
-                                    <form asp-action="SignOtp" method="post" class="d-inline d-flex gap-1">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="partyId" value="@p.Id" />
-                                        <input name="otp" class="form-control form-control-sm" style="width:90px" placeholder="mã OTP" />
-                                        <button class="btn btn-sm btn-outline-success">Xác nhận</button>
-                                    </form>
+                                <div class="text-success small mt-2 pt-2 border-top">
+                                    <i class="bi bi-patch-check-fill me-1"></i>Đã ký @(sig != null ? Ui.Method(sig.Method) : "") lúc @p.SignedAt?.ToString("dd/MM/yyyy HH:mm")
+                                    @if (sig?.CertSubject != null) { <div class="text-muted">CTS: @sig.CertSubject · Serial: @sig.SerialNumberCA</div> }
+                                </div>
+                            }
+                            else if (Model.Status is ContractStatus.Draft or ContractStatus.Sent or ContractStatus.PartiallySigned)
+                            {
+                                <div class="mt-2 pt-2 border-top">
+                                    <a href="/Contract/Sign/@Model.Id?partyId=@p.Id" class="btn btn-sm btn-outline-primary py-0">Mở trang ký cho bên này</a>
                                 </div>
                             }
                         </div>
@@ -67,49 +265,118 @@
                 }
             </div>
         </div>
-    </div>
 
-    <div class="col-lg-4">
-        <div class="card mb-3">
-            <div class="card-body">
-                <h6 class="fw-bold mb-3">Thao tác</h6>
-                <div class="mb-2 small text-muted">Tiến độ ký: <b>@Model.SignedCount/@Model.Parties.Count</b></div>
-                <div class="progress mb-3" style="height:8px">
-                    <div class="progress-bar bg-success" style="width:@(Model.Parties.Count == 0 ? 0 : Model.SignedCount * 100 / Model.Parties.Count)%"></div>
+        <!-- ═══ TAB 3: NỘI DUNG, VỊ TRÍ KÝ & CHỮ KÝ ═══ -->
+        <div class="tab-pane fade" id="tab_detail_sign">
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <h6 class="fw-bold mb-2">Nội dung điều khoản hợp đồng</h6>
+                    <div class="p-3 rounded border mb-3" style="background:#f8fbfa;white-space:pre-wrap">@Model.Body</div>
+
+                    <h6 class="fw-bold mb-2">Vị trí ký &amp; Tham số trên văn bản (@Model.Elements.Count)</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr><th>Mã ô</th><th>Tên hiển thị</th><th>Loại</th><th>Bên</th><th class="text-center">Trang</th><th>Giá trị / Trạng thái</th></tr></thead>
+                            <tbody>
+                            @foreach (var el in Model.Elements.OrderBy(x => x.PageIdx).ThenBy(x => x.Id))
+                            {
+                                var isConf = string.Equals(el.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase);
+                                <tr>
+                                    <td class="small"><code>@el.ElementId</code></td>
+                                    <td class="small fw-semibold">@el.ElementName</td>
+                                    <td class="small">@Ui.ElementTypeLabel(el.ElementType)</td>
+                                    <td class="small"><code>@el.PartyCode</code></td>
+                                    <td class="small text-center">@el.PageIdx</td>
+                                    <td class="small">
+                                        <span class="badge bg-@(isConf ? "success" : "warning text-dark")">@(isConf ? "Đã ký" : "Chờ")</span>
+                                        @if (!string.IsNullOrWhiteSpace(el.ElementTypeValue)) { <span class="ms-1 text-muted">@el.ElementTypeValue</span> }
+                                    </td>
+                                </tr>
+                            }
+                            @if (Model.Elements.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center text-muted small py-2">Chưa có ô ký / tham số định nghĩa riêng.</td></tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-
-                @if (Model.Status == ContractStatus.Draft)
-                {
-                    <form asp-action="Send" method="post" class="mb-2">
-                        @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
-                        <button class="btn btn-primary w-100"><i class="bi bi-send me-1"></i>Gửi các bên ký</button>
-                    </form>
-                }
-                <a href="/Contract/InfoDetail/@Model.Id" class="btn btn-outline-primary w-100 mb-2"><i class="bi bi-card-list me-1"></i>Chi tiết đầy đủ (InfoDetail)</a>
-                <a href="/Contract/InfoSign/@Model.Id" class="btn btn-outline-primary w-100 mb-2"><i class="bi bi-pen me-1"></i>Trang ký trực quan (InfoSign)</a>
-                <a href="/Contract/Pdf/@Model.Id" class="btn btn-outline-primary w-100 mb-2" target="_blank"><i class="bi bi-file-pdf me-1"></i>Tải bản thể hiện (PDF)</a>
-                @if (Model.Status != ContractStatus.Completed && Model.Status != ContractStatus.Cancelled)
-                {
-                    <form asp-action="Cancel" method="post" onsubmit="return confirm('Hủy hợp đồng này?')">
-                        @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
-                        <button class="btn btn-outline-danger w-100"><i class="bi bi-x-circle me-1"></i>Hủy hợp đồng</button>
-                    </form>
-                }
-                @if (Model.Status == ContractStatus.Completed)
-                {
-                    <div class="alert alert-success small mb-0"><i class="bi bi-check-circle me-1"></i>Hoàn tất lúc @Model.CompletedAt?.ToString("dd/MM/yyyy HH:mm") — đủ chữ ký các bên.</div>
-                }
+                <div class="col-lg-5">
+                    <h6 class="fw-bold mb-2">Danh sách chữ ký đã xác thực (@confirmedSignatures.Count)</h6>
+                    @foreach (var s in confirmedSignatures)
+                    {
+                        <div class="border rounded p-2 mb-2 small bg-light">
+                            <div class="d-flex justify-content-between">
+                                <b class="text-success"><i class="bi bi-patch-check-fill me-1"></i>@s.SignerName</b>
+                                <span class="badge bg-info text-dark">@Ui.Method(s.Method) · @Ui.SignTypeLabel(s.SignType)</span>
+                            </div>
+                            <div class="text-muted">Thời gian ký: @s.SignedAt.ToString("dd/MM/yyyy HH:mm:ss") · Trang @s.PageIdx (@Ui.ElementTypeLabel(s.ElementType))</div>
+                            @if (!string.IsNullOrWhiteSpace(s.CertSubject)) { <div class="text-muted">Chủ thể: @s.CertSubject (MST: @s.CertTaxCode)</div> }
+                            @if (!string.IsNullOrWhiteSpace(s.SerialNumberCA)) { <div class="text-muted">Serial: <code>@s.SerialNumberCA</code> · Cấp bởi: @s.CertIssuer</div> }
+                            @if (!string.IsNullOrWhiteSpace(s.SigningReason)) { <div class="text-muted">Lý do: @s.SigningReason</div> }
+                        </div>
+                    }
+                    @if (confirmedSignatures.Count == 0)
+                    {
+                        <div class="text-muted small">Chưa có chữ ký nào được thực hiện.</div>
+                    }
+                </div>
             </div>
         </div>
-        <div class="card"><div class="card-body">
-            <h6 class="fw-bold mb-2">Dòng thời gian</h6>
-            <ul class="list-unstyled small mb-0">
-                <li class="mb-1"><i class="bi bi-circle-fill text-secondary me-1" style="font-size:7px"></i>Tạo: @Model.CreatedAt.ToString("dd/MM HH:mm")</li>
-                @if (Model.SentAt != null) { <li class="mb-1"><i class="bi bi-circle-fill text-info me-1" style="font-size:7px"></i>Gửi ký: @Model.SentAt?.ToString("dd/MM HH:mm")</li> }
-                @foreach (var p in Model.Parties.Where(x => x.HasSigned).OrderBy(x => x.SignedAt))
-                { <li class="mb-1"><i class="bi bi-circle-fill text-success me-1" style="font-size:7px"></i>@p.Name ký: @p.SignedAt?.ToString("dd/MM HH:mm")</li> }
-                @if (Model.CompletedAt != null) { <li class="mb-1"><i class="bi bi-circle-fill text-success me-1" style="font-size:7px"></i>Hoàn tất: @Model.CompletedAt?.ToString("dd/MM HH:mm")</li> }
-            </ul>
-        </div></div>
+
+        <!-- ═══ TAB 4: LUỒNG KIỂM TRA & LỊCH SỬ GỬI ═══ -->
+        <div class="tab-pane fade" id="tab_detail_history">
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <h6 class="fw-bold mb-2">Luồng kiểm tra / phê duyệt (@checkers.Count)</h6>
+                    <table class="table table-sm table-bordered mb-3">
+                        <thead class="table-light"><tr><th>STT</th><th>Người kiểm tra</th><th>Vai trò</th><th>Trạng thái</th></tr></thead>
+                        <tbody>
+                        @foreach (var ck in checkers)
+                        {
+                            <tr>
+                                <td class="small text-center">@ck.Idx</td>
+                                <td class="small"><b>@ck.UserName</b> <span class="text-muted">(@ck.UserCode)</span></td>
+                                <td class="small">@(ck.FlagChecker ? "Kiểm tra" : "Ký HĐ")</td>
+                                <td class="small"><span class="badge bg-@(ck.FlagCheck ? "success" : "secondary")">@(ck.FlagCheck ? "Đã duyệt" : "Chờ")</span></td>
+                            </tr>
+                        }
+                        @if (checkers.Count == 0) { <tr><td colspan="4" class="text-center text-muted small">Không có bước kiểm tra riêng.</td></tr> }
+                        </tbody>
+                    </table>
+
+                    <h6 class="fw-bold mb-2">Phân quyền người dùng trên hợp đồng (@userAccesses.Count)</h6>
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light"><tr><th>UserCode</th><th>Họ tên</th><th>Email</th></tr></thead>
+                        <tbody>
+                        @foreach (var ua in userAccesses)
+                        {
+                            <tr><td class="small"><code>@ua.UserCode</code></td><td class="small">@ua.UserName</td><td class="small">@ua.EMail</td></tr>
+                        }
+                        @if (userAccesses.Count == 0) { <tr><td colspan="3" class="text-center text-muted small">Mặc định toàn bộ người dùng thuộc đơn vị.</td></tr> }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="col-lg-6">
+                    <h6 class="fw-bold mb-2">Lịch sử gửi HĐ/TL &amp; OTP (@sendHists.Count)</h6>
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light"><tr><th>Thời gian</th><th>Bên nhận</th><th>Kênh</th><th>Loại</th><th>Thông tin nhận</th></tr></thead>
+                        <tbody>
+                        @foreach (var h in sendHists)
+                        {
+                            <tr>
+                                <td class="small">@h.DTimeSend.ToString("dd/MM HH:mm")</td>
+                                <td class="small">@(h.PartyName ?? h.UserName)</td>
+                                <td class="small"><span class="badge bg-light text-dark border">@h.ChannelType</span></td>
+                                <td class="small">@h.BulletinType</td>
+                                <td class="small">@h.InfoReceive</td>
+                            </tr>
+                        }
+                        @if (sendHists.Count == 0) { <tr><td colspan="5" class="text-center text-muted small">Chưa có lịch sử gửi.</td></tr> }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 </div>

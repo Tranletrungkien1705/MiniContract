@@ -40,12 +40,15 @@ public class CustomerUpsertInput
     public string? CustomerType { get; set; }
     public string? CustomerGrpCode { get; set; }
     public string? CustomerSourceCode { get; set; }
+    public string? CustomerSourceNameActual { get; set; }
     public string? CustomerGender { get; set; }
     public string? CustomerPhoneNo { get; set; }
     public string? CustomerMobilePhone { get; set; }
     public string? CustomerAddress { get; set; }
     public string? CustomerEmail { get; set; }
     public DateTime? CustomerDateOfBirth { get; set; }
+    public string? CustomerAvatarName { get; set; }
+    public string? CustomerAvatarPath { get; set; }
     public string? ProvinceCode { get; set; }
     public string? ProvinceName { get; set; }
     public string? DistrictCode { get; set; }
@@ -56,6 +59,10 @@ public class CustomerUpsertInput
     public string? AreaName { get; set; }
     public string? GovIDType { get; set; }
     public string? GovIDCardNo { get; set; }
+    public DateTime? GovIDCardDate { get; set; }
+    public string? GovIDCardPlace { get; set; }
+    public string? ListOfCustDynamicFieldValue { get; set; }
+    public string? GLN { get; set; }
     public string? TaxCode { get; set; }
     public string? MST { get; set; }
     public string? BankCode { get; set; }
@@ -208,12 +215,15 @@ public class CustomerService(AppDbContext db) : ICustomerService
             CustomerGrpName = grpName,
             CustomerSourceCode = input.CustomerSourceCode?.Trim(),
             CustomerSourceName = srcName,
+            CustomerSourceNameActual = input.CustomerSourceNameActual?.Trim(),
             CustomerGender = input.CustomerGender?.Trim(),
             CustomerPhoneNo = input.CustomerPhoneNo?.Trim(),
             CustomerMobilePhone = input.CustomerMobilePhone?.Trim(),
             CustomerAddress = input.CustomerAddress?.Trim(),
             CustomerEmail = (input.CustomerEmail ?? input.ContactEmail)?.Trim(),
             CustomerDateOfBirth = input.CustomerDateOfBirth,
+            CustomerAvatarName = input.CustomerAvatarName?.Trim(),
+            CustomerAvatarPath = input.CustomerAvatarPath?.Trim(),
             ProvinceCode = input.ProvinceCode?.Trim(),
             ProvinceName = input.ProvinceName?.Trim(),
             DistrictCode = input.DistrictCode?.Trim(),
@@ -224,6 +234,10 @@ public class CustomerService(AppDbContext db) : ICustomerService
             AreaName = input.AreaName?.Trim(),
             GovIDType = input.GovIDType?.Trim(),
             GovIDCardNo = input.GovIDCardNo?.Trim(),
+            GovIDCardDate = input.GovIDCardDate,
+            GovIDCardPlace = input.GovIDCardPlace?.Trim(),
+            ListOfCustDynamicFieldValue = input.ListOfCustDynamicFieldValue?.Trim(),
+            GLN = input.GLN?.Trim(),
             TaxCode = (input.TaxCode ?? input.MST)?.Trim(),
             MST = (input.MST ?? input.TaxCode)?.Trim(),
             BankCode = input.BankCode?.Trim(),
@@ -288,12 +302,15 @@ public class CustomerService(AppDbContext db) : ICustomerService
         entity.CustomerGrpName = grpName ?? entity.CustomerGrpName;
         entity.CustomerSourceName = srcName ?? entity.CustomerSourceName;
 
+        if (input.CustomerSourceNameActual != null) entity.CustomerSourceNameActual = input.CustomerSourceNameActual.Trim();
         if (input.CustomerGender != null) entity.CustomerGender = input.CustomerGender.Trim();
         if (input.CustomerPhoneNo != null) entity.CustomerPhoneNo = input.CustomerPhoneNo.Trim();
         if (input.CustomerMobilePhone != null) entity.CustomerMobilePhone = input.CustomerMobilePhone.Trim();
         if (input.CustomerAddress != null) entity.CustomerAddress = input.CustomerAddress.Trim();
         if (input.CustomerEmail != null) entity.CustomerEmail = input.CustomerEmail.Trim();
         if (input.CustomerDateOfBirth.HasValue) entity.CustomerDateOfBirth = input.CustomerDateOfBirth;
+        if (input.CustomerAvatarName != null) entity.CustomerAvatarName = input.CustomerAvatarName.Trim();
+        if (input.CustomerAvatarPath != null) entity.CustomerAvatarPath = input.CustomerAvatarPath.Trim();
         if (input.ProvinceCode != null) entity.ProvinceCode = input.ProvinceCode.Trim();
         if (input.ProvinceName != null) entity.ProvinceName = input.ProvinceName.Trim();
         if (input.DistrictCode != null) entity.DistrictCode = input.DistrictCode.Trim();
@@ -304,6 +321,10 @@ public class CustomerService(AppDbContext db) : ICustomerService
         if (input.AreaName != null) entity.AreaName = input.AreaName.Trim();
         if (input.GovIDType != null) entity.GovIDType = input.GovIDType.Trim();
         if (input.GovIDCardNo != null) entity.GovIDCardNo = input.GovIDCardNo.Trim();
+        if (input.GovIDCardDate.HasValue) entity.GovIDCardDate = input.GovIDCardDate;
+        if (input.GovIDCardPlace != null) entity.GovIDCardPlace = input.GovIDCardPlace.Trim();
+        if (input.ListOfCustDynamicFieldValue != null) entity.ListOfCustDynamicFieldValue = input.ListOfCustDynamicFieldValue.Trim();
+        if (input.GLN != null) entity.GLN = input.GLN.Trim();
         if (input.TaxCode != null) entity.TaxCode = input.TaxCode.Trim();
         if (input.MST != null) entity.MST = input.MST.Trim();
         if (input.BankCode != null) entity.BankCode = input.BankCode.Trim();
@@ -373,13 +394,16 @@ public class CustomerService(AppDbContext db) : ICustomerService
         filter.PageSize = 200;
         var page = await SearchAsync(filter);
         var sb = new StringBuilder();
-        sb.AppendLine("CustomerCode,CustomerName,CustomerType,CustomerGrpCode,CustomerMobilePhone,ContactEmail,CustomerAddress,MST,RepresentName,FlagActive");
+        sb.AppendLine("CustomerCode,CustomerName,CustomerType,CustomerGrpCode,CustomerMobilePhone,ContactEmail,CustomerAddress,MST,RepresentName,FlagDealer,FlagSupplier,FlagEndUser,FlagShipper,FlagBank,FlagInsurrance,FlagActive");
         foreach (var c in page.Items)
         {
             sb.AppendLine(string.Join(",",
                 CsvEsc(c.CustomerCode), CsvEsc(c.CustomerName), CsvEsc(c.CustomerType), CsvEsc(c.CustomerGrpCode),
                 CsvEsc(c.CustomerMobilePhone), CsvEsc(c.ContactEmail ?? c.CustomerEmail), CsvEsc(c.CustomerAddress),
-                CsvEsc(c.MST), CsvEsc(c.RepresentName), c.FlagActive ? "1" : "0"));
+                CsvEsc(c.MST), CsvEsc(c.RepresentName),
+                c.FlagDealer ? "1" : "0", c.FlagSupplier ? "1" : "0", c.FlagEndUser ? "1" : "0",
+                c.FlagShipper ? "1" : "0", c.FlagBank ? "1" : "0", c.FlagInsurrance ? "1" : "0",
+                c.FlagActive ? "1" : "0"));
         }
         return new UTF8Encoding(true).GetBytes(sb.ToString());
     }

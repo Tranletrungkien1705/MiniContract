@@ -4,6 +4,21 @@
     var filter = ViewBag.Filter as CustomerSearchFilter ?? new CustomerSearchFilter();
     var flagActiveRaw = ViewBag.FlagActiveRaw as string ?? "";
     var lookups = ViewBag.Lookups as CustomerLookupsVm;
+    string CustQuery(int p) =>
+        $"keyword={Uri.EscapeDataString(filter.Keyword ?? "")}" +
+        $"&customerGrpCode={Uri.EscapeDataString(filter.CustomerGrpCode ?? "")}" +
+        $"&customerType={Uri.EscapeDataString(filter.CustomerType ?? "")}" +
+        $"&customerSourceCode={Uri.EscapeDataString(filter.CustomerSourceCode ?? "")}" +
+        $"&mobilePhone={Uri.EscapeDataString(filter.MobilePhone ?? "")}" +
+        $"&contactEmail={Uri.EscapeDataString(filter.ContactEmail ?? "")}" +
+        $"&flagActive={Uri.EscapeDataString(flagActiveRaw)}" +
+        (filter.FlagDealer ? "&flagDealer=true" : "") +
+        (filter.FlagSupplier ? "&flagSupplier=true" : "") +
+        (filter.FlagEndUser ? "&flagEndUser=true" : "") +
+        (filter.FlagShipper ? "&flagShipper=true" : "") +
+        (filter.FlagBank ? "&flagBank=true" : "") +
+        (filter.FlagInsurrance ? "&flagInsurrance=true" : "") +
+        $"&page={p}&pageSize={Model.PageSize}";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -15,9 +30,10 @@
         <div class="small text-muted">Hiển thị @Model.Items.Count / @Model.TotalCount khách hàng · Đủ nhóm, loại, nguồn khách &amp; vai trò đối tác</div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
-        <button type="button" class="btn btn-sm btn-primary" onclick="openCustCreate()"><i class="bi bi-plus-circle me-1"></i>Tạo mới</button>
+        <a href="/Customer/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i>Tạo mới (Đầy đủ)</a>
+        <button type="button" class="btn btn-sm btn-outline-primary" onclick="openCustCreate()"><i class="bi bi-lightning me-1"></i>Thêm nhanh</button>
         <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ImportModal"><i class="bi bi-upload me-1"></i>Nhập CSV</button>
-        <a href="/Customer/Export?keyword=@Uri.EscapeDataString(filter.Keyword ?? "")&customerGrpCode=@Uri.EscapeDataString(filter.CustomerGrpCode ?? "")&customerType=@Uri.EscapeDataString(filter.CustomerType ?? "")&flagActive=@flagActiveRaw" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Xuất CSV</a>
+        <a href="/Customer/Export?@CustQuery(0)" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Xuất CSV</a>
         <a href="/Customer/ExportTemplate" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Xuất Template</a>
     </div>
 </div>
@@ -167,7 +183,28 @@
                             </td>
                             <td class="text-center">
                                 <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
-                                        onclick="openCustEdit(@c.Id, '@Html.Raw(c.CustomerCode.Replace("'", "\\'"))', '@Html.Raw(c.CustomerName.Replace("'", "\\'"))', '@Html.Raw((c.CustomerType ?? "").Replace("'", "\\'"))', '@Html.Raw((c.CustomerGrpCode ?? "").Replace("'", "\\'"))', '@Html.Raw((c.CustomerSourceCode ?? "").Replace("'", "\\'"))', '@Html.Raw((c.CustomerMobilePhone ?? "").Replace("'", "\\'"))', '@Html.Raw((c.ContactEmail ?? c.CustomerEmail ?? "").Replace("'", "\\'"))', '@Html.Raw((c.CustomerAddress ?? "").Replace("'", "\\'"))', '@Html.Raw((c.MST ?? c.TaxCode ?? "").Replace("'", "\\'"))', '@Html.Raw((c.RepresentName ?? "").Replace("'", "\\'"))', '@Html.Raw((c.RepresentPosition ?? "").Replace("'", "\\'"))', '@Html.Raw((c.BankName ?? "").Replace("'", "\\'"))', '@Html.Raw((c.BankAccountNo ?? "").Replace("'", "\\'"))', @(c.FlagDealer ? "true" : "false"), @(c.FlagSupplier ? "true" : "false"), @(c.FlagEndUser ? "true" : "false"), @(c.FlagActive ? "true" : "false"))">
+                                        data-id="@c.Id"
+                                        data-code="@c.CustomerCode"
+                                        data-name="@c.CustomerName"
+                                        data-type="@(c.CustomerType ?? "")"
+                                        data-grp="@(c.CustomerGrpCode ?? "")"
+                                        data-src="@(c.CustomerSourceCode ?? "")"
+                                        data-phone="@(c.CustomerMobilePhone ?? "")"
+                                        data-email="@(c.ContactEmail ?? c.CustomerEmail ?? "")"
+                                        data-addr="@(c.CustomerAddress ?? "")"
+                                        data-mst="@(c.MST ?? c.TaxCode ?? "")"
+                                        data-rep="@(c.RepresentName ?? "")"
+                                        data-reppos="@(c.RepresentPosition ?? "")"
+                                        data-bank="@(c.BankName ?? "")"
+                                        data-bankno="@(c.BankAccountNo ?? "")"
+                                        data-dealer="@(c.FlagDealer ? "1" : "0")"
+                                        data-supp="@(c.FlagSupplier ? "1" : "0")"
+                                        data-end="@(c.FlagEndUser ? "1" : "0")"
+                                        data-shipper="@(c.FlagShipper ? "1" : "0")"
+                                        data-bankflag="@(c.FlagBank ? "1" : "0")"
+                                        data-ins="@(c.FlagInsurrance ? "1" : "0")"
+                                        data-active="@(c.FlagActive ? "1" : "0")"
+                                        onclick="openCustEditFromBtn(this)">
                                     Sửa
                                 </button>
                             </td>
@@ -181,6 +218,18 @@
                 </table>
             </div>
         </form>
+        @if (Model.TotalPages > 1)
+        {
+            <div class="d-flex justify-content-between align-items-center mt-3 small">
+                <span class="text-muted">Trang @(Model.Page + 1) / @Model.TotalPages (@Model.TotalCount khách hàng)</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <a href="/Customer?@CustQuery(p)" class="btn @(p == Model.Page ? "btn-primary" : "btn-outline-primary")">@(p + 1)</a>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
 
@@ -228,10 +277,13 @@
                             <input name="BankName" id="cBank" class="form-control" placeholder="Ngân hàng" />
                         </div>
                     </div>
-                    <div class="col-12 d-flex gap-3 pt-2 small">
+                    <div class="col-12 d-flex gap-3 pt-2 flex-wrap small">
                         <div class="form-check"><input type="checkbox" class="form-check-input" id="cDealer" name="FlagDealer" value="true" /><input type="hidden" name="FlagDealer" value="false" /><label class="form-check-label" for="cDealer">Đại lý</label></div>
                         <div class="form-check"><input type="checkbox" class="form-check-input" id="cSupp" name="FlagSupplier" value="true" /><input type="hidden" name="FlagSupplier" value="false" /><label class="form-check-label" for="cSupp">Nhà cung cấp</label></div>
                         <div class="form-check"><input type="checkbox" class="form-check-input" id="cEnd" name="FlagEndUser" value="true" /><input type="hidden" name="FlagEndUser" value="false" /><label class="form-check-label" for="cEnd">KH cuối</label></div>
+                        <div class="form-check"><input type="checkbox" class="form-check-input" id="cShipper" name="FlagShipper" value="true" /><input type="hidden" name="FlagShipper" value="false" /><label class="form-check-label" for="cShipper">Đơn vị giao hàng</label></div>
+                        <div class="form-check"><input type="checkbox" class="form-check-input" id="cBankFlag" name="FlagBank" value="true" /><input type="hidden" name="FlagBank" value="false" /><label class="form-check-label" for="cBankFlag">Ngân hàng</label></div>
+                        <div class="form-check"><input type="checkbox" class="form-check-input" id="cIns" name="FlagInsurrance" value="true" /><input type="hidden" name="FlagInsurrance" value="false" /><label class="form-check-label" for="cIns">Bảo hiểm</label></div>
                         <div class="form-check ms-auto"><input type="checkbox" class="form-check-input" id="cActive" name="FlagActive" value="true" checked /><input type="hidden" name="FlagActive" value="false" /><label class="form-check-label" for="cActive">Hoạt động</label></div>
                     </div>
                 </div>
@@ -294,30 +346,37 @@
         document.getElementById('cDealer').checked = false;
         document.getElementById('cSupp').checked = false;
         document.getElementById('cEnd').checked = false;
+        document.getElementById('cShipper').checked = false;
+        document.getElementById('cBankFlag').checked = false;
+        document.getElementById('cIns').checked = false;
         document.getElementById('cActive').checked = true;
         new bootstrap.Modal(document.getElementById('CustUpsertModal')).show();
     }
-    function openCustEdit(id, code, name, type, grp, src, phone, email, addr, mst, rep, repPos, bank, bankNo, dealer, supp, endUser, active) {
+    function openCustEditFromBtn(btn) {
+        var d = btn.dataset;
         document.getElementById('frmCustUpsert').action = '/Customer/Update';
-        document.getElementById('custModalTitle').textContent = 'Cập nhật khách hàng ' + code;
-        document.getElementById('custId').value = id;
-        document.getElementById('cCode').value = code || '';
-        document.getElementById('cName').value = name || '';
-        document.getElementById('cType').value = type || '';
-        document.getElementById('cGrp').value = grp || '';
-        document.getElementById('cSrc').value = src || '';
-        document.getElementById('cPhone').value = phone || '';
-        document.getElementById('cEmail').value = email || '';
-        document.getElementById('cAddr').value = addr || '';
-        document.getElementById('cMst').value = mst || '';
-        document.getElementById('cRep').value = rep || '';
-        document.getElementById('cRepPos').value = repPos || '';
-        document.getElementById('cBank').value = bank || '';
-        document.getElementById('cBankNo').value = bankNo || '';
-        document.getElementById('cDealer').checked = !!dealer;
-        document.getElementById('cSupp').checked = !!supp;
-        document.getElementById('cEnd').checked = !!endUser;
-        document.getElementById('cActive').checked = !!active;
+        document.getElementById('custModalTitle').textContent = 'Cập nhật khách hàng ' + (d.code || '');
+        document.getElementById('custId').value = d.id || '';
+        document.getElementById('cCode').value = d.code || '';
+        document.getElementById('cName').value = d.name || '';
+        document.getElementById('cType').value = d.type || '';
+        document.getElementById('cGrp').value = d.grp || '';
+        document.getElementById('cSrc').value = d.src || '';
+        document.getElementById('cPhone').value = d.phone || '';
+        document.getElementById('cEmail').value = d.email || '';
+        document.getElementById('cAddr').value = d.addr || '';
+        document.getElementById('cMst').value = d.mst || '';
+        document.getElementById('cRep').value = d.rep || '';
+        document.getElementById('cRepPos').value = d.reppos || '';
+        document.getElementById('cBank').value = d.bank || '';
+        document.getElementById('cBankNo').value = d.bankno || '';
+        document.getElementById('cDealer').checked = d.dealer === '1';
+        document.getElementById('cSupp').checked = d.supp === '1';
+        document.getElementById('cEnd').checked = d.end === '1';
+        document.getElementById('cShipper').checked = d.shipper === '1';
+        document.getElementById('cBankFlag').checked = d.bankflag === '1';
+        document.getElementById('cIns').checked = d.ins === '1';
+        document.getElementById('cActive').checked = d.active === '1';
         new bootstrap.Modal(document.getElementById('CustUpsertModal')).show();
     }
 </script>

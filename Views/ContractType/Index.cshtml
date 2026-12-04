@@ -1,0 +1,452 @@
+@model ContractTypeListPage
+@{
+    ViewData["Title"] = "Quản lý Loại hợp đồng";
+    var filter = ViewBag.Filter as ContractTypeSearchFilter ?? new ContractTypeSearchFilter();
+    var flagActiveRaw = ViewBag.FlagActiveRaw as string ?? "";
+    var flagGenRaw = ViewBag.FlagGenRaw as string ?? "";
+    string CtQuery(int p) =>
+        $"keyword={Uri.EscapeDataString(filter.Keyword ?? "")}" +
+        $"&flagActive={Uri.EscapeDataString(flagActiveRaw)}" +
+        $"&flagGenContractNo={Uri.EscapeDataString(flagGenRaw)}" +
+        $"&page={p}&pageSize={Model.PageSize}";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Quản lý Loại hợp đồng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_ContractType/Index.cshtml — Mst_ContractType)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị @Model.Items.Count / @Model.TotalCount loại hợp đồng · Cấu hình sinh số HĐ/TL &amp; kênh gửi mặc định</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-primary" onclick="openCtCreate()"><i class="bi bi-plus-circle me-1"></i>Tạo mới</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ImportCtModal"><i class="bi bi-upload me-1"></i>Nhập CSV</button>
+        <a href="/ContractType/Export?@CtQuery(0)" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Xuất CSV</a>
+        <a href="/ContractType/ExportTemplate" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Xuất Template</a>
+    </div>
+</div>
+
+<!-- Bộ lọc 1:1 Mst_ContractType/Index.cshtml -->
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <form method="get" action="/ContractType" id="manageForm">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Mã / Tên / Mô tả loại hợp đồng</label>
+                    <input type="text" name="keyword" value="@filter.Keyword" class="form-control form-control-sm" placeholder="Nhập mã loại, tên loại, mô tả..." />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Cấu hình sinh số HĐ/TL</label>
+                    <select name="flagGenContractNo" class="form-select form-select-sm">
+                        <option value="" selected="@(flagGenRaw == "")">Tất cả</option>
+                        <option value="1" selected="@(flagGenRaw == "1")">Hệ thống tự sinh số</option>
+                        <option value="0" selected="@(flagGenRaw == "0")">Người dùng tự nhập</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Trạng thái (FlagActive)</label>
+                    <select name="flagActive" class="form-select form-select-sm">
+                        <option value="" selected="@(flagActiveRaw == "")">Tất cả</option>
+                        <option value="1" selected="@(flagActiveRaw == "1")">Active</option>
+                        <option value="0" selected="@(flagActiveRaw == "0")">Inactive</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+                    <a href="/ContractType" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Grid 1:1 BindDataMst_ContractType.cshtml -->
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="submitCtBulk()"><i class="bi bi-trash me-1"></i>Xóa đã chọn</button>
+            </div>
+            <input type="text" id="quickCtSearch" class="form-control form-control-sm" style="width:220px" placeholder="Lọc nhanh trên bảng..." oninput="quickFilterCt(this.value)" />
+        </div>
+
+        <form method="post" action="/ContractType/DeleteMulti" id="frmBulkCt">
+            @Html.AntiForgeryToken()
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle mb-0" id="dynamic-table-thead">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:36px" class="text-center"><input type="checkbox" class="form-check-input" onclick="toggleAllCt(this)" /></th>
+                            <th style="width:45px" class="text-center">STT</th>
+                            <th>Mã loại HĐ (ContractType)</th>
+                            <th>Tên loại HĐ (ContractTypeName)</th>
+                            <th>Mô tả (Description)</th>
+                            <th>Cấu hình sinh số</th>
+                            <th>Kênh gửi HĐ / OTP</th>
+                            <th class="text-center">SL HĐ</th>
+                            <th class="text-center">Trạng thái</th>
+                            <th style="width:145px" class="text-center">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyCt">
+                    @{ int stt = Model.Page * Model.PageSize + 1; }
+                    @foreach (var item in Model.Items)
+                    {
+                        var t = item.Type;
+                        <tr class="ct-row">
+                            <td class="text-center"><input type="checkbox" name="ids" value="@t.Id" class="form-check-input chk-ct-row" /></td>
+                            <td class="text-center small">@(stt++)</td>
+                            <td class="fw-semibold"><code>@(t.Code ?? "—")</code></td>
+                            <td class="fw-semibold">@t.Name</td>
+                            <td class="small text-muted">@(t.Description ?? "—")</td>
+                            <td class="small">
+                                @if (t.FlagGenContractNo)
+                                {
+                                    <span class="badge bg-info text-dark">Tự sinh (@t.TypefixCode)</span>
+                                    <div class="text-muted"><code>@t.TypefixInput</code> · @t.SeqNumberLength số</div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Tự nhập</span>
+                                }
+                            </td>
+                            <td class="small">
+                                <div>HĐ: @(t.FlagEmailContract ? "Email " : "")@(t.FlagSMSContract ? "SMS " : "")@(t.FlagZaloContract ? "Zalo" : "")</div>
+                                <div class="text-muted">OTP: @(t.FlagEmailOTP ? "Email " : "")@(t.FlagSMSOTP ? "SMS " : "")@(t.FlagZaloOTP ? "Zalo" : "")</div>
+                            </td>
+                            <td class="text-center small"><b>@item.ContractCount</b></td>
+                            <td class="text-center">
+                                <span class="badge bg-@(t.FlagActive ? "success" : "secondary")">@(t.FlagActive ? "Active" : "Inactive")</span>
+                            </td>
+                            <td class="text-center text-nowrap">
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                        data-id="@t.Id"
+                                        data-code="@(t.Code ?? "")"
+                                        data-name="@t.Name"
+                                        data-desc="@(t.Description ?? "")"
+                                        data-body="@(t.BodyTemplate ?? "")"
+                                        data-active="@(t.FlagActive ? "1" : "0")"
+                                        data-count="@item.ContractCount"
+                                        data-genno="@(t.FlagGenContractNo ? "1" : "0")"
+                                        data-fixcode="@(t.TypefixCode ?? "PREFIX")"
+                                        data-fixinput="@(t.TypefixInput ?? "")"
+                                        data-seqlen="@(t.SeqNumberLength?.ToString() ?? "4")"
+                                        data-ec="@(t.FlagEmailContract ? "1" : "0")"
+                                        data-sc="@(t.FlagSMSContract ? "1" : "0")"
+                                        data-zc="@(t.FlagZaloContract ? "1" : "0")"
+                                        data-eo="@(t.FlagEmailOTP ? "1" : "0")"
+                                        data-so="@(t.FlagSMSOTP ? "1" : "0")"
+                                        data-zo="@(t.FlagZaloOTP ? "1" : "0")"
+                                        data-fc-ec="@(t.FormCodeEmailContract ?? "")"
+                                        data-fc-sc="@(t.FormCodeSMSContract ?? "")"
+                                        data-fc-zu="@(t.FormCodeContractUserID ?? "")"
+                                        data-fc-zp="@(t.FormCodeContractPhone ?? "")"
+                                        data-fc-eo="@(t.FormCodeEmailOTP ?? "")"
+                                        data-fc-so="@(t.FormCodeSMSOTP ?? "")"
+                                        data-fc-zo="@(t.FormCodeZaloOTP ?? "")"
+                                        onclick="openCtDetailFromBtn(this)">
+                                    Xem
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                                        data-id="@t.Id"
+                                        data-code="@(t.Code ?? "")"
+                                        data-name="@t.Name"
+                                        data-desc="@(t.Description ?? "")"
+                                        data-body="@(t.BodyTemplate ?? "")"
+                                        data-active="@(t.FlagActive ? "1" : "0")"
+                                        data-count="@item.ContractCount"
+                                        data-genno="@(t.FlagGenContractNo ? "1" : "0")"
+                                        data-fixcode="@(t.TypefixCode ?? "PREFIX")"
+                                        data-fixinput="@(t.TypefixInput ?? "")"
+                                        data-seqlen="@(t.SeqNumberLength?.ToString() ?? "4")"
+                                        data-ec="@(t.FlagEmailContract ? "1" : "0")"
+                                        data-sc="@(t.FlagSMSContract ? "1" : "0")"
+                                        data-zc="@(t.FlagZaloContract ? "1" : "0")"
+                                        data-eo="@(t.FlagEmailOTP ? "1" : "0")"
+                                        data-so="@(t.FlagSMSOTP ? "1" : "0")"
+                                        data-zo="@(t.FlagZaloOTP ? "1" : "0")"
+                                        data-fc-ec="@(t.FormCodeEmailContract ?? "")"
+                                        data-fc-sc="@(t.FormCodeSMSContract ?? "")"
+                                        data-fc-zu="@(t.FormCodeContractUserID ?? "")"
+                                        data-fc-zp="@(t.FormCodeContractPhone ?? "")"
+                                        data-fc-eo="@(t.FormCodeEmailOTP ?? "")"
+                                        data-fc-so="@(t.FormCodeSMSOTP ?? "")"
+                                        data-fc-zo="@(t.FormCodeZaloOTP ?? "")"
+                                        onclick="openCtEditFromBtn(this)">
+                                    Sửa
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2"
+                                        data-id="@t.Id"
+                                        data-name="@t.Name"
+                                        onclick="deleteCtFromBtn(this)">
+                                    &times;
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr><td colspan="10" class="text-center text-muted py-4">Dữ liệu không tồn tại!</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="d-flex justify-content-between align-items-center mt-3 small">
+                <span class="text-muted">Trang @(Model.Page + 1) / @Model.TotalPages (@Model.TotalCount loại hợp đồng)</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <a href="/ContractType?@CtQuery(p)" class="btn @(p == Model.Page ? "btn-primary" : "btn-outline-primary")">@(p + 1)</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Form ẩn xóa 1 loại HĐ -->
+<form method="post" action="/ContractType/Delete" id="frmDeleteOneCt" class="d-none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" id="delCtId" />
+</form>
+
+<!-- Modal Create (Mst_ContractType/Create.cshtml) -->
+<div class="modal fade" id="MstContractTypeCreateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form asp-action="Create" method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title fw-bold">Tạo mới loại hợp đồng</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-md-4"><label class="form-label small fw-semibold">Mã loại hợp đồng (ContractType) *</label><input name="Code" id="crCtCode" class="form-control form-control-sm" required /></div>
+                    <div class="col-md-8"><label class="form-label small fw-semibold">Tên loại hợp đồng (ContractTypeName) *</label><input name="Name" id="crCtName" class="form-control form-control-sm" required /></div>
+                    <div class="col-12"><label class="form-label small fw-semibold">Mô tả (Description)</label><input name="Description" id="crCtDesc" class="form-control form-control-sm" /></div>
+                    <div class="col-12"><label class="form-label small fw-semibold">Mẫu nội dung mặc định</label><textarea name="BodyTemplate" id="crCtBody" rows="2" class="form-control form-control-sm"></textarea></div>
+                    <div class="col-12 border-top pt-2">
+                        <div class="form-check form-check-inline small">
+                            <input type="checkbox" class="form-check-input" id="crGenNo" name="FlagGenContractNo" value="true" onchange="document.getElementById('crGenBox').classList.toggle('d-none', !this.checked)" />
+                            <input type="hidden" name="FlagGenContractNo" value="false" />
+                            <label class="form-check-label fw-semibold" for="crGenNo">Hệ thống tự sinh số HĐ/TL</label>
+                        </div>
+                        <div class="form-check form-check-inline small">
+                            <input type="checkbox" class="form-check-input" id="crActive" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label fw-semibold" for="crActive">Active</label>
+                        </div>
+                    </div>
+                    <div id="crGenBox" class="col-12 row g-2 d-none">
+                        <div class="col-md-3">
+                            <label class="form-label small">Kiểu</label>
+                            <select name="TypefixCode" class="form-select form-select-sm"><option value="PREFIX">Tiền tố (PREFIX)</option><option value="POSTFIX">Hậu tố (POSTFIX)</option></select>
+                        </div>
+                        <div class="col-md-6"><label class="form-label small">Tiền tố/Hậu tố (TypefixInput)</label><input name="TypefixInput" class="form-control form-control-sm" placeholder="VD: NT-2026-" /></div>
+                        <div class="col-md-3">
+                            <label class="form-label small">Độ dài (1-9)</label>
+                            <select name="SeqNumberLength" class="form-select form-select-sm">@for (int i = 1; i <= 9; i++) { <option value="@i" selected="@(i == 4)">@i</option> }</select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Update (1:1 Mst_ContractType/Update.cshtml — 419 dòng) -->
+<div class="modal fade" id="MstContractTypeUpdateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <form asp-action="Update" method="post" class="modal-content" id="frmCtUpdate">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" id="updCtId" />
+            <div class="modal-header"><h5 class="modal-title fw-bold" id="updCtTitle">Sửa loại hợp đồng</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="mb-2"><label class="form-label small fw-semibold">Mã loại HĐ/TL *</label><input name="Code" id="updCtCode" class="form-control form-control-sm bg-light" readonly /></div>
+                        <div class="mb-2"><label class="form-label small fw-semibold">Tên loại HĐ/TL *</label><input name="Name" id="updCtName" class="form-control form-control-sm" required /></div>
+                        <div class="mb-2"><label class="form-label small fw-semibold">SL HĐ/TL đang sử dụng</label><input id="updCtCount" class="form-control form-control-sm bg-light" readonly /></div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-2 pt-4">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="updCtActive" name="FlagActive" value="true" />
+                                <input type="hidden" name="FlagActive" value="false" />
+                                <label class="form-check-label small fw-semibold" for="updCtActive">Trạng thái hoạt động (FlagActive)</label>
+                            </div>
+                        </div>
+                        <div class="mb-2"><label class="form-label small fw-semibold">Mô tả (Description)</label><textarea name="Description" id="updCtDesc" rows="2" class="form-control form-control-sm"></textarea></div>
+                        <div class="mb-2"><label class="form-label small fw-semibold">Mẫu nội dung mặc định</label><textarea name="BodyTemplate" id="updCtBody" rows="2" class="form-control form-control-sm"></textarea></div>
+                    </div>
+                </div>
+
+                <!-- Cấu hình sinh số HĐ/TL -->
+                <div class="border rounded p-3 mb-3 bg-light">
+                    <div class="fw-bold small mb-2">Cấu hình sinh số HĐ/TL (Mst_ContractTypeContractNo)</div>
+                    <div class="d-flex gap-4 mb-2 small">
+                        <label class="form-check-label"><input type="radio" class="form-check-input me-1" name="FlagGenContractNo" id="updRdGen1" value="true" />Hệ thống tự sinh số HĐ/TL</label>
+                        <label class="form-check-label"><input type="radio" class="form-check-input me-1" name="FlagGenContractNo" id="updRdGen0" value="false" />Người sử dụng tự nhập số HĐ/TL khi tạo</label>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-2">
+                            <label class="form-label small">Kiểu (TypefixCode)</label>
+                            <select name="TypefixCode" id="updFixCode" class="form-select form-select-sm">
+                                <option value="PREFIX">Tiền tố (PREFIX)</option>
+                                <option value="POSTFIX">Hậu tố (POSTFIX)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="form-label small">Tiền tố/Hậu tố (TypefixInput)</label><input name="TypefixInput" id="updFixInput" class="form-control form-control-sm" placeholder="VD: MB-2026-" /></div>
+                        <div class="col-md-2">
+                            <label class="form-label small">Độ dài (1-9)</label>
+                            <select name="SeqNumberLength" id="updSeqLen" class="form-select form-select-sm">
+                                @for (int i = 1; i <= 9; i++) { <option value="@i">@i</option> }
+                            </select>
+                        </div>
+                        <div class="col-md-4 small text-muted fst-italic">
+                            Hỗ trợ A-Z, a-z, 0-9 và <code>Đ | \ / - _</code>. Tổng độ dài không quá 50 ký tự.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cấu hình gửi HĐ/TL, OTP -->
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="fw-bold small mb-2">Mẫu nội dung gửi ký HĐ/TL</div>
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-4"><div class="form-check small"><input type="checkbox" class="form-check-input" id="updEC" name="FlagEmailContract" value="true" /><input type="hidden" name="FlagEmailContract" value="false" /><label class="form-check-label" for="updEC">Gửi Email</label></div></div>
+                            <div class="col-8"><input name="FormCodeEmailContract" id="updFcEC" class="form-control form-control-sm" placeholder="Mã mẫu Email gửi HĐ" /></div>
+                        </div>
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-4"><div class="form-check small"><input type="checkbox" class="form-check-input" id="updSC" name="FlagSMSContract" value="true" /><input type="hidden" name="FlagSMSContract" value="false" /><label class="form-check-label" for="updSC">Gửi SMS</label></div></div>
+                            <div class="col-8"><input name="FormCodeSMSContract" id="updFcSC" class="form-control form-control-sm" placeholder="Mã mẫu SMS gửi HĐ" /></div>
+                        </div>
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-4"><div class="form-check small"><input type="checkbox" class="form-check-input" id="updZC" name="FlagZaloContract" value="true" /><input type="hidden" name="FlagZaloContract" value="false" /><label class="form-check-label" for="updZC">Gửi Zalo</label></div></div>
+                            <div class="col-4"><input name="FormCodeContractUserID" id="updFcZU" class="form-control form-control-sm" placeholder="Mẫu ZaloUserID" /></div>
+                            <div class="col-4"><input name="FormCodeContractPhone" id="updFcZP" class="form-control form-control-sm" placeholder="Mẫu Zalo SĐT" /></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="fw-bold small mb-2">Mẫu nội dung gửi OTP</div>
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-4"><div class="form-check small"><input type="checkbox" class="form-check-input" id="updEO" name="FlagEmailOTP" value="true" /><input type="hidden" name="FlagEmailOTP" value="false" /><label class="form-check-label" for="updEO">Gửi Email</label></div></div>
+                            <div class="col-8"><input name="FormCodeEmailOTP" id="updFcEO" class="form-control form-control-sm" placeholder="Mã mẫu Email OTP" /></div>
+                        </div>
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-4"><div class="form-check small"><input type="checkbox" class="form-check-input" id="updSO" name="FlagSMSOTP" value="true" /><input type="hidden" name="FlagSMSOTP" value="false" /><label class="form-check-label" for="updSO">Gửi SMS</label></div></div>
+                            <div class="col-8"><input name="FormCodeSMSOTP" id="updFcSO" class="form-control form-control-sm" placeholder="Mã mẫu SMS OTP" /></div>
+                        </div>
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-4"><div class="form-check small"><input type="checkbox" class="form-check-input" id="updZO" name="FlagZaloOTP" value="true" /><input type="hidden" name="FlagZaloOTP" value="false" /><label class="form-check-label" for="updZO">Gửi Zalo</label></div></div>
+                            <div class="col-8"><input name="FormCodeZaloOTP" id="updFcZO" class="form-control form-control-sm" placeholder="Mã mẫu Zalo OTP (SĐT)" /></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" id="updCtFooter">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-sm btn-primary" id="btnSaveCtUpd"><i class="bi bi-save me-1"></i>Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Import CSV -->
+<div class="modal fade" id="ImportCtModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-action="ImportCsv" method="post" enctype="multipart/form-data" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title fw-bold">Nhập Excel / CSV Loại hợp đồng</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="file" name="file" accept=".csv" class="form-control form-control-sm" required />
+                <div class="small text-muted mt-2">Dùng file <a href="/ContractType/ExportTemplate">Template-Mst_ContractType.csv</a> làm mẫu.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                <button type="submit" class="btn btn-sm btn-primary">Nhập</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function toggleAllCt(master) {
+        document.querySelectorAll('.chk-ct-row').forEach(function (cb) { cb.checked = master.checked; });
+    }
+    function quickFilterCt(term) {
+        var kw = (term || '').toUpperCase().trim();
+        document.querySelectorAll('#tbodyCt tr.ct-row').forEach(function (tr) {
+            var txt = (tr.textContent || '').toUpperCase();
+            tr.style.display = (!kw || txt.indexOf(kw) > -1) ? '' : 'none';
+        });
+    }
+    function submitCtBulk() {
+        if (document.querySelectorAll('.chk-ct-row:checked').length === 0) {
+            alert('Vui lòng chọn ít nhất 1 loại hợp đồng.');
+            return;
+        }
+        if (!confirm('Xóa các loại hợp đồng đã chọn?')) return;
+        document.getElementById('frmBulkCt').submit();
+    }
+    function openCtCreate() {
+        document.getElementById('crCtCode').value = '';
+        document.getElementById('crCtName').value = '';
+        document.getElementById('crCtDesc').value = '';
+        document.getElementById('crCtBody').value = '';
+        document.getElementById('crGenNo').checked = false;
+        document.getElementById('crGenBox').classList.add('d-none');
+        document.getElementById('crActive').checked = true;
+        new bootstrap.Modal(document.getElementById('MstContractTypeCreateModal')).show();
+    }
+    function populateCtModal(d, readOnlyMode) {
+        document.getElementById('updCtTitle').textContent = (readOnlyMode ? 'Chi tiết loại hợp đồng: ' : 'Sửa loại hợp đồng: ') + (d.code || '');
+        document.getElementById('updCtId').value = d.id || '';
+        document.getElementById('updCtCode').value = d.code || '';
+        document.getElementById('updCtName').value = d.name || '';
+        document.getElementById('updCtCount').value = d.count || '0';
+        document.getElementById('updCtDesc').value = d.desc || '';
+        document.getElementById('updCtBody').value = d.body || '';
+        document.getElementById('updCtActive').checked = d.active === '1';
+        var gen = d.genno === '1';
+        document.getElementById('updRdGen1').checked = gen;
+        document.getElementById('updRdGen0').checked = !gen;
+        document.getElementById('updFixCode').value = d.fixcode || 'PREFIX';
+        document.getElementById('updFixInput').value = d.fixinput || '';
+        document.getElementById('updSeqLen').value = d.seqlen || '4';
+        document.getElementById('updEC').checked = d.ec === '1';
+        document.getElementById('updSC').checked = d.sc === '1';
+        document.getElementById('updZC').checked = d.zc === '1';
+        document.getElementById('updEO').checked = d.eo === '1';
+        document.getElementById('updSO').checked = d.so === '1';
+        document.getElementById('updZO').checked = d.zo === '1';
+        document.getElementById('updFcEC').value = d.fcEc || '';
+        document.getElementById('updFcSC').value = d.fcSc || '';
+        document.getElementById('updFcZU').value = d.fcZu || '';
+        document.getElementById('updFcZP').value = d.fcZp || '';
+        document.getElementById('updFcEO').value = d.fcEo || '';
+        document.getElementById('updFcSO').value = d.fcSo || '';
+        document.getElementById('updFcZO').value = d.fcZo || '';
+        document.getElementById('btnSaveCtUpd').classList.toggle('d-none', !!readOnlyMode);
+        document.querySelectorAll('#frmCtUpdate input:not(#updCtCode):not(#updCtCount), #frmCtUpdate textarea, #frmCtUpdate select').forEach(function (el) {
+            el.disabled = !!readOnlyMode;
+        });
+        new bootstrap.Modal(document.getElementById('MstContractTypeUpdateModal')).show();
+    }
+    function openCtDetailFromBtn(btn) { populateCtModal(btn.dataset, true); }
+    function openCtEditFromBtn(btn) { populateCtModal(btn.dataset, false); }
+    function deleteCtFromBtn(btn) {
+        var name = btn.dataset.name || '';
+        if (!confirm("Đồng ý xóa loại hợp đồng '" + name + "' ?")) return;
+        document.getElementById('delCtId').value = btn.dataset.id || '';
+        document.getElementById('frmDeleteOneCt').submit();
+    }
+</script>
+}

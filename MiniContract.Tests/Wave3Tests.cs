@@ -371,4 +371,99 @@ public class Wave3Tests
             Assert.Equal(uCnt, await db.SysUsers.CountAsync());
         }
     }
+
+    [Fact]
+    public async Task Wave3_AuditFix_MoreThanOneActiveSignConfig_And_MissingDtoFields()
+    {
+        var (db, cSvc, _, orgSvc, _, userSvc, conn) = await NewEnvAsync();
+        using (conn)
+        {
+            var branch = await orgSvc.CreateAsync(new OrgBranchUpsertInput
+            {
+                OrgCode = "CN-AUDIT",
+                MST = "0109988771",
+                NNTFullName = "Chi nhánh Audit",
+                NNTAddress = "Hà Nội",
+                PresentBy = "Trần A",
+                ContactName = "Trần A",
+                ContactEmail = "audit@htc.vn",
+                BizFieldCode = "IT_SW",
+                BizSizeCode = "MEDIUM"
+            });
+            Assert.True(branch.ok, branch.msg);
+            Assert.Equal("IT_SW", branch.data!.BizFieldCode);
+            Assert.Equal("MEDIUM", branch.data.BizSizeCode);
+
+            // Cấu hình REMOTE #1 active → OK
+            var r1 = await orgSvc.SaveSignConfigAsync(branch.data.Id, new OrgSignConfigInput
+            {
+                SignType = "REMOTE",
+                SupplierCode = "VNPT-SMARTCA",
+                RemoteSignAgreementUUID = "UUID-001",
+                CTSPath = "/certs/remote1.cer",
+                FlagActive = true
+            });
+            Assert.True(r1.ok, r1.msg);
+            Assert.Equal("/certs/remote1.cer", r1.data!.CTSPath);
+
+            // Case âm: Cấu hình REMOTE #2 cũng FlagActive=true trên cùng chi nhánh → bị chặn Mst_OrgSignConfig_CheckDB_MoreThanOneActive
+            var r2Bad = await orgSvc.SaveSignConfigAsync(branch.data.Id, new OrgSignConfigInput
+            {
+                SignType = "REMOTE",
+                SupplierCode = "VIETTEL-MYCA",
+                RemoteSignAgreementUUID = "UUID-002",
+                FlagActive = true
+            });
+            Assert.False(r2Bad.ok);
+            Assert.Contains("MoreThanOneActive", r2Bad.msg);
+
+            // Case dương: REMOTE #2 với FlagActive=false → OK, SERVER #1 với FlagActive=true → OK
+            var r2Inactive = await orgSvc.SaveSignConfigAsync(branch.data.Id, new OrgSignConfigInput
+            {
+                SignType = "REMOTE",
+                SupplierCode = "VIETTEL-MYCA",
+                RemoteSignAgreementUUID = "UUID-002",
+                FlagActive = false
+            });
+            Assert.True(r2Inactive.ok, r2Inactive.msg);
+
+            var srv1 = await orgSvc.SaveSignConfigAsync(branch.data.Id, new OrgSignConfigInput
+            {
+                SignType = "SERVER",
+                ServerSignFilePath = "/certs/srv1.pfx",
+                ServerSignPassword = "secret",
+                FlagActive = true
+            });
+            Assert.True(srv1.ok, srv1.msg);
+
+            // Case âm: SERVER #2 FlagActive=true → bị chặn
+            var srv2Bad = await orgSvc.SaveSignConfigAsync(branch.data.Id, new OrgSignConfigInput
+            {
+                SignType = "SERVER",
+                ServerSignFilePath = "/certs/srv2.pfx",
+                ServerSignPassword = "secret",
+                FlagActive = true
+            });
+            Assert.False(srv2Bad.ok);
+            Assert.Contains("MoreThanOneActive", srv2Bad.msg);
+
+            // ACId + Avatar trên SysUser
+            var u = await userSvc.CreateAsync(new SysUserUpsertInput
+            {
+                UserCode = "sso@htc.vn",
+                UserName = "SSO User",
+                Password = "Password@1",
+                ACId = "SSO-9988",
+                Avatar = "https://cdn/av.png"
+            });
+            Assert.True(u.ok, u.msg);
+            Assert.Equal("SSO-9988", u.data!.ACId);
+            Assert.Equal("https://cdn/av.png", u.data.Avatar);
+
+            // SearchContractsPagedAsync phân trang đúng
+            var page0 = await cSvc.SearchContractsPagedAsync(new ContractSearchFilter { Page = 0, PageSize = 2 });
+            Assert.Equal(2, page0.Items.Count);
+            Assert.True(page0.TotalCount >= 4);
+        }
+    }
 }

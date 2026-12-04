@@ -7,7 +7,7 @@ using QuestPDF.Infrastructure;
 
 namespace MiniContract.Controllers;
 
-public class ContractController(IContractService svc) : Controller
+public class ContractController(IContractService svc, ICustomerService customerSvc) : Controller
 {
     [HttpGet("/Contract")]
     [HttpGet("/Contract/Index")]
@@ -23,7 +23,9 @@ public class ContractController(IContractService svc) : Controller
         string? sendStatus,
         DateTime? fromDate,
         DateTime? toDate,
-        bool needToSign = false)
+        bool needToSign = false,
+        int page = 0,
+        int pageSize = 15)
     {
         var filter = new ContractSearchFilter
         {
@@ -36,13 +38,44 @@ public class ContractController(IContractService svc) : Controller
             SendStatus = sendStatus,
             FromDate = fromDate,
             ToDate = toDate,
-            NeedToSign = needToSign
+            NeedToSign = needToSign,
+            Page = page,
+            PageSize = pageSize
         };
         ViewBag.Status = status;
         ViewBag.Q = q;
         ViewBag.Filter = filter;
         ViewBag.Types = await svc.TypesAsync();
-        return View("Index", await svc.SearchContractsAsync(filter));
+        return View("Index", await svc.SearchContractsPagedAsync(filter));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Export(
+        ContractStatus? status,
+        string? q,
+        string? contractNo,
+        string? contractCode,
+        string? signBy,
+        int? typeId,
+        string? sendStatus,
+        DateTime? fromDate,
+        DateTime? toDate,
+        bool needToSign = false)
+    {
+        var bytes = await svc.ExportContractsCsvAsync(new ContractSearchFilter
+        {
+            Status = status,
+            Keyword = q,
+            ContractNo = contractNo,
+            ContractCode = contractCode,
+            SignBy = signBy,
+            TypeId = typeId,
+            SendStatus = sendStatus,
+            FromDate = fromDate,
+            ToDate = toDate,
+            NeedToSign = needToSign
+        });
+        return File(bytes, "text/csv; charset=utf-8", $"DanhSachHopDong-{DateTime.Now:yyyyMMdd}.csv");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -61,38 +94,127 @@ public class ContractController(IContractService svc) : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    public async Task<IActionResult> Create()
+    // ── Wave 4: port 1:1 Contract_Contract/Create.cshtml ──────────────
+    [HttpGet("/Contract/Create")]
+    [HttpGet("/Contract_Contract/Create")]
+    public async Task<IActionResult> Create(int? copy)
     {
         ViewBag.Types = await svc.TypesAsync();
-        return View();
+        ViewBag.Customers = (await customerSvc.SearchAsync(new CustomerSearchFilter { PageSize = 100 })).Items;
+        ViewBag.RefContracts = await svc.SearchContractRefNoAsync(null, null, null);
+        if (copy.HasValue)
+        {
+            var src = await svc.GetAsync(copy.Value);
+            if (src != null) ViewBag.CopyFrom = src;
+        }
+        return View("Create");
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(string title, int? typeId, decimal value, string body,
-        string partyAName, string? partyAEmail, string partyBName, string? partyBEmail)
+    [HttpPost("/Contract/Create")]
+    [HttpPost("/Contract_Contract/Create")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(ContractUpsertFullInput input, string[]? channelContract, string[]? channelOtp)
     {
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(partyAName) || string.IsNullOrWhiteSpace(partyBName))
+        if (channelContract is { Length: > 0 })
+            input.ChannelTypeContract = string.Join(",", channelContract);
+        if (channelOtp is { Length: > 0 })
+            input.ChannelTypeOTP = string.Join(",", channelOtp);
+        input.CreatedBy = "web";
+
+        var (ok, msg, data) = await svc.CreateFullAsync(input);
+        if (!ok || data == null)
         {
-            TempData["Error"] = "Cần tiêu đề và tên 2 bên.";
+            TempData["Error"] = msg;
             ViewBag.Types = await svc.TypesAsync();
-            return View();
+            ViewBag.Customers = (await customerSvc.SearchAsync(new CustomerSearchFilter { PageSize = 100 })).Items;
+            ViewBag.RefContracts = await svc.SearchContractRefNoAsync(null, null, null);
+            ViewBag.PrevInput = input;
+            return View("Create");
         }
-        var c = new Contract { Title = title.Trim(), TypeId = typeId, Value = value, Body = body ?? "", CreatedBy = "web" };
-        var parties = new List<ContractParty>
-        {
-            new() { Name = partyAName.Trim(), Email = partyAEmail, Role = PartyRole.PartyA },
-            new() { Name = partyBName.Trim(), Email = partyBEmail, Role = PartyRole.PartyB },
-        };
-        var id = await svc.CreateAsync(c, parties);
-        TempData["Success"] = "Đã tạo hợp đồng nháp.";
+        TempData["Success"] = msg;
+        return RedirectToAction(nameof(Detail), new { id = data.Id });
+    }
+
+    // ── Wave 4: port 1:1 Contract_Contract/Update.cshtml ──────────────
+    [HttpGet("/Contract/Update/{id:int}")]
+    [HttpGet("/Contract_Contract/Update/{id:int}")]
+    public async Task<IActionResult> Update(int id)
+    {
+        var c = await svc.GetAsync(id);
+        if (c == null) return NotFound();
+        ViewBag.Types = await svc.TypesAsync();
+        ViewBag.Customers = (await customerSvc.SearchAsync(new CustomerSearchFilter { PageSize = 100 })).Items;
+        ViewBag.RefContracts = await svc.SearchContractRefNoAsync(null, null, null);
+        return View("Update", c);
+    }
+
+    [HttpPost("/Contract/Update/{id:int}")]
+    [HttpPost("/Contract_Contract/Update/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Update(int id, ContractUpsertFullInput input, string[]? channelContract, string[]? channelOtp)
+    {
+        if (channelContract is { Length: > 0 })
+            input.ChannelTypeContract = string.Join(",", channelContract);
+        if (channelOtp is { Length: > 0 })
+            input.ChannelTypeOTP = string.Join(",", channelOtp);
+        input.CreatedBy = "web";
+
+        var (ok, msg, _) = await svc.UpdateFullAsync(id, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        if (!ok) return RedirectToAction(nameof(Update), new { id });
         return RedirectToAction(nameof(Detail), new { id });
     }
 
+    // ── Wave 4: port 1:1 Contract_Contract/Detail.cshtml ──────────────
+    [HttpGet("/Contract/Detail/{id:int}")]
+    [HttpGet("/Contract_Contract/Detail/{id:int}")]
     public async Task<IActionResult> Detail(int id)
     {
         var c = await svc.GetAsync(id);
         if (c == null) return NotFound();
-        return View(c);
+        ViewBag.Types = await svc.TypesAsync();
+        ViewBag.SendHists = await svc.GetSendHistAsync(id);
+        ViewBag.ModalData = await svc.GetModalDataAsync(id);
+        return View("Detail", c);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateDetailRemark(int id, string? remark)
+    {
+        var (ok, msg) = await svc.UpdateRemarkAsync(id, remark);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(Detail), new { id });
+    }
+
+    // ── Wave 4: port 1:1 Contract_Contract/Sign.cshtml ────────────────
+    [HttpGet("/Contract/Sign/{id:int}")]
+    [HttpGet("/Contract_Contract/Sign/{id:int}")]
+    public async Task<IActionResult> Sign(int id, int? partyId, bool send = false)
+    {
+        var state = await svc.GetSigningViewStateAsync(id, partyId);
+        if (state == null) return NotFound();
+        ViewBag.Send = send;
+        return View("Sign", state);
+    }
+
+    [HttpPost("/Contract/Sign/{id:int}")]
+    [HttpPost("/Contract_Contract/Sign/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Sign(int id, SignInfoInput input)
+    {
+        var (ok, msg) = await svc.SignInfoAsync(id, input);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return ok
+            ? RedirectToAction(nameof(Detail), new { id })
+            : RedirectToAction(nameof(Sign), new { id, partyId = input.PartyId, send = input.SendAfterSign });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult SignOtpGenerate(int id, int partyId, bool send = false)
+    {
+        var code = svc.OtpGenerate(partyId);
+        TempData["Success"] = $"Mã OTP (demo): {code} — nhập để xác nhận ký (hết hạn 5 phút).";
+        return RedirectToAction(nameof(Sign), new { id, partyId, send });
     }
 
     // ── Màn 1: port 1:1 Contract_Contract_Info_Detail.cshtml ─────────

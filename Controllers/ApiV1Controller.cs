@@ -14,6 +14,7 @@ namespace MiniContract.Controllers;
 [Produces("application/json")]
 public class ApiV1Controller(
     IContractService svc,
+    IContractTypeService contractTypeSvc,
     IProductService productSvc,
     IOrgBranchService orgBranchSvc,
     ICustomerService customerSvc,
@@ -50,7 +51,9 @@ public class ApiV1Controller(
         [FromQuery] string? sendStatus,
         [FromQuery] DateTime? fromDate,
         [FromQuery] DateTime? toDate,
-        [FromQuery] bool needToSign = false)
+        [FromQuery] bool needToSign = false,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null)
     {
         var filter = new ContractSearchFilter
         {
@@ -63,8 +66,15 @@ public class ApiV1Controller(
             SendStatus = sendStatus,
             FromDate = fromDate,
             ToDate = toDate,
-            NeedToSign = needToSign
+            NeedToSign = needToSign,
+            Page = page ?? 0,
+            PageSize = pageSize ?? 15
         };
+        if (page.HasValue || pageSize.HasValue)
+        {
+            var paged = await svc.SearchContractsPagedAsync(filter);
+            return Ok(new { paged.Page, paged.PageSize, paged.TotalCount, paged.TotalPages, items = paged.Items.Select(ToListDto) });
+        }
         return Ok((await svc.SearchContractsAsync(filter)).Select(ToListDto));
     }
 
@@ -361,19 +371,25 @@ public class ApiV1Controller(
     }
 
     [HttpPost("contract-types")]
-    public async Task<IActionResult> CreateContractType([FromBody] ContractTypeInput input)
+    public async Task<IActionResult> CreateContractType([FromBody] ContractTypeUpsertInput input)
     {
-        var (ok, msg, data) = await svc.CreateContractTypeAsync(input);
-        if (!ok) return BadRequest(new { ok, error = msg });
-        return Ok(new { ok, msg, type = new { data!.Id, data.Code, data.Name, data.Description, data.FlagActive, data.BodyTemplate } });
+        input.Actor = "api";
+        var (ok, msg, data) = await contractTypeSvc.CreateAsync(input);
+        if (!ok || data == null) return BadRequest(new { ok, error = msg });
+        var dto = ToContractTypeDto(data, 0);
+        return Ok(new { ok, msg, id = data.Id, type = dto, contractType = dto });
     }
 
     [HttpPut("contract-types/{id:int}")]
-    public async Task<IActionResult> UpdateContractType(int id, [FromBody] ContractTypeInput input)
+    [HttpPatch("contract-types/{id:int}")]
+    public async Task<IActionResult> UpdateContractType(int id, [FromBody] ContractTypeUpsertInput input)
     {
-        var (ok, msg, data) = await svc.UpdateContractTypeAsync(id, input);
-        if (!ok) return BadRequest(new { ok, error = msg });
-        return Ok(new { ok, msg, type = new { data!.Id, data.Code, data.Name, data.Description, data.FlagActive, data.BodyTemplate } });
+        input.Actor = "api";
+        var (ok, msg, data) = await contractTypeSvc.PatchAsync(id, input);
+        if (!ok || data == null) return BadRequest(new { ok, error = msg });
+        var cnt = await contractTypeSvc.GetContractCountAsync(id);
+        var dto = ToContractTypeDto(data, cnt);
+        return Ok(new { ok, msg, type = dto, contractType = dto });
     }
 
     [HttpGet("customers/directory")]
@@ -648,6 +664,12 @@ public class ApiV1Controller(
         [FromQuery] string? mobilePhone,
         [FromQuery] string? contactEmail,
         [FromQuery] bool? flagActive,
+        [FromQuery] bool flagDealer = false,
+        [FromQuery] bool flagSupplier = false,
+        [FromQuery] bool flagEndUser = false,
+        [FromQuery] bool flagShipper = false,
+        [FromQuery] bool flagBank = false,
+        [FromQuery] bool flagInsurrance = false,
         [FromQuery] int page = 0,
         [FromQuery] int pageSize = 15)
     {
@@ -660,6 +682,12 @@ public class ApiV1Controller(
             MobilePhone = mobilePhone,
             ContactEmail = contactEmail,
             FlagActive = flagActive,
+            FlagDealer = flagDealer,
+            FlagSupplier = flagSupplier,
+            FlagEndUser = flagEndUser,
+            FlagShipper = flagShipper,
+            FlagBank = flagBank,
+            FlagInsurrance = flagInsurrance,
             Page = page,
             PageSize = pageSize
         });
@@ -771,11 +799,127 @@ public class ApiV1Controller(
         return ok ? Ok(new { ok, msg, count }) : BadRequest(new { ok, error = msg });
     }
 
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 4 API — CONTRACT TYPES (Mst_ContractType) & FULL CREATE/UPDATE/SIGN
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("contract-types")]
+    public async Task<IActionResult> ContractTypes(
+        [FromQuery] string? keyword,
+        [FromQuery] bool? flagActive,
+        [FromQuery] bool? flagGenContractNo,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 15)
+    {
+        var res = await contractTypeSvc.SearchAsync(new ContractTypeSearchFilter
+        {
+            Keyword = keyword,
+            FlagActive = flagActive,
+            FlagGenContractNo = flagGenContractNo,
+            Page = page,
+            PageSize = pageSize
+        });
+        return Ok(new
+        {
+            res.Page,
+            res.PageSize,
+            res.TotalCount,
+            res.TotalPages,
+            items = res.Items.Select(x => ToContractTypeDto(x.Type, x.ContractCount))
+        });
+    }
+
+    [HttpGet("contract-types/{id:int}")]
+    public async Task<IActionResult> ContractTypeById(int id)
+    {
+        var ct = await contractTypeSvc.GetAsync(id);
+        if (ct == null) return NotFound(new { error = "Không tìm thấy loại hợp đồng." });
+        var cnt = await contractTypeSvc.GetContractCountAsync(id);
+        return Ok(ToContractTypeDto(ct, cnt));
+    }
+
+    [HttpDelete("contract-types/{id:int}")]
+    public async Task<IActionResult> DeleteContractTypeApi(int id)
+    {
+        var (ok, msg) = await contractTypeSvc.DeleteAsync(id);
+        return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpGet("contract-types/{id:int}/suggest-no")]
+    public async Task<IActionResult> SuggestContractNo(int id)
+    {
+        var ct = await contractTypeSvc.GetAsync(id);
+        if (ct == null) return NotFound(new { error = "Không tìm thấy loại hợp đồng." });
+        var no = await contractTypeSvc.SuggestContractNoAsync(id);
+        return Ok(new { ok = true, contractNo = no, flagGenContractNo = ct.FlagGenContractNo });
+    }
+
+    [HttpPost("contracts/full")]
+    public async Task<IActionResult> CreateContractFull([FromBody] ContractUpsertFullInput input)
+    {
+        input.CreatedBy = "api";
+        var (ok, msg, data) = await svc.CreateFullAsync(input);
+        return ok && data != null
+            ? Ok(new { ok, msg, id = data.Id, code = data.Code, contractNo = data.ContractNo, contract = ToDetailDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpPut("contracts/{id:int}/full")]
+    public async Task<IActionResult> UpdateContractFull(int id, [FromBody] ContractUpsertFullInput input)
+    {
+        input.CreatedBy = "api";
+        var (ok, msg, data) = await svc.UpdateFullAsync(id, input);
+        return ok && data != null
+            ? Ok(new { ok, msg, contract = ToDetailDto(data) })
+            : BadRequest(new { ok, error = msg });
+    }
+
+    [HttpGet("contracts/{id:int}/sign-state")]
+    public async Task<IActionResult> ContractSignState(int id, [FromQuery] int? partyId)
+    {
+        var st = await svc.GetSigningViewStateAsync(id, partyId);
+        if (st == null) return NotFound(new { error = "Không tìm thấy hợp đồng." });
+        return Ok(new
+        {
+            contractId = st.Contract.Id,
+            contractCode = st.Contract.Code,
+            contractNo = st.Contract.ContractNo,
+            signingStatus = st.SigningStatus,
+            waitReason = st.WaitReason,
+            targetPartyId = st.TargetParty?.Id,
+            targetPartyCode = st.TargetParty?.PartyCode,
+            targetPartyName = st.TargetParty?.Name,
+            posListSigning = st.PosListSigning.Select(e => new { e.Id, e.ElementId, e.ElementType, e.ElementName, e.PageIdx, e.ElementSignStatus }),
+            confirmedElements = st.ConfirmedElements.Select(e => new { e.Id, e.ElementId, e.ElementType, e.ElementName, e.PageIdx, e.ConfirmBy, e.TimeOfSigning, e.SerialNumberCA })
+        });
+    }
+
+    [HttpPost("contracts/{id:int}/sign")]
+    public async Task<IActionResult> SignContract(int id, [FromBody] SignInfoInput input)
+    {
+        var (ok, msg) = await svc.SignInfoAsync(id, input);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        var updated = await svc.GetAsync(id);
+        return Ok(new { ok, msg, contract = updated != null ? ToDetailDto(updated) : null });
+    }
+
+    private static object ToContractTypeDto(ContractType t, int contractCount) => new
+    {
+        t.Id, t.OrgId, t.NetworkID, t.Code, t.Name, t.Description, t.BodyTemplate, t.FlagActive,
+        t.FlagGenContractNo, t.TypefixCode, t.TypefixInput, t.SeqNumberLength,
+        t.FlagEmailContract, t.FlagSMSContract, t.FlagZaloContract,
+        t.FlagEmailOTP, t.FlagSMSOTP, t.FlagZaloOTP,
+        t.FormCodeEmailContract, t.FormCodeSMSContract, t.FormCodeContractUserID, t.FormCodeContractPhone,
+        t.FormCodeEmailOTP, t.FormCodeSMSOTP, t.FormCodeZaloOTP,
+        t.Remark, t.CreateBy, t.CreatedAt, t.LUBy, t.UpdatedAt,
+        contractCount
+    };
+
     private static object ToOrgBranchDto(OrgBranch b) => new
     {
         b.Id, b.OrgId, b.OrgCode, b.NetworkID, b.MST, b.MSTParent, b.NNTFullName, b.NNTShortName,
         b.NNTAddress, b.NNTPhone, b.NNTMobile, b.NNTFax, b.ProvinceCode, b.ProvinceName,
-        b.DistrictCode, b.DistrictName, b.AreaCode, b.AreaName, b.DLCode, b.BizType,
+        b.DistrictCode, b.DistrictName, b.AreaCode, b.AreaName, b.DLCode, b.BizType, b.BizFieldCode, b.BizSizeCode,
         b.PresentBy, b.NNTPosition, b.PresentIDNo, b.PresentIDType, b.GovTaxID,
         b.ContactName, b.ContactPhone, b.ContactEmail, b.Website, b.AccNo, b.AccHolder, b.BankName,
         b.SignType, b.CANumber, b.CAOrg, b.CAEffDTimeUTCStart, b.CAEffDTimeUTCEnd,
@@ -786,7 +930,7 @@ public class ApiV1Controller(
     private static object ToOrgSignConfigDto(OrgSignConfig s) => new
     {
         s.Id, s.OrgBranchId, s.OrgCode, s.SignType, s.CANumber, s.CAOrg,
-        s.CAEffDTimeUTCStart, s.CAEffDTimeUTCEnd, s.ServerSignFilePath,
+        s.CAEffDTimeUTCStart, s.CAEffDTimeUTCEnd, s.CTSPath, s.ServerSignFilePath,
         s.SupplierCode, s.RemoteSignAgreementUUID, s.AuthenCode, s.FlagActive, s.CreatedAt, s.UpdatedAt
     };
 
@@ -794,11 +938,15 @@ public class ApiV1Controller(
     {
         c.Id, c.OrgId, c.NetworkID, c.CustomerCodeSys, c.CustomerCode,
         c.CustomerType, c.CustomerTypeName, c.CustomerGrpCode, c.CustomerGrpName,
-        c.CustomerSourceCode, c.CustomerSourceName, c.CustomerName, c.CustomerNameEN,
+        c.CustomerSourceCode, c.CustomerSourceName, c.CustomerSourceNameActual,
+        c.CustomerName, c.CustomerNameEN,
         c.CustomerGender, c.CustomerPhoneNo, c.CustomerMobilePhone, c.CustomerAddress,
-        c.CustomerEmail, c.CustomerDateOfBirth, c.ProvinceCode, c.ProvinceName,
+        c.CustomerEmail, c.CustomerDateOfBirth, c.CustomerAvatarName, c.CustomerAvatarPath,
+        c.ProvinceCode, c.ProvinceName,
         c.DistrictCode, c.DistrictName, c.WardCode, c.WardName, c.AreaCode, c.AreaName,
-        c.GovIDType, c.GovIDCardNo, c.TaxCode, c.MST, c.BankCode, c.BankName, c.BankAccountNo,
+        c.GovIDType, c.GovIDCardNo, c.GovIDCardDate, c.GovIDCardPlace,
+        c.ListOfCustDynamicFieldValue, c.GLN,
+        c.TaxCode, c.MST, c.BankCode, c.BankName, c.BankAccountNo,
         c.RepresentName, c.RepresentPosition, c.UserCodeOwner,
         c.ContactName, c.ContactPhone, c.ContactEmail, c.Fax, c.Facebook,
         c.InvoiceCustomerName, c.InvoiceCustomerAddress, c.InvoiceOrgName, c.InvoiceEmailSend,
@@ -810,7 +958,7 @@ public class ApiV1Controller(
     {
         u.Id, u.OrgId, u.NetworkID, u.UserCode, u.UserName,
         u.PhoneNo, u.EMail, u.MST, u.OrganCode, u.DepartmentCode, u.DepartmentName,
-        u.Position, u.UserType, u.UUID, u.FlagDLAdmin, u.FlagSysAdmin, u.FlagNNTAdmin,
+        u.Position, u.UserType, u.Avatar, u.ACId, u.UUID, u.FlagDLAdmin, u.FlagSysAdmin, u.FlagNNTAdmin,
         u.FlagViewOrgCreate, u.FlagViewOtherOrgCreate, u.FlagActive,
         u.ACLanguage, u.ACTimeZone, u.Remark, u.CreatedAt, u.UpdatedAt
     };
@@ -859,7 +1007,7 @@ public class ApiV1Controller(
 
     private static object ToDetailDto(Contract c) => new
     {
-        c.Id, c.Code, c.ContractNo, c.ContractRefNo, c.TContractCode, c.TContracName,
+        c.Id, c.Code, c.NetworkID, c.ContractCodeOS, c.FlagIsOS, c.ContractNo, c.ContractRefNo, c.TContractCode, c.TContracName,
         c.Title, c.TypeId, type = c.Type?.Name, c.Body, c.Value, c.Note,
         c.CurrencyCode, c.CurrencyName, c.CurrencyRate, c.ValExchange, c.ValPaymented, c.ValRemain,
         status = (int)c.Status, statusCode = Ui.QContractStatusCode(c.Status), statusText = Ui.Status(c.Status).text, statusCss = Ui.Status(c.Status).css,

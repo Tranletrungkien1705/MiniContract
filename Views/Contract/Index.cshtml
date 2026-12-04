@@ -1,10 +1,22 @@
-@model List<Contract>
+@model ContractListPage
 @{
     ViewData["Title"] = "Quản lý hợp đồng";
     var curStatus = (ContractStatus?)ViewBag.Status;
     var filter = ViewBag.Filter as ContractSearchFilter ?? new ContractSearchFilter();
     var types = ViewBag.Types as List<ContractType> ?? [];
     string sel(ContractStatus? s) => (curStatus == s) ? "btn-primary" : "btn-outline-primary";
+    string ContractQuery(ContractStatus? st, int p) =>
+        (st.HasValue ? $"status={(int)st.Value}&" : "") +
+        $"contractNo={Uri.EscapeDataString(filter.ContractNo ?? "")}" +
+        $"&contractCode={Uri.EscapeDataString(filter.ContractCode ?? "")}" +
+        $"&q={Uri.EscapeDataString(filter.Keyword ?? "")}" +
+        $"&signBy={Uri.EscapeDataString(filter.SignBy ?? "")}" +
+        (filter.TypeId.HasValue ? $"&typeId={filter.TypeId.Value}" : "") +
+        $"&sendStatus={Uri.EscapeDataString(filter.SendStatus ?? "")}" +
+        (filter.FromDate.HasValue ? $"&fromDate={filter.FromDate.Value:yyyy-MM-dd}" : "") +
+        (filter.ToDate.HasValue ? $"&toDate={filter.ToDate.Value:yyyy-MM-dd}" : "") +
+        (filter.NeedToSign ? "&needToSign=true" : "") +
+        $"&page={p}&pageSize={Model.PageSize}";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -13,12 +25,13 @@
             Quản lý hợp đồng điện tử
             <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Index.cshtml — Contract_Contract)</small>
         </h1>
-        <div class="small text-muted">Hiển thị @Model.Count hợp đồng · Tích hợp tra cứu, lọc đa chiều, ký nhiều &amp; xử lý hàng loạt</div>
+        <div class="small text-muted">Hiển thị @Model.Items.Count / @Model.TotalCount hợp đồng · Tích hợp tra cứu, lọc đa chiều, ký nhiều &amp; xử lý hàng loạt</div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a href="/Contract/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Soạn hợp đồng</a>
         <a href="/Contract/CreateMulti" class="btn btn-sm btn-outline-primary"><i class="bi bi-files me-1"></i>Tạo nhiều HĐ</a>
         <a href="/Contract/SignMulti" class="btn btn-sm btn-outline-success"><i class="bi bi-pen me-1"></i>Ký nhiều HĐ</a>
+        <a href="/Contract/Export?@ContractQuery(curStatus, 0)" class="btn btn-sm btn-outline-secondary"><i class="bi bi-download me-1"></i>Xuất CSV</a>
     </div>
 </div>
 
@@ -83,6 +96,7 @@
                 <div class="col-md-3 d-flex align-items-center pt-3">
                     <div class="form-check small mb-0">
                         <input type="checkbox" class="form-check-input" id="chkNeedToSign" name="needToSign" value="true" checked="@filter.NeedToSign" />
+                        <input type="hidden" name="needToSign" value="false" />
                         <label class="form-check-label" for="chkNeedToSign">HĐ/TL cần ký (đang chờ chữ ký)</label>
                     </div>
                 </div>
@@ -100,12 +114,12 @@
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <div class="btn-group btn-group-sm">
-                <a href="/Contract" class="btn @(curStatus==null?"btn-primary":"btn-outline-primary")">Tất cả</a>
-                <a href="/Contract?status=0" class="btn @sel(ContractStatus.Draft)">Bản nháp</a>
-                <a href="/Contract?status=1" class="btn @sel(ContractStatus.Sent)">Đã gửi</a>
-                <a href="/Contract?status=2" class="btn @sel(ContractStatus.PartiallySigned)">Ký một phần</a>
-                <a href="/Contract?status=3" class="btn @sel(ContractStatus.Completed)">Hoàn tất</a>
-                <a href="/Contract?status=4" class="btn @sel(ContractStatus.Cancelled)">Đã hủy</a>
+                <a href="/Contract?@ContractQuery(null, 0)" class="btn @(curStatus==null?"btn-primary":"btn-outline-primary")">Tất cả</a>
+                <a href="/Contract?@ContractQuery(ContractStatus.Draft, 0)" class="btn @sel(ContractStatus.Draft)">Bản nháp</a>
+                <a href="/Contract?@ContractQuery(ContractStatus.Sent, 0)" class="btn @sel(ContractStatus.Sent)">Đã gửi</a>
+                <a href="/Contract?@ContractQuery(ContractStatus.PartiallySigned, 0)" class="btn @sel(ContractStatus.PartiallySigned)">Ký một phần</a>
+                <a href="/Contract?@ContractQuery(ContractStatus.Completed, 0)" class="btn @sel(ContractStatus.Completed)">Hoàn tất</a>
+                <a href="/Contract?@ContractQuery(ContractStatus.Cancelled, 0)" class="btn @sel(ContractStatus.Cancelled)">Đã hủy</a>
             </div>
             <div class="d-flex gap-2 align-items-center flex-wrap">
                 <input type="text" id="quickContractSearch" class="form-control form-control-sm" style="width:190px" placeholder="Lọc nhanh trên bảng..." oninput="quickFilterContracts(this.value)" />
@@ -136,8 +150,8 @@
                         </tr>
                     </thead>
                     <tbody id="tbodyContractList">
-                    @{ int stt = 1; }
-                    @foreach (var c in Model)
+                    @{ int stt = Model.Page * Model.PageSize + 1; }
+                    @foreach (var c in Model.Items)
                     {
                         var (st, css) = Ui.Status(c.Status);
                         var (eff, effCss) = Ui.Eff(c.EffStatus);
@@ -195,12 +209,16 @@
                             </td>
                             <td class="small text-muted">@(c.Note ?? "—")</td>
                             <td class="text-center text-nowrap">
-                                <a href="/Contract/InfoDetail/@c.Id" class="btn btn-sm btn-outline-primary py-0 px-2" title="Chi tiết 1:1">Chi tiết</a>
-                                <a href="/Contract/InfoSign/@c.Id" class="btn btn-sm btn-outline-success py-0 px-2" title="Ký">Ký</a>
+                                <a href="/Contract/Detail/@c.Id" class="btn btn-sm btn-outline-primary py-0 px-2" title="Chi tiết">Chi tiết</a>
+                                @if (c.Status == ContractStatus.Draft)
+                                {
+                                    <a href="/Contract/Update/@c.Id" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Chỉnh sửa">Sửa</a>
+                                }
+                                <a href="/Contract/Sign/@c.Id" class="btn btn-sm btn-outline-success py-0 px-2" title="Ký hợp đồng">Ký</a>
                             </td>
                         </tr>
                     }
-                    @if (Model.Count == 0)
+                    @if (Model.Items.Count == 0)
                     {
                         <tr><td colspan="11" class="text-center text-muted py-4">Không có hợp đồng phù hợp điều kiện lọc.</td></tr>
                     }
@@ -208,6 +226,18 @@
                 </table>
             </div>
         </form>
+        @if (Model.TotalPages > 1)
+        {
+            <div class="d-flex justify-content-between align-items-center mt-3 small">
+                <span class="text-muted">Trang @(Model.Page + 1) / @Model.TotalPages (@Model.TotalCount hợp đồng)</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <a href="/Contract?@ContractQuery(curStatus, p)" class="btn @(p == Model.Page ? "btn-primary" : "btn-outline-primary")">@(p + 1)</a>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
 

@@ -44,13 +44,17 @@
                         <label class="form-label small fw-semibold">Tên viết tắt (NNTShortName)</label>
                         <input name="NNTShortName" class="form-control form-control-sm" value="@Model.NNTShortName" />
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Loại tổ chức (BizType)</label>
-                        <select name="BizType" class="form-select form-select-sm">
-                            <option value="DN" selected="@(Model.BizType == "DN")">Doanh nghiệp (DN)</option>
-                            <option value="CN" selected="@(Model.BizType == "CN")">Chi nhánh (CN)</option>
-                            <option value="HKD" selected="@(Model.BizType == "HKD")">Hộ kinh doanh (HKD)</option>
-                        </select>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Loại tổ chức</label>
+                            <select name="BizType" class="form-select form-select-sm">
+                                <option value="DN" selected="@(Model.BizType == "DN")">Doanh nghiệp (DN)</option>
+                                <option value="CN" selected="@(Model.BizType == "CN")">Chi nhánh (CN)</option>
+                                <option value="HKD" selected="@(Model.BizType == "HKD")">Hộ kinh doanh (HKD)</option>
+                            </select>
+                        </div>
+                        <div class="col-4"><label class="form-label small fw-semibold">Lĩnh vực (BizFieldCode)</label><input name="BizFieldCode" class="form-control form-control-sm" value="@Model.BizFieldCode" /></div>
+                        <div class="col-4"><label class="form-label small fw-semibold">Quy mô (BizSizeCode)</label><input name="BizSizeCode" class="form-control form-control-sm" value="@Model.BizSizeCode" /></div>
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Địa chỉ (NNTAddress) *</label>
@@ -161,7 +165,19 @@
                     <tr>
                         <td class="text-center text-nowrap">
                             <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
-                                    onclick="editOrgCks(@cfg.Id, '@cfg.SignType', '@Html.Raw((cfg.CANumber ?? "").Replace("'", "\\'"))', '@Html.Raw((cfg.CAOrg ?? "").Replace("'", "\\'"))', '@(cfg.CAEffDTimeUTCStart?.ToString("yyyy-MM-dd") ?? "")', '@(cfg.CAEffDTimeUTCEnd?.ToString("yyyy-MM-dd") ?? "")', '@Html.Raw((cfg.ServerSignFilePath ?? "").Replace("'", "\\'"))', '@Html.Raw((cfg.SupplierCode ?? "").Replace("'", "\\'"))', '@Html.Raw((cfg.RemoteSignAgreementUUID ?? "").Replace("'", "\\'"))', '@Html.Raw((cfg.AuthenCode ?? "EXPLICIT/PIN").Replace("'", "\\'"))', @(cfg.FlagActive ? "true" : "false"))">
+                                    data-id="@cfg.Id"
+                                    data-signtype="@cfg.SignType"
+                                    data-canumber="@(cfg.CANumber ?? "")"
+                                    data-caorg="@(cfg.CAOrg ?? "")"
+                                    data-start="@(cfg.CAEffDTimeUTCStart?.ToString("yyyy-MM-dd") ?? "")"
+                                    data-end="@(cfg.CAEffDTimeUTCEnd?.ToString("yyyy-MM-dd") ?? "")"
+                                    data-ctspath="@(cfg.CTSPath ?? "")"
+                                    data-filepath="@(cfg.ServerSignFilePath ?? "")"
+                                    data-supplier="@(cfg.SupplierCode ?? "")"
+                                    data-uuid="@(cfg.RemoteSignAgreementUUID ?? "")"
+                                    data-authen="@(cfg.AuthenCode ?? "EXPLICIT/PIN")"
+                                    data-active="@(cfg.FlagActive ? "1" : "0")"
+                                    onclick="editOrgCksFromBtn(this)">
                                 Sửa
                             </button>
                             <form asp-action="DeleteSignConfig" method="post" class="d-inline" onsubmit="return confirm('Xóa cấu hình CKS này?')">
@@ -253,6 +269,10 @@
                         <label class="form-label small fw-semibold">Hiệu lực đến (CAEffDTimeUTCEnd)</label>
                         <input name="CAEffDTimeUTCEnd" id="cksEnd" type="date" class="form-control form-control-sm" />
                     </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Đường dẫn chứng thư số (CTSPath)</label>
+                        <input name="CTSPath" id="cksCTSPath" class="form-control form-control-sm" placeholder="/certs/public-cert.cer" />
+                    </div>
                 </div>
 
                 <!-- SERVER Signing -->
@@ -317,6 +337,7 @@
         document.getElementById('cksCAOrg').value = '';
         document.getElementById('cksStart').value = '';
         document.getElementById('cksEnd').value = '';
+        document.getElementById('cksCTSPath').value = '';
         document.getElementById('cksFilePath').value = '';
         document.getElementById('cksPassword').value = '';
         document.getElementById('cksSupplier').value = '';
@@ -327,19 +348,21 @@
         switchCksType();
         new bootstrap.Modal(document.getElementById('ModalOrgCKS')).show();
     }
-    function editOrgCks(id, signType, caNum, caOrg, dtStart, dtEnd, filePath, supplier, uuid, authen, active) {
-        document.getElementById('cksId').value = id;
-        document.getElementById('cksSignType').value = signType || 'USBTOKEN';
-        document.getElementById('cksCANumber').value = caNum || '';
-        document.getElementById('cksCAOrg').value = caOrg || '';
-        document.getElementById('cksStart').value = dtStart || '';
-        document.getElementById('cksEnd').value = dtEnd || '';
-        document.getElementById('cksFilePath').value = filePath || '';
+    function editOrgCksFromBtn(btn) {
+        var d = btn.dataset;
+        document.getElementById('cksId').value = d.id || '';
+        document.getElementById('cksSignType').value = d.signtype || 'USBTOKEN';
+        document.getElementById('cksCANumber').value = d.canumber || '';
+        document.getElementById('cksCAOrg').value = d.caorg || '';
+        document.getElementById('cksStart').value = d.start || '';
+        document.getElementById('cksEnd').value = d.end || '';
+        document.getElementById('cksCTSPath').value = d.ctspath || '';
+        document.getElementById('cksFilePath').value = d.filepath || '';
         document.getElementById('cksPassword').value = '';
-        document.getElementById('cksSupplier').value = supplier || '';
-        document.getElementById('cksUUID').value = uuid || '';
-        document.getElementById('cksAuthen').value = authen || 'EXPLICIT/PIN';
-        document.getElementById('cksActive').checked = !!active;
+        document.getElementById('cksSupplier').value = d.supplier || '';
+        document.getElementById('cksUUID').value = d.uuid || '';
+        document.getElementById('cksAuthen').value = d.authen || 'EXPLICIT/PIN';
+        document.getElementById('cksActive').checked = d.active === '1';
         document.getElementById('eGetCertStatus').textContent = '';
         switchCksType();
         new bootstrap.Modal(document.getElementById('ModalOrgCKS')).show();

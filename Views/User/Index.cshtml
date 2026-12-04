@@ -112,11 +112,29 @@
                             <td class="text-center"><span class="badge bg-@(u.FlagActive ? "success" : "danger")">@(u.FlagActive ? "Hoạt động" : "Đã khóa")</span></td>
                             <td class="text-center text-nowrap">
                                 <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
-                                        onclick="openUserEdit(@u.Id, '@Html.Raw(u.UserCode.Replace("'", "\\'"))', '@Html.Raw(u.UserName.Replace("'", "\\'"))', '@Html.Raw((u.EMail ?? "").Replace("'", "\\'"))', '@Html.Raw((u.PhoneNo ?? "").Replace("'", "\\'"))', '@Html.Raw((u.Position ?? "").Replace("'", "\\'"))', '@Html.Raw((u.DepartmentName ?? "").Replace("'", "\\'"))', '@u.UserType', '@Html.Raw((u.MST ?? "").Replace("'", "\\'"))', @(u.FlagSysAdmin ? "true" : "false"), @(u.FlagNNTAdmin ? "true" : "false"), @(u.FlagViewOrgCreate ? "true" : "false"), @(u.FlagViewOtherOrgCreate ? "true" : "false"), @(u.FlagActive ? "true" : "false"))">
+                                        data-id="@u.Id"
+                                        data-code="@u.UserCode"
+                                        data-name="@u.UserName"
+                                        data-email="@(u.EMail ?? "")"
+                                        data-phone="@(u.PhoneNo ?? "")"
+                                        data-pos="@(u.Position ?? "")"
+                                        data-dept="@(u.DepartmentName ?? "")"
+                                        data-type="@u.UserType"
+                                        data-mst="@(u.MST ?? "")"
+                                        data-acid="@(u.ACId ?? "")"
+                                        data-avatar="@(u.Avatar ?? "")"
+                                        data-sysadmin="@(u.FlagSysAdmin ? "1" : "0")"
+                                        data-nntadmin="@(u.FlagNNTAdmin ? "1" : "0")"
+                                        data-viewout="@(u.FlagViewOrgCreate ? "1" : "0")"
+                                        data-viewin="@(u.FlagViewOtherOrgCreate ? "1" : "0")"
+                                        data-active="@(u.FlagActive ? "1" : "0")"
+                                        onclick="openUserEditFromBtn(this)">
                                     Sửa
                                 </button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
-                                        onclick="ShowPopupChangePassword(@u.Id, '@Html.Raw(u.UserCode.Replace("'", "\\'"))')">
+                                        data-id="@u.Id"
+                                        data-code="@u.UserCode"
+                                        onclick="showChangePwdFromBtn(this)">
                                     Đổi MK
                                 </button>
                             </td>
@@ -130,6 +148,19 @@
                 </table>
             </div>
         </form>
+        @if (Model.TotalPages > 1)
+        {
+            <div class="d-flex justify-content-between align-items-center mt-3 small">
+                <span class="text-muted">Trang @(Model.Page + 1) / @Model.TotalPages (@Model.TotalCount người dùng)</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        var url = $"/User?keyword={Uri.EscapeDataString(filter.Keyword ?? "")}&userType={Uri.EscapeDataString(filter.UserType ?? "")}&flagActive={Uri.EscapeDataString(flagActiveRaw)}&page={p}&pageSize={Model.PageSize}";
+                        <a href="@url" class="btn @(p == Model.Page ? "btn-primary" : "btn-outline-primary")">@(p + 1)</a>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
 
@@ -158,6 +189,8 @@
                     <div class="col-md-4"><label class="form-label small fw-semibold">Chức vụ</label><input name="Position" id="uPos" class="form-control form-control-sm" /></div>
                     <div class="col-md-4"><label class="form-label small fw-semibold">Phòng ban</label><input name="DepartmentName" id="uDept" class="form-control form-control-sm" /></div>
                     <div class="col-md-4"><label class="form-label small fw-semibold">MST Chi nhánh</label><input name="MST" id="uMst" class="form-control form-control-sm" /></div>
+                    <div class="col-md-6"><label class="form-label small fw-semibold">ACId (SSO Account ID)</label><input name="ACId" id="uAcid" class="form-control form-control-sm" /></div>
+                    <div class="col-md-6"><label class="form-label small fw-semibold">Avatar URL</label><input name="Avatar" id="uAvatar" class="form-control form-control-sm" /></div>
                     <div class="col-12 d-flex gap-3 pt-2 flex-wrap small">
                         <div class="form-check"><input type="checkbox" class="form-check-input" id="uSysAdmin" name="FlagSysAdmin" value="true" /><input type="hidden" name="FlagSysAdmin" value="false" /><label class="form-check-label" for="uSysAdmin">QT hệ thống</label></div>
                         <div class="form-check"><input type="checkbox" class="form-check-input" id="uNntAdmin" name="FlagNNTAdmin" value="true" /><input type="hidden" name="FlagNNTAdmin" value="false" /><label class="form-check-label" for="uNntAdmin">QT đơn vị</label></div>
@@ -220,7 +253,7 @@
         document.getElementById('frmUserUpsert').action = '/User/Create';
         document.getElementById('uModalTitle').textContent = 'Thêm người dùng mới';
         document.getElementById('uId').value = '';
-        ['uCode','uName','uPass','uEmail','uPhone','uPos','uDept','uMst'].forEach(function (id) { document.getElementById(id).value = ''; });
+        ['uCode','uName','uPass','uEmail','uPhone','uPos','uDept','uMst','uAcid','uAvatar'].forEach(function (id) { document.getElementById(id).value = ''; });
         document.getElementById('uType').value = 'User';
         document.getElementById('uPass').required = true;
         document.getElementById('uSysAdmin').checked = false;
@@ -230,30 +263,33 @@
         document.getElementById('uActive').checked = true;
         new bootstrap.Modal(document.getElementById('UserUpsertModal')).show();
     }
-    function openUserEdit(id, code, name, email, phone, pos, dept, type, mst, sysAdm, nntAdm, viewOut, viewIn, active) {
+    function openUserEditFromBtn(btn) {
+        var d = btn.dataset;
         document.getElementById('frmUserUpsert').action = '/User/Update';
-        document.getElementById('uModalTitle').textContent = 'Cập nhật người dùng ' + code;
-        document.getElementById('uId').value = id;
-        document.getElementById('uCode').value = code || '';
-        document.getElementById('uName').value = name || '';
+        document.getElementById('uModalTitle').textContent = 'Cập nhật người dùng ' + (d.code || '');
+        document.getElementById('uId').value = d.id || '';
+        document.getElementById('uCode').value = d.code || '';
+        document.getElementById('uName').value = d.name || '';
         document.getElementById('uPass').value = '';
         document.getElementById('uPass').required = false;
-        document.getElementById('uEmail').value = email || '';
-        document.getElementById('uPhone').value = phone || '';
-        document.getElementById('uPos').value = pos || '';
-        document.getElementById('uDept').value = dept || '';
-        document.getElementById('uType').value = type || 'User';
-        document.getElementById('uMst').value = mst || '';
-        document.getElementById('uSysAdmin').checked = !!sysAdm;
-        document.getElementById('uNntAdmin').checked = !!nntAdm;
-        document.getElementById('uViewOut').checked = !!viewOut;
-        document.getElementById('uViewIn').checked = !!viewIn;
-        document.getElementById('uActive').checked = !!active;
+        document.getElementById('uEmail').value = d.email || '';
+        document.getElementById('uPhone').value = d.phone || '';
+        document.getElementById('uPos').value = d.pos || '';
+        document.getElementById('uDept').value = d.dept || '';
+        document.getElementById('uType').value = d.type || 'User';
+        document.getElementById('uMst').value = d.mst || '';
+        document.getElementById('uAcid').value = d.acid || '';
+        document.getElementById('uAvatar').value = d.avatar || '';
+        document.getElementById('uSysAdmin').checked = d.sysadmin === '1';
+        document.getElementById('uNntAdmin').checked = d.nntadmin === '1';
+        document.getElementById('uViewOut').checked = d.viewout === '1';
+        document.getElementById('uViewIn').checked = d.viewin === '1';
+        document.getElementById('uActive').checked = d.active === '1';
         new bootstrap.Modal(document.getElementById('UserUpsertModal')).show();
     }
-    function ShowPopupChangePassword(id, code) {
-        document.getElementById('cpId').value = id;
-        document.getElementById('cpUserCode').textContent = code;
+    function showChangePwdFromBtn(btn) {
+        document.getElementById('cpId').value = btn.dataset.id || '';
+        document.getElementById('cpUserCode').textContent = btn.dataset.code || '';
         new bootstrap.Modal(document.getElementById('ChangePasswordModal')).show();
     }
 </script>

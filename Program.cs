@@ -25,6 +25,7 @@ builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddSingleton<ISignatureService, SignatureService>();
 builder.Services.AddSingleton<OtpService>();
 builder.Services.AddScoped<IContractService, ContractService>();
+builder.Services.AddScoped<IContractTypeService, ContractTypeService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IOrgBranchService, OrgBranchService>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();

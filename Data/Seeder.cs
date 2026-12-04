@@ -7,6 +7,9 @@ public static class Seeder
 {
     private static readonly (string Name, string SqliteType, string PgType)[] ContractCols =
     [
+        ("NetworkID", "TEXT", "text"),
+        ("ContractCodeOS", "TEXT", "text"),
+        ("FlagIsOS", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
         ("ContractNo", "TEXT", "text"),
         ("ContractRefNo", "TEXT", "text"),
         ("TContractCode", "TEXT", "text"),
@@ -92,8 +95,42 @@ public static class Seeder
 
     private static readonly (string Name, string SqliteType, string PgType)[] ContractTypeCols =
     [
+        ("NetworkID", "TEXT", "text"),
         ("Description", "TEXT", "text"),
         ("FlagActive", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
+        ("FlagGenContractNo", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
+        ("TypefixCode", "TEXT", "text"),
+        ("TypefixInput", "TEXT", "text"),
+        ("SeqNumberLength", "INTEGER", "integer"),
+        ("FlagEmailContract", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
+        ("FlagSMSContract", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
+        ("FlagZaloContract", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
+        ("FlagEmailOTP", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
+        ("FlagSMSOTP", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
+        ("FlagZaloOTP", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
+        ("FormCodeEmailContract", "TEXT", "text"),
+        ("FormCodeSMSContract", "TEXT", "text"),
+        ("FormCodeContractUserID", "TEXT", "text"),
+        ("FormCodeContractPhone", "TEXT", "text"),
+        ("FormCodeEmailOTP", "TEXT", "text"),
+        ("FormCodeSMSOTP", "TEXT", "text"),
+        ("FormCodeZaloOTP", "TEXT", "text"),
+        ("Remark", "TEXT", "text"),
+        ("CreateBy", "TEXT", "text"),
+        ("CreatedAt", "TEXT NOT NULL DEFAULT ''", "timestamp NOT NULL DEFAULT now()"),
+        ("LUBy", "TEXT", "text"),
+        ("UpdatedAt", "TEXT", "timestamp"),
+    ];
+
+    private static readonly (string Name, string SqliteType, string PgType)[] CustomerCols =
+    [
+        ("CustomerSourceNameActual", "TEXT", "text"),
+        ("CustomerAvatarName", "TEXT", "text"),
+        ("CustomerAvatarPath", "TEXT", "text"),
+        ("GovIDCardDate", "TEXT", "timestamp"),
+        ("GovIDCardPlace", "TEXT", "text"),
+        ("ListOfCustDynamicFieldValue", "TEXT", "text"),
+        ("GLN", "TEXT", "text"),
     ];
 
     private static readonly (string Name, string SqliteType, string PgType)[] SignatureCols =
@@ -126,10 +163,86 @@ public static class Seeder
         if (!await db.ContractTypes.AnyAsync())
         {
             db.ContractTypes.AddRange(
-                new ContractType { Name = "Hợp đồng mua bán", Code = "MB", BodyTemplate = "Bên A đồng ý bán, Bên B đồng ý mua hàng hóa/dịch vụ theo các điều khoản sau…" },
-                new ContractType { Name = "Hợp đồng đại lý", Code = "DL", BodyTemplate = "Bên A ủy quyền cho Bên B làm đại lý phân phối sản phẩm trong phạm vi…" },
-                new ContractType { Name = "Hợp đồng dịch vụ", Code = "DV", BodyTemplate = "Bên A cung cấp dịch vụ cho Bên B với phạm vi công việc…" },
-                new ContractType { Name = "Hợp đồng lao động", Code = "LD", BodyTemplate = "Bên A (người sử dụng lao động) và Bên B (người lao động) thỏa thuận…" });
+                new ContractType
+                {
+                    NetworkID = "NET01",
+                    Name = "Hợp đồng mua bán",
+                    Code = "MB",
+                    Description = "Hợp đồng mua bán hàng hóa, thiết bị thương mại",
+                    FlagActive = true,
+                    FlagGenContractNo = true,
+                    TypefixCode = "PREFIX",
+                    TypefixInput = "MB-2026-",
+                    SeqNumberLength = 4,
+                    FlagEmailContract = true,
+                    FlagSMSContract = false,
+                    FlagZaloContract = false,
+                    FlagEmailOTP = true,
+                    FlagSMSOTP = true,
+                    FlagZaloOTP = false,
+                    FormCodeEmailContract = "MAIL_HD_DEFAULT",
+                    FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
+                    FormCodeSMSOTP = "SMS_OTP_DEFAULT",
+                    BodyTemplate = "Bên A đồng ý bán, Bên B đồng ý mua hàng hóa/dịch vụ theo các điều khoản sau…",
+                    CreateBy = "seed"
+                },
+                new ContractType
+                {
+                    NetworkID = "NET01",
+                    Name = "Hợp đồng đại lý",
+                    Code = "DL",
+                    Description = "Hợp đồng ủy quyền đại lý phân phối sản phẩm khu vực",
+                    FlagActive = true,
+                    FlagGenContractNo = true,
+                    TypefixCode = "PREFIX",
+                    TypefixInput = "DL/2026/",
+                    SeqNumberLength = 4,
+                    FlagEmailContract = true,
+                    FlagSMSContract = true,
+                    FlagZaloContract = true,
+                    FlagEmailOTP = true,
+                    FlagSMSOTP = true,
+                    FlagZaloOTP = false,
+                    FormCodeEmailContract = "MAIL_HD_DAILY",
+                    FormCodeSMSContract = "SMS_HD_DAILY",
+                    FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
+                    BodyTemplate = "Bên A ủy quyền cho Bên B làm đại lý phân phối sản phẩm trong phạm vi…",
+                    CreateBy = "seed"
+                },
+                new ContractType
+                {
+                    NetworkID = "NET01",
+                    Name = "Hợp đồng dịch vụ",
+                    Code = "DV",
+                    Description = "Hợp đồng cung cấp dịch vụ phần mềm & triển khai",
+                    FlagActive = true,
+                    FlagGenContractNo = true,
+                    TypefixCode = "POSTFIX",
+                    TypefixInput = "/DV-HTC",
+                    SeqNumberLength = 4,
+                    FlagEmailContract = true,
+                    FlagEmailOTP = true,
+                    FormCodeEmailContract = "MAIL_HD_DEFAULT",
+                    FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
+                    BodyTemplate = "Bên A cung cấp dịch vụ cho Bên B với phạm vi công việc…",
+                    CreateBy = "seed"
+                },
+                new ContractType
+                {
+                    NetworkID = "NET01",
+                    Name = "Hợp đồng lao động",
+                    Code = "LD",
+                    Description = "Hợp đồng lao động xác định thời hạn / không xác định thời hạn",
+                    FlagActive = true,
+                    FlagGenContractNo = false,
+                    FlagEmailContract = true,
+                    FlagEmailOTP = true,
+                    FlagSMSOTP = true,
+                    FormCodeEmailContract = "MAIL_HD_LD",
+                    FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
+                    BodyTemplate = "Bên A (người sử dụng lao động) và Bên B (người lao động) thỏa thuận…",
+                    CreateBy = "seed"
+                });
             await db.SaveChangesAsync();
         }
 
@@ -1366,6 +1479,7 @@ public static class Seeder
         await EnsureSqliteColumnsAsync(conn, "Contracts", ContractCols);
         await EnsureSqliteColumnsAsync(conn, "Parties", PartyCols);
         await EnsureSqliteColumnsAsync(conn, "Signatures", SignatureCols);
+        await EnsureSqliteColumnsAsync(conn, "Customers", CustomerCols);
     }
 
     private static async Task EnsureSqliteColumnsAsync(
@@ -1450,6 +1564,8 @@ public static class Seeder
             sql.Add($"ALTER TABLE minicontract.\"Parties\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var (name, _, pgType) in SignatureCols)
             sql.Add($"ALTER TABLE minicontract.\"Signatures\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
+        foreach (var (name, _, pgType) in CustomerCols)
+            sql.Add($"ALTER TABLE minicontract.\"Customers\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var s in sql)
             try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
     }

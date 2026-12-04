@@ -3,8 +3,8 @@ using MiniContract.Services;
 
 namespace MiniContract.Controllers;
 
-/// <summary>Quản lý danh mục Khách hàng / Đối tác (port 1:1 Mst_Customer/Index.cshtml — Mst_Customer).</summary>
-public class CustomerController(ICustomerService svc) : Controller
+/// <summary>Quản lý danh mục Khách hàng / Đối tác (port 1:1 Mst_Customer/Index.cshtml &amp; Create.cshtml — Mst_Customer).</summary>
+public class CustomerController(ICustomerService svc, IUserService userSvc) : Controller
 {
     [HttpGet("/Customer")]
     [HttpGet("/Customer/Index")]
@@ -57,12 +57,31 @@ public class CustomerController(ICustomerService svc) : Controller
         return View("Index", await svc.SearchAsync(filter));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(CustomerUpsertInput input)
+    [HttpGet("/Customer/Create")]
+    [HttpGet("/Mst_Customer/Create")]
+    public async Task<IActionResult> Create()
+    {
+        ViewBag.Lookups = await svc.GetLookupsAsync();
+        ViewBag.Users = (await userSvc.SearchAsync(new UserSearchFilter { PageSize = 100 })).Items;
+        return View("Create", new CustomerUpsertInput { FlagActive = true, CustomerType = "DN", CustomerGender = "MALE" });
+    }
+
+    [HttpPost("/Customer/Create")]
+    [HttpPost("/Mst_Customer/Create")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(CustomerUpsertInput input, bool saveAndCreate = false, string? returnView = null)
     {
         input.Actor = "web";
         var (ok, msg, _) = await svc.CreateAsync(input);
         TempData[ok ? "Success" : "Error"] = msg;
+        if (!ok && string.Equals(returnView, "Create", StringComparison.OrdinalIgnoreCase))
+        {
+            ViewBag.Lookups = await svc.GetLookupsAsync();
+            ViewBag.Users = (await userSvc.SearchAsync(new UserSearchFilter { PageSize = 100 })).Items;
+            return View("Create", input);
+        }
+        if (ok && saveAndCreate)
+            return RedirectToAction(nameof(Create));
         return RedirectToAction(nameof(Index));
     }
 
@@ -136,7 +155,20 @@ public class CustomerController(ICustomerService svc) : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Export(string? keyword, string? customerGrpCode, string? customerType, string? flagActive)
+    public async Task<IActionResult> Export(
+        string? keyword,
+        string? customerGrpCode,
+        string? customerType,
+        string? customerSourceCode,
+        string? mobilePhone,
+        string? contactEmail,
+        string? flagActive,
+        bool flagDealer = false,
+        bool flagSupplier = false,
+        bool flagEndUser = false,
+        bool flagShipper = false,
+        bool flagBank = false,
+        bool flagInsurrance = false)
     {
         bool? active = flagActive switch
         {
@@ -149,7 +181,16 @@ public class CustomerController(ICustomerService svc) : Controller
             Keyword = keyword,
             CustomerGrpCode = customerGrpCode,
             CustomerType = customerType,
-            FlagActive = active
+            CustomerSourceCode = customerSourceCode,
+            MobilePhone = mobilePhone,
+            ContactEmail = contactEmail,
+            FlagActive = active,
+            FlagDealer = flagDealer,
+            FlagSupplier = flagSupplier,
+            FlagEndUser = flagEndUser,
+            FlagShipper = flagShipper,
+            FlagBank = flagBank,
+            FlagInsurrance = flagInsurrance
         });
         return File(bytes, "text/csv; charset=utf-8", $"DanhSachKhachHang-{DateTime.Now:yyyyMMdd}.csv");
     }

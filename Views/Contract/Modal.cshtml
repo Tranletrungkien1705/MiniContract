@@ -175,7 +175,13 @@ else
                         @foreach (var t in Model.ContractTypes)
                         {
                             <button type="button" class="btn btn-sm btn-light border py-0 px-2"
-                                    onclick="openEditContractType(@t.Id, '@Html.Raw((t.Code ?? "").Replace("'", "\\'"))', '@Html.Raw((t.Name ?? "").Replace("'", "\\'"))', '@Html.Raw((t.Description ?? "").Replace("'", "\\'"))', '@Html.Raw((t.BodyTemplate ?? "").Replace("'", "\\'").Replace("\r", "").Replace("\n", "\\n"))', @(t.FlagActive ? "true" : "false"))">
+                                    data-id="@t.Id"
+                                    data-code="@(t.Code ?? "")"
+                                    data-name="@(t.Name ?? "")"
+                                    data-desc="@(t.Description ?? "")"
+                                    data-body="@(t.BodyTemplate ?? "")"
+                                    data-active="@(t.FlagActive ? "1" : "0")"
+                                    onclick="openEditContractTypeFromBtn(this)">
                                 @t.Code: @t.Name <i class="bi bi-pencil-square ms-1 text-muted"></i>
                             </button>
                         }
@@ -567,13 +573,14 @@ else
             if (opt.getAttribute('data-val')) document.getElementById('inpAttrTest').value = opt.getAttribute('data-val');
         }
     }
-    function openEditContractType(id, code, name, desc, body, active) {
-        document.getElementById('updCtId').value = id;
-        document.getElementById('updCtCode').value = code || '';
-        document.getElementById('updCtName').value = name || '';
-        document.getElementById('updCtDesc').value = desc || '';
-        document.getElementById('updCtBody').value = body || '';
-        document.getElementById('updCtActive').checked = !!active;
+    function openEditContractTypeFromBtn(btn) {
+        var d = btn.dataset;
+        document.getElementById('updCtId').value = d.id || '';
+        document.getElementById('updCtCode').value = d.code || '';
+        document.getElementById('updCtName').value = d.name || '';
+        document.getElementById('updCtDesc').value = d.desc || '';
+        document.getElementById('updCtBody').value = d.body || '';
+        document.getElementById('updCtActive').checked = d.active === '1';
         new bootstrap.Modal(document.getElementById('MstContractTypeUpdateModal')).show();
     }
     function toggleResendRow(chk) {

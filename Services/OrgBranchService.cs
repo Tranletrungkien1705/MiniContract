@@ -37,6 +37,8 @@ public class OrgBranchUpsertInput
     public string? AreaName { get; set; }
     public string? DLCode { get; set; }
     public string? BizType { get; set; }
+    public string? BizFieldCode { get; set; }
+    public string? BizSizeCode { get; set; }
     public string? PresentBy { get; set; }
     public string? NNTPosition { get; set; }
     public string? PresentIDNo { get; set; }
@@ -67,6 +69,7 @@ public class OrgSignConfigInput
     public string? CAOrg { get; set; }
     public DateTime? CAEffDTimeUTCStart { get; set; }
     public DateTime? CAEffDTimeUTCEnd { get; set; }
+    public string? CTSPath { get; set; }
     public string? ServerSignFilePath { get; set; }
     public string? ServerSignPassword { get; set; }
     public string? SupplierCode { get; set; }
@@ -185,6 +188,8 @@ public class OrgBranchService(AppDbContext db) : IOrgBranchService
             AreaName = input.AreaName?.Trim(),
             DLCode = input.DLCode?.Trim(),
             BizType = input.BizType?.Trim() ?? "DN",
+            BizFieldCode = input.BizFieldCode?.Trim(),
+            BizSizeCode = input.BizSizeCode?.Trim(),
             PresentBy = presentBy,
             NNTPosition = input.NNTPosition?.Trim(),
             PresentIDNo = input.PresentIDNo?.Trim(),
@@ -256,6 +261,8 @@ public class OrgBranchService(AppDbContext db) : IOrgBranchService
         if (input.AreaName != null) entity.AreaName = input.AreaName.Trim();
         if (input.DLCode != null) entity.DLCode = input.DLCode.Trim();
         if (input.BizType != null) entity.BizType = input.BizType.Trim();
+        if (input.BizFieldCode != null) entity.BizFieldCode = input.BizFieldCode.Trim();
+        if (input.BizSizeCode != null) entity.BizSizeCode = input.BizSizeCode.Trim();
         if (input.NNTPosition != null) entity.NNTPosition = input.NNTPosition.Trim();
         if (input.PresentIDNo != null) entity.PresentIDNo = input.PresentIDNo.Trim();
         if (input.PresentIDType != null) entity.PresentIDType = input.PresentIDType.Trim();
@@ -327,6 +334,19 @@ public class OrgBranchService(AppDbContext db) : IOrgBranchService
                 return (false, "Ký Remote bắt buộc có Nhà cung cấp (CTSRemoteSupplier) và AgreementUUID.", null);
         }
 
+        // Biz LIVE Master.cs:49865-49899, 50337-50344: Mst_OrgSignConfig_CheckDB_MoreThanOneActive
+        var nextActive = input.FlagActive ?? cfg?.FlagActive ?? true;
+        if (nextActive && signType is "REMOTE" or "SERVER")
+        {
+            var curId = cfg?.Id ?? 0;
+            bool anotherActive = branch.SignConfigs.Any(x =>
+                x.Id != curId &&
+                x.FlagActive &&
+                string.Equals(x.SignType, signType, StringComparison.OrdinalIgnoreCase));
+            if (anotherActive)
+                return (false, $"ErridQContract.Mst_OrgSignConfig_CheckDB_MoreThanOneActive: Mỗi chi nhánh chỉ được kích hoạt tối đa 1 cấu hình CKS loại {signType}.", null);
+        }
+
         bool isNew = cfg == null;
         if (isNew)
         {
@@ -352,6 +372,7 @@ public class OrgBranchService(AppDbContext db) : IOrgBranchService
         if (input.CAOrg != null) cfg.CAOrg = input.CAOrg.Trim();
         if (input.CAEffDTimeUTCStart.HasValue) cfg.CAEffDTimeUTCStart = input.CAEffDTimeUTCStart;
         if (input.CAEffDTimeUTCEnd.HasValue) cfg.CAEffDTimeUTCEnd = input.CAEffDTimeUTCEnd;
+        if (input.CTSPath != null) cfg.CTSPath = input.CTSPath.Trim();
         if (input.ServerSignFilePath != null) cfg.ServerSignFilePath = input.ServerSignFilePath.Trim();
         if (!string.IsNullOrWhiteSpace(input.ServerSignPassword)) cfg.ServerSignPassword = input.ServerSignPassword.Trim();
         if (input.SupplierCode != null) cfg.SupplierCode = input.SupplierCode.Trim();

@@ -120,6 +120,19 @@
                 </tbody>
             </table>
         </div>
+        @if (branches.TotalPages > 1)
+        {
+            <div class="d-flex justify-content-between align-items-center mt-3 small">
+                <span class="text-muted">Trang @(branches.Page + 1) / @branches.TotalPages (@branches.TotalCount chi nhánh)</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int p = 0; p < branches.TotalPages; p++)
+                    {
+                        var url = $"/Org?mst={Uri.EscapeDataString(filter.Mst ?? "")}&name={Uri.EscapeDataString(filter.Name ?? "")}&flagActive={Uri.EscapeDataString(flagActiveRaw)}&page={p}&pageSize={branches.PageSize}";
+                        <a href="@url" class="btn @(p == branches.Page ? "btn-primary" : "btn-outline-primary")">@(p + 1)</a>
+                    }
+                </div>
+            </div>
+        }
     </div>
 </div>
 

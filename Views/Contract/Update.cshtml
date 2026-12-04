@@ -1,0 +1,449 @@
+@model Contract
+@{
+    ViewData["Title"] = $"Chỉnh sửa HĐ {Model.DisplayNo}";
+    var types = ViewBag.Types as List<ContractType> ?? [];
+    var customers = ViewBag.Customers as List<Customer> ?? [];
+    var refContracts = ViewBag.RefContracts as List<Contract> ?? [];
+    bool isDraft = Model.Status == ContractStatus.Draft;
+    var (st, css) = Ui.Status(Model.Status);
+    var chContract = (Model.ChannelTypeContract ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var chOtp = (Model.ChannelTypeOTP ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var orderedParties = Model.Parties.OrderBy(p => p.SignOrder).ToList();
+    var orderedFiles = Model.Files.OrderBy(f => f.Idx).ToList();
+    var orderedElements = Model.Elements.OrderBy(e => e.PageIdx).ThenBy(e => e.Id).ToList();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Chỉnh sửa hợp đồng @Model.DisplayNo
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Update.cshtml — Contract_Contract)</small>
+        </h1>
+        <div class="small text-muted">
+            Mã tra cứu: <code>@Model.Code</code> · Trạng thái: <span class="badge bg-@css">@st (@Ui.QContractStatusCode(Model.Status))</span>
+        </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if (isDraft)
+        {
+            <button type="button" class="btn btn-sm btn-primary" onclick="submitUpdateContract('save')"><i class="bi bi-save me-1"></i>Lưu</button>
+            <button type="button" class="btn btn-sm btn-info text-white" onclick="submitUpdateContract('save_send')"><i class="bi bi-send me-1"></i>Lưu &amp; gửi</button>
+            <button type="button" class="btn btn-sm btn-success" onclick="submitUpdateContract('save_sign')"><i class="bi bi-pen me-1"></i>Ký &amp; gửi</button>
+        }
+        <a href="/Contract/Detail/@Model.Id" class="btn btn-sm btn-outline-secondary">Xem chi tiết</a>
+    </div>
+</div>
+
+@if (!isDraft)
+{
+    <div class="alert alert-warning small">
+        <i class="bi bi-exclamation-triangle me-1"></i>
+        Hợp đồng đang ở trạng thái <b>@st</b> — theo quy trình QContract chỉ được chỉnh sửa toàn phần khi ở trạng thái <b>Bản nháp (PENDING)</b>.
+    </div>
+}
+
+<form asp-action="Update" asp-route-id="@Model.Id" method="post" id="frmUpdateContract">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="ActionMode" id="updActionMode" value="save" />
+
+    <div class="card">
+        <div class="card-header bg-white pb-0 border-bottom-0">
+            <ul class="nav nav-tabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab_upd_info" type="button"><span class="badge bg-primary me-1">1</span>Thông tin chung</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_upd_parties" type="button"><span class="badge bg-primary me-1">2</span>Các bên ký kết (@orderedParties.Count)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_upd_elements" type="button"><span class="badge bg-primary me-1">3</span>Vị trí ký &amp; Tham số (@orderedElements.Count)</button></li>
+            </ul>
+        </div>
+        <div class="card-body tab-content">
+
+            <!-- ═══ TAB 1: THÔNG TIN CHUNG ═══ -->
+            <div class="tab-pane fade show active" id="tab_upd_info">
+                <div class="row g-3">
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Mẫu hợp đồng (TContractCode / TContracName)</label>
+                            <div class="input-group input-group-sm">
+                                <input name="TContractCode" value="@Model.TContractCode" class="form-control bg-light" readonly />
+                                <input name="TContracName" value="@Model.TContracName" class="form-control bg-light" readonly />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Số hợp đồng (ContractNo) *</label>
+                            <div class="input-group input-group-sm">
+                                <input name="ContractNo" id="updContractNo" value="@Model.ContractNo" class="form-control" required readonly="@(!isDraft)" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="checkUpdContractNo('@Model.Code')">Kiểm trùng</button>
+                            </div>
+                            <div id="updChkNoMsg" class="small mt-1"></div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Tên hợp đồng (ContractName) *</label>
+                            <input name="Title" value="@Model.Title" class="form-control form-control-sm" required readonly="@(!isDraft)" />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hợp đồng</label>
+                                <input type="date" name="ContractDate" value="@((Model.ContractDate ?? Model.CreatedAt).ToString("yyyy-MM-dd"))" class="form-control form-control-sm" readonly="@(!isDraft)" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Hình thức ký</label>
+                                <select name="SignType" class="form-select form-select-sm" disabled="@(!isDraft)">
+                                    <option value="USBTOKEN" selected="@(Model.SignType == "USBTOKEN")">USBTOKEN</option>
+                                    <option value="SERVER" selected="@(Model.SignType == "SERVER")">SERVER</option>
+                                    <option value="REMOTE" selected="@(Model.SignType == "REMOTE")">REMOTE</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Loại hợp đồng (ContractType)</label>
+                            <select name="TypeId" class="form-select form-select-sm" disabled="@(!isDraft)">
+                                <option value="">— Chọn loại hợp đồng —</option>
+                                @foreach (var t in types)
+                                {
+                                    <option value="@t.Id" selected="@(Model.TypeId == t.Id)">@t.Name (@t.Code)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hiệu lực</label>
+                                <input type="date" name="EffDateStart" value="@(Model.EffDateStart?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" readonly="@(!isDraft)" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hết hiệu lực</label>
+                                <input type="date" name="EffDateEnd" value="@(Model.EffDateEnd?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" readonly="@(!isDraft)" />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Ghi chú (Remark)</label>
+                            <textarea name="Note" rows="2" maxlength="400" class="form-control form-control-sm" readonly="@(!isDraft)">@Model.Note</textarea>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Tên file HĐ/TL</label>
+                                <input name="ContractFileName" value="@Model.ContractFileName" class="form-control form-control-sm" readonly="@(!isDraft)" />
+                            </div>
+                            <div class="col-6 d-flex align-items-end">
+                                <div class="form-check mb-1">
+                                    <input type="checkbox" class="form-check-input" id="updFlagOtp" name="FlagCheckOTP" value="true" checked="@Model.FlagCheckOTP" disabled="@(!isDraft)" />
+                                    <input type="hidden" name="FlagCheckOTP" value="false" />
+                                    <label class="form-check-label small" for="updFlagOtp">Xác thực OTP khi ký</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <div class="form-check mb-1">
+                                <input type="checkbox" class="form-check-input" id="updAnnex" name="FlagContractAnnex" value="true" checked="@Model.FlagContractAnnex" disabled="@(!isDraft)" onchange="document.getElementById('updBoxRefNo').classList.toggle('d-none', !this.checked)" />
+                                <input type="hidden" name="FlagContractAnnex" value="false" />
+                                <label class="form-check-label small fw-semibold" for="updAnnex">Là phụ lục hợp đồng</label>
+                            </div>
+                            <div id="updBoxRefNo" class="@(Model.FlagContractAnnex ? "" : "d-none")">
+                                <select name="ContractRefNo" class="form-select form-select-sm" disabled="@(!isDraft)">
+                                    <option value="">-- Chọn HĐ gốc đã hoàn tất --</option>
+                                    @foreach (var rc in refContracts)
+                                    {
+                                        <option value="@(rc.ContractNo ?? rc.Code)" selected="@(Model.ContractRefNo == rc.ContractNo || Model.ContractRefNo == rc.Code)">@rc.DisplayNo — @rc.Title</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Kênh gửi HĐ/TL *</label>
+                            <div class="d-flex gap-3 small">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="channelContract" value="@ch" checked="@chContract.Contains(ch, StringComparer.OrdinalIgnoreCase)" disabled="@(!isDraft)" />@ch</label>
+                                }
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Kênh gửi OTP *</label>
+                            <div class="d-flex gap-3 small">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="channelOtp" value="@ch" checked="@chOtp.Contains(ch, StringComparer.OrdinalIgnoreCase)" disabled="@(!isDraft)" />@ch</label>
+                                }
+                            </div>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-5">
+                                <label class="form-label small fw-semibold">Giá trị HĐ</label>
+                                <input type="number" step="1000" name="Value" id="updValContract" value="@Model.Value" class="form-control form-control-sm" oninput="recalcUpdExchange()" readonly="@(!isDraft)" />
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Tiền tệ</label>
+                                <select name="CurrencyCode" class="form-select form-select-sm" disabled="@(!isDraft)">
+                                    <option value="VND" selected="@(Model.CurrencyCode == "VND")">VND</option>
+                                    <option value="USD" selected="@(Model.CurrencyCode == "USD")">USD</option>
+                                    <option value="EUR" selected="@(Model.CurrencyCode == "EUR")">EUR</option>
+                                </select>
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Tỉ giá</label>
+                                <input type="number" step="0.01" name="CurrencyRate" id="updCurrRate" value="@Model.CurrencyRate" class="form-control form-control-sm" oninput="recalcUpdExchange()" readonly="@(!isDraft)" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small text-muted">Quy đổi (VND)</label>
+                                <input type="text" id="updValExchange" class="form-control form-control-sm bg-light" value="@Model.ValExchange.ToString("N0")" readonly />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Đã thanh toán</label>
+                                <input type="number" step="1000" name="ValPaymented" value="@Model.ValPaymented" class="form-control form-control-sm" readonly="@(!isDraft)" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Nội dung điều khoản hợp đồng</label>
+                        <textarea name="Body" rows="4" class="form-control form-control-sm" readonly="@(!isDraft)">@Model.Body</textarea>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-semibold mb-0">Tài liệu tham chiếu đính kèm</label>
+                            @if (isDraft) { <button type="button" class="btn btn-sm btn-outline-primary py-0" onclick="addUpdFileRow()"><i class="bi bi-plus me-1"></i>Thêm tài liệu</button> }
+                        </div>
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr><th>Tên file</th><th>Mô tả</th><th style="width:120px">Phạm vi</th><th style="width:40px"></th></tr></thead>
+                            <tbody id="tbodyUpdFiles">
+                            @for (int i = 0; i < orderedFiles.Count; i++)
+                            {
+                                var f = orderedFiles[i];
+                                <tr>
+                                    <td><input name="Files[@i].ContractFileName" value="@f.ContractFileName" class="form-control form-control-sm" /></td>
+                                    <td><input name="Files[@i].ContractFileDesc" value="@f.ContractFileDesc" class="form-control form-control-sm" /></td>
+                                    <td>
+                                        <select name="Files[@i].FlagPublic" class="form-select form-select-sm">
+                                            <option value="true" selected="@f.FlagPublic">Công khai</option>
+                                            <option value="false" selected="@(!f.FlagPublic)">Nội bộ</option>
+                                        </select>
+                                    </td>
+                                    <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeUpdRow(this, '#tbodyUpdFiles tr', 'Files')">&times;</button></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ TAB 2: CÁC BÊN KÝ KẾT ═══ -->
+            <div class="tab-pane fade" id="tab_upd_parties">
+                <div class="d-flex gap-4 flex-wrap mb-3 pb-2 border-bottom small">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="updOrderSign" name="FlagCheckOrderSign" value="true" checked="@Model.FlagCheckOrderSign" disabled="@(!isDraft)" />
+                        <input type="hidden" name="FlagCheckOrderSign" value="false" />
+                        <label class="form-check-label fw-semibold" for="updOrderSign">Quy định thứ tự ký</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="updAccessKey" name="FlagSysGenAccessKey" value="true" checked="@Model.FlagSysGenAccessKey" disabled="@(!isDraft)" />
+                        <input type="hidden" name="FlagSysGenAccessKey" value="false" />
+                        <label class="form-check-label fw-semibold" for="updAccessKey">Hệ thống tự sinh AccessKey</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="updPartnerFirst" name="FlagCreatePartnerSignFirst" value="true" checked="@Model.FlagCreatePartnerSignFirst" disabled="@(!isDraft)" />
+                        <input type="hidden" name="FlagCreatePartnerSignFirst" value="false" />
+                        <label class="form-check-label fw-semibold" for="updPartnerFirst">Đối tác ký trước đơn vị tạo</label>
+                    </div>
+                </div>
+
+                @if (isDraft)
+                {
+                    <div class="d-flex justify-content-end gap-2 mb-2">
+                        <select id="selUpdQuickCust" class="form-select form-select-sm" style="width:240px">
+                            <option value="">-- Thêm từ Mst_Customer --</option>
+                            @foreach (var cu in customers)
+                            {
+                                <option value="@cu.CustomerCode"
+                                        data-name="@cu.CustomerName"
+                                        data-mst="@(cu.MST ?? cu.TaxCode)"
+                                        data-email="@(cu.ContactEmail ?? cu.CustomerEmail)"
+                                        data-phone="@(cu.CustomerMobilePhone ?? cu.CustomerPhoneNo)"
+                                        data-rep="@cu.RepresentName"
+                                        data-reppos="@cu.RepresentPosition">
+                                    @cu.CustomerCode — @cu.CustomerName
+                                </option>
+                            }
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addUpdParty()"><i class="bi bi-plus-circle me-1"></i>Thêm đối tác</button>
+                    </div>
+                }
+
+                <div id="updPartiesContainer" class="row g-3">
+                    @for (int i = 0; i < orderedParties.Count; i++)
+                    {
+                        var p = orderedParties[i];
+                        <div class="col-md-6 upd-party-card">
+                            <div class="border rounded p-3 @(p.FlagOrgCreate ? "bg-light" : "")">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-@(p.FlagOrgCreate ? "primary" : "secondary")">@Ui.Role(p.Role) (@p.PartyCode)</span>
+                                    <input type="hidden" name="Parties[@i].Role" value="@((int)p.Role)" />
+                                    <input type="hidden" name="Parties[@i].FlagOrgCreate" value="@(p.FlagOrgCreate ? "true" : "false")" />
+                                    <input type="hidden" name="Parties[@i].PartyCode" value="@p.PartyCode" />
+                                    <input type="hidden" name="Parties[@i].CustomerCode" value="@p.CustomerCode" />
+                                    @if (isDraft && !p.FlagOrgCreate)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeUpdParty(this)">Xóa</button>
+                                    }
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-8"><label class="form-label small mb-0">Tên đơn vị *</label><input name="Parties[@i].CustomerName" value="@(p.CustomerName ?? p.Name)" class="form-control form-control-sm" required /></div>
+                                    <div class="col-4"><label class="form-label small mb-0">MST</label><input name="Parties[@i].TaxCode" value="@p.TaxCode" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small mb-0">Người đại diện *</label><input name="Parties[@i].Name" value="@p.Name" class="form-control form-control-sm" required /></div>
+                                    <div class="col-6"><label class="form-label small mb-0">Chức vụ</label><input name="Parties[@i].RepresentPosition" value="@p.RepresentPosition" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small mb-0">Email</label><input name="Parties[@i].Email" value="@p.Email" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small mb-0">SĐT</label><input name="Parties[@i].Phone" value="@p.Phone" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small mb-0">ZaloUserID</label><input name="Parties[@i].ZaloUserID" value="@p.ZaloUserID" class="form-control form-control-sm" /></div>
+                                    <div class="col-6"><label class="form-label small mb-0">AccessKey</label><input name="Parties[@i].AccessKey" value="@p.AccessKey" class="form-control form-control-sm" /></div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- ═══ TAB 3: VỊ TRÍ KÝ & THAM SỐ ═══ -->
+            <div class="tab-pane fade" id="tab_upd_elements">
+                @if (isDraft)
+                {
+                    <div class="d-flex justify-content-end mb-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addUpdElementRow()"><i class="bi bi-plus-circle me-1"></i>Thêm vị trí / tham số</button>
+                    </div>
+                }
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr><th>Loại ô</th><th>Bên (PartyCode)</th><th>Mã tham số</th><th>Tên hiển thị</th><th>Giá trị</th><th style="width:70px">Trang</th><th style="width:70px">X</th><th style="width:70px">Y</th><th style="width:40px"></th></tr>
+                    </thead>
+                    <tbody id="tbodyUpdElements">
+                    @for (int i = 0; i < orderedElements.Count; i++)
+                    {
+                        var el = orderedElements[i];
+                        <tr>
+                            <td>
+                                <select name="Elements[@i].ElementType" class="form-select form-select-sm">
+                                    @foreach (var et in new[] { "DIGITAL", "ELECTRONIC", "SHORT", "CONTRACTNO", "CONTRACTDATE", "TEXT", "DATE", "NUMBER" })
+                                    {
+                                        <option value="@et" selected="@(string.Equals(el.ElementType, et, StringComparison.OrdinalIgnoreCase))">@et</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input name="Elements[@i].PartyCode" value="@el.PartyCode" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[@i].ElementCode" value="@el.ElementCode" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[@i].ElementName" value="@el.ElementName" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[@i].ElementTypeValue" value="@el.ElementTypeValue" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[@i].PageIdx" value="@el.PageIdx" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[@i].ElementX" value="@el.ElementX" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[@i].ElementY" value="@el.ElementY" class="form-control form-control-sm" /></td>
+                            <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeUpdRow(this, '#tbodyUpdElements tr', 'Elements')">&times;</button></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    function submitUpdateContract(mode) {
+        document.getElementById('updActionMode').value = mode;
+        var frm = document.getElementById('frmUpdateContract');
+        if (frm.reportValidity()) frm.submit();
+    }
+    function recalcUpdExchange() {
+        var val = parseFloat(document.getElementById('updValContract').value || '0') || 0;
+        var rate = parseFloat(document.getElementById('updCurrRate').value || '1') || 1;
+        document.getElementById('updValExchange').value = Math.round(val * rate).toLocaleString('vi-VN');
+    }
+    async function checkUpdContractNo(excludeCode) {
+        var no = (document.getElementById('updContractNo').value || '').trim();
+        var box = document.getElementById('updChkNoMsg');
+        if (!no) { box.textContent = 'Nhập số hợp đồng cần kiểm tra.'; return; }
+        var resp = await fetch('/api/v1/contracts/check-no?contractNo=' + encodeURIComponent(no) + '&excludeCode=' + encodeURIComponent(excludeCode || ''));
+        var d = await resp.json();
+        box.className = 'small mt-1 fw-semibold ' + (d.exists ? 'text-danger' : 'text-success');
+        box.textContent = d.message || (d.exists ? 'Số hợp đồng đã tồn tại!' : 'Hợp lệ');
+    }
+    function addUpdFileRow() {
+        var tb = document.getElementById('tbodyUpdFiles');
+        var idx = tb.querySelectorAll('tr').length;
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+            '<td><input name="Files[' + idx + '].ContractFileName" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Files[' + idx + '].ContractFileDesc" class="form-control form-control-sm" /></td>' +
+            '<td><select name="Files[' + idx + '].FlagPublic" class="form-select form-select-sm"><option value="true">Công khai</option><option value="false">Nội bộ</option></select></td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeUpdRow(this, \'#tbodyUpdFiles tr\', \'Files\')">&times;</button></td>';
+        tb.appendChild(tr);
+    }
+    function addUpdElementRow() {
+        var tb = document.getElementById('tbodyUpdElements');
+        var idx = tb.querySelectorAll('tr').length;
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+            '<td><select name="Elements[' + idx + '].ElementType" class="form-select form-select-sm"><option value="DIGITAL">DIGITAL</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="CONTRACTNO">CONTRACTNO</option><option value="CONTRACTDATE">CONTRACTDATE</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>' +
+            '<td><input name="Elements[' + idx + '].PartyCode" value="PARTY_B1" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Elements[' + idx + '].ElementCode" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Elements[' + idx + '].ElementName" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Elements[' + idx + '].ElementTypeValue" class="form-control form-control-sm" /></td>' +
+            '<td><input type="number" name="Elements[' + idx + '].PageIdx" value="1" class="form-control form-control-sm" /></td>' +
+            '<td><input type="number" name="Elements[' + idx + '].ElementX" value="60" class="form-control form-control-sm" /></td>' +
+            '<td><input type="number" name="Elements[' + idx + '].ElementY" value="640" class="form-control form-control-sm" /></td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeUpdRow(this, \'#tbodyUpdElements tr\', \'Elements\')">&times;</button></td>';
+        tb.appendChild(tr);
+    }
+    function removeUpdRow(btn, selector, prefix) {
+        btn.closest('tr').remove();
+        document.querySelectorAll(selector).forEach(function (tr, i) {
+            tr.querySelectorAll('input, select').forEach(function (inp) {
+                if (inp.name) inp.name = inp.name.replace(new RegExp(prefix + '\\[\\d+\\]'), prefix + '[' + i + ']');
+            });
+        });
+    }
+    function addUpdParty() {
+        var sel = document.getElementById('selUpdQuickCust');
+        var opt = sel.options[sel.selectedIndex];
+        var box = document.getElementById('updPartiesContainer');
+        var idx = box.querySelectorAll('.upd-party-card').length;
+        var d = opt && opt.value ? opt.dataset : {};
+        var div = document.createElement('div');
+        div.className = 'col-md-6 upd-party-card';
+        div.innerHTML =
+            '<div class="border rounded p-3">' +
+            '<div class="d-flex justify-content-between align-items-center mb-2">' +
+            '<span class="badge bg-secondary">Bên B' + idx + '</span>' +
+            '<input type="hidden" name="Parties[' + idx + '].Role" value="1" />' +
+            '<input type="hidden" name="Parties[' + idx + '].FlagOrgCreate" value="false" />' +
+            '<input type="hidden" name="Parties[' + idx + '].PartyCode" value="PARTY_B' + idx + '" />' +
+            '<input type="hidden" name="Parties[' + idx + '].CustomerCode" value="' + (opt && opt.value ? opt.value : '') + '" />' +
+            '<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeUpdParty(this)">Xóa</button>' +
+            '</div>' +
+            '<div class="row g-2">' +
+            '<div class="col-8"><label class="form-label small mb-0">Tên đơn vị *</label><input name="Parties[' + idx + '].CustomerName" value="' + (d.name || '') + '" class="form-control form-control-sm" required /></div>' +
+            '<div class="col-4"><label class="form-label small mb-0">MST</label><input name="Parties[' + idx + '].TaxCode" value="' + (d.mst || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Người đại diện *</label><input name="Parties[' + idx + '].Name" value="' + (d.rep || d.name || '') + '" class="form-control form-control-sm" required /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Chức vụ</label><input name="Parties[' + idx + '].RepresentPosition" value="' + (d.reppos || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Email</label><input name="Parties[' + idx + '].Email" value="' + (d.email || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">SĐT</label><input name="Parties[' + idx + '].Phone" value="' + (d.phone || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">ZaloUserID</label><input name="Parties[' + idx + '].ZaloUserID" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">AccessKey</label><input name="Parties[' + idx + '].AccessKey" class="form-control form-control-sm" /></div>' +
+            '</div></div>';
+        box.appendChild(div);
+    }
+    function removeUpdParty(btn) {
+        var cards = document.querySelectorAll('#updPartiesContainer .upd-party-card');
+        if (cards.length <= 1) { alert('Cần ít nhất 1 bên tham gia.'); return; }
+        btn.closest('.upd-party-card').remove();
+        document.querySelectorAll('#updPartiesContainer .upd-party-card').forEach(function (card, i) {
+            card.querySelectorAll('input, select').forEach(function (inp) {
+                if (inp.name) inp.name = inp.name.replace(/Parties\[\d+\]/, 'Parties[' + i + ']');
+            });
+        });
+    }
+</script>
+}

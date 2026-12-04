@@ -1,62 +1,470 @@
 @{
-    ViewData["Title"] = "Soạn hợp đồng";
-    var types = (List<ContractType>)ViewBag.Types;
+    ViewData["Title"] = "Soạn hợp đồng mới";
+    var types = ViewBag.Types as List<ContractType> ?? [];
+    var customers = ViewBag.Customers as List<Customer> ?? [];
+    var refContracts = ViewBag.RefContracts as List<Contract> ?? [];
+    var copyFrom = ViewBag.CopyFrom as Contract;
+    var prev = ViewBag.PrevInput as ContractUpsertFullInput;
+
+    string initTitle = prev?.Title ?? (copyFrom != null ? $"{copyFrom.Title} (Bản sao)" : "");
+    int? initTypeId = prev?.TypeId ?? copyFrom?.TypeId;
+    string initTCode = prev?.TContractCode ?? copyFrom?.TContractCode ?? "";
+    string initTName = prev?.TContracName ?? copyFrom?.TContracName ?? "";
+    decimal initVal = prev?.Value ?? copyFrom?.Value ?? 0m;
+    string initCurr = prev?.CurrencyCode ?? copyFrom?.CurrencyCode ?? "VND";
+    decimal initRate = prev?.CurrencyRate ?? copyFrom?.CurrencyRate ?? 1m;
+    string initBody = prev?.Body ?? copyFrom?.Body ?? "";
+    string initNote = prev?.Note ?? copyFrom?.Note ?? "";
+    bool initAnnex = prev?.FlagContractAnnex ?? copyFrom?.FlagContractAnnex ?? false;
+    string initRefNo = prev?.ContractRefNo ?? copyFrom?.ContractRefNo ?? "";
+    bool initOrder = prev?.FlagCheckOrderSign ?? copyFrom?.FlagCheckOrderSign ?? false;
+    bool initSysKey = prev?.FlagSysGenAccessKey ?? copyFrom?.FlagSysGenAccessKey ?? false;
+    bool initPartnerFirst = prev?.FlagCreatePartnerSignFirst ?? copyFrom?.FlagCreatePartnerSignFirst ?? false;
+    bool initOtp = prev?.FlagCheckOTP ?? copyFrom?.FlagCheckOTP ?? false;
+    string initChC = prev?.ChannelTypeContract ?? copyFrom?.ChannelTypeContract ?? "EMAIL";
+    string initChO = prev?.ChannelTypeOTP ?? copyFrom?.ChannelTypeOTP ?? "EMAIL";
+    string initSignType = prev?.SignType ?? copyFrom?.SignType ?? "USBTOKEN";
 }
 
-<div class="card">
-    <div class="card-body">
-        <form asp-action="Create" method="post" id="frm">
-            @Html.AntiForgeryToken()
-            <div class="row g-3">
-                <div class="col-md-8">
-                    <label class="form-label small text-muted">Tiêu đề hợp đồng *</label>
-                    <input name="title" class="form-control" placeholder="VD: Hợp đồng đại lý khu vực..." required />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label small text-muted">Giá trị (đ)</label>
-                    <input name="value" type="number" step="1000" value="0" class="form-control" />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label small text-muted">Loại hợp đồng</label>
-                    <select name="typeId" class="form-select" id="typeSel">
-                        <option value="">— Chọn loại —</option>
-                        @foreach (var t in types) { <option value="@t.Id" data-body="@t.BodyTemplate">@t.Name</option> }
-                    </select>
-                </div>
-                <div class="col-12">
-                    <label class="form-label small text-muted">Nội dung</label>
-                    <textarea name="body" id="body" class="form-control" rows="4" placeholder="Nội dung điều khoản..."></textarea>
-                </div>
-            </div>
-
-            <hr class="my-4" />
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <div class="fw-semibold mb-2"><span class="badge bg-secondary me-1">Bên A</span> (bên đề nghị)</div>
-                    <input name="partyAName" class="form-control mb-2" placeholder="Tên Bên A *" required />
-                    <input name="partyAEmail" type="email" class="form-control" placeholder="Email Bên A" />
-                </div>
-                <div class="col-md-6">
-                    <div class="fw-semibold mb-2"><span class="badge bg-secondary me-1">Bên B</span> (bên nhận)</div>
-                    <input name="partyBName" class="form-control mb-2" placeholder="Tên Bên B *" required />
-                    <input name="partyBEmail" type="email" class="form-control" placeholder="Email Bên B" />
-                </div>
-            </div>
-
-            <div class="mt-4">
-                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Tạo hợp đồng nháp</button>
-                <a href="/Contract" class="btn btn-outline-secondary">Hủy</a>
-            </div>
-        </form>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Soạn hợp đồng mới
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Create.cshtml — Contract_Contract)</small>
+        </h1>
+        <div class="small text-muted">Đủ 3 tab chuẩn nguồn: Thông tin chung · Các bên ký kết · Vị trí ký &amp; Tham số</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-primary" onclick="submitCreateContract('save')"><i class="bi bi-save me-1"></i>Lưu nháp</button>
+        <button type="button" class="btn btn-sm btn-info text-white" onclick="submitCreateContract('save_send')"><i class="bi bi-send me-1"></i>Lưu &amp; gửi</button>
+        <button type="button" class="btn btn-sm btn-success" onclick="submitCreateContract('save_sign')"><i class="bi bi-pen me-1"></i>Ký &amp; gửi</button>
+        <a href="/Contract" class="btn btn-sm btn-outline-secondary">Hủy</a>
     </div>
 </div>
 
+<form asp-action="Create" method="post" id="frmCreateContract">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="ActionMode" id="inpActionMode" value="save" />
+
+    <div class="card">
+        <div class="card-header bg-white pb-0 border-bottom-0">
+            <ul class="nav nav-tabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab_create_info" type="button"><span class="badge bg-primary me-1">1</span>Thông tin chung</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_create_parties" type="button"><span class="badge bg-primary me-1">2</span>Các bên ký kết</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_create_elements" type="button"><span class="badge bg-primary me-1">3</span>Vị trí ký &amp; Tham số</button></li>
+            </ul>
+        </div>
+        <div class="card-body tab-content">
+
+            <!-- ═══ TAB 1: THÔNG TIN CHUNG ═══ -->
+            <div class="tab-pane fade show active" id="tab_create_info">
+                <div class="row g-3">
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Mẫu hợp đồng (TContractCode / TContracName)</label>
+                            <div class="input-group input-group-sm">
+                                <input name="TContractCode" id="inpTCode" value="@initTCode" class="form-control" placeholder="Mã mẫu (VD: MAU-MB-01)" />
+                                <input name="TContracName" id="inpTName" value="@initTName" class="form-control" placeholder="Tên mẫu" />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Số hợp đồng (ContractNo)</label>
+                            <div class="input-group input-group-sm">
+                                <input name="ContractNo" id="inpContractNo" value="@prev?.ContractNo" class="form-control" placeholder="Để trống nếu tự sinh" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="checkContractNoDup()">Kiểm trùng</button>
+                            </div>
+                            <div id="chkNoMsg" class="small mt-1"></div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Tên hợp đồng (ContractName) *</label>
+                            <input name="Title" value="@initTitle" class="form-control form-control-sm" required placeholder="VD: Hợp đồng mua bán thiết bị..." />
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hợp đồng</label>
+                                <input type="date" name="ContractDate" value="@((prev?.ContractDate ?? DateTime.Today).ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Hình thức ký (SignType)</label>
+                                <select name="SignType" class="form-select form-select-sm">
+                                    <option value="USBTOKEN" selected="@(initSignType == "USBTOKEN")">USBTOKEN</option>
+                                    <option value="SERVER" selected="@(initSignType == "SERVER")">SERVER</option>
+                                    <option value="REMOTE" selected="@(initSignType == "REMOTE")">REMOTE</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Loại hợp đồng (ContractType)</label>
+                            <select name="TypeId" id="selContractType" class="form-select form-select-sm" onchange="onContractTypeChange(this)">
+                                <option value="">— Chọn loại hợp đồng —</option>
+                                @foreach (var t in types.Where(x => x.FlagActive))
+                                {
+                                    <option value="@t.Id" data-body="@t.BodyTemplate" selected="@(initTypeId == t.Id)">@t.Name (@t.Code)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hiệu lực</label>
+                                <input type="date" name="EffDateStart" value="@(prev?.EffDateStart?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hết hiệu lực</label>
+                                <input type="date" name="EffDateEnd" value="@(prev?.EffDateEnd?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Ghi chú (Remark)</label>
+                            <textarea name="Note" rows="2" maxlength="400" class="form-control form-control-sm">@initNote</textarea>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Tên file HĐ/TL</label>
+                                <input name="ContractFileName" value="@prev?.ContractFileName" class="form-control form-control-sm" placeholder="HopDong.pdf" />
+                            </div>
+                            <div class="col-6 d-flex align-items-end">
+                                <div class="form-check mb-1">
+                                    <input type="checkbox" class="form-check-input" id="chkCreateOtp" name="FlagCheckOTP" value="true" checked="@initOtp" />
+                                    <input type="hidden" name="FlagCheckOTP" value="false" />
+                                    <label class="form-check-label small" for="chkCreateOtp">Xác thực OTP khi ký</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <div class="form-check mb-1">
+                                <input type="checkbox" class="form-check-input" id="chkAnnex" name="FlagContractAnnex" value="true" checked="@initAnnex" onchange="document.getElementById('boxRefNo').classList.toggle('d-none', !this.checked)" />
+                                <input type="hidden" name="FlagContractAnnex" value="false" />
+                                <label class="form-check-label small fw-semibold" for="chkAnnex">Là phụ lục hợp đồng (FlagContractAnnex)</label>
+                            </div>
+                            <div id="boxRefNo" class="@(initAnnex ? "" : "d-none")">
+                                <select name="ContractRefNo" class="form-select form-select-sm">
+                                    <option value="">-- Chọn HĐ gốc đã hoàn tất --</option>
+                                    @foreach (var rc in refContracts)
+                                    {
+                                        <option value="@(rc.ContractNo ?? rc.Code)" selected="@(initRefNo == rc.ContractNo || initRefNo == rc.Code)">@rc.DisplayNo — @rc.Title</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Kênh gửi HĐ/TL *</label>
+                            <div class="d-flex gap-3 small">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1 chk-ch-c" name="channelContract" value="@ch" checked="@(initChC.Contains(ch, StringComparison.OrdinalIgnoreCase))" />@ch</label>
+                                }
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Kênh gửi OTP *</label>
+                            <div class="d-flex gap-3 small">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <label class="form-check-label"><input type="checkbox" class="form-check-input me-1 chk-ch-o" name="channelOtp" value="@ch" checked="@(initChO.Contains(ch, StringComparison.OrdinalIgnoreCase))" />@ch</label>
+                                }
+                            </div>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-5">
+                                <label class="form-label small fw-semibold">Giá trị HĐ</label>
+                                <input type="number" step="1000" name="Value" id="inpValContract" value="@initVal" class="form-control form-control-sm" oninput="recalcCreateExchange()" />
+                            </div>
+                            <div class="col-3">
+                                <label class="form-label small fw-semibold">Tiền tệ</label>
+                                <select name="CurrencyCode" id="selCurr" class="form-select form-select-sm" onchange="recalcCreateExchange()">
+                                    <option value="VND" selected="@(initCurr == "VND")">VND</option>
+                                    <option value="USD" selected="@(initCurr == "USD")">USD</option>
+                                    <option value="EUR" selected="@(initCurr == "EUR")">EUR</option>
+                                </select>
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Tỉ giá</label>
+                                <input type="number" step="0.01" name="CurrencyRate" id="inpCurrRate" value="@initRate" class="form-control form-control-sm" oninput="recalcCreateExchange()" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small text-muted">Quy đổi (VND)</label>
+                                <input type="text" id="dispValExchange" class="form-control form-control-sm bg-light" value="@((initVal * initRate).ToString("N0"))" readonly />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Đã thanh toán</label>
+                                <input type="number" step="1000" name="ValPaymented" value="@(prev?.ValPaymented ?? 0)" class="form-control form-control-sm" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Nội dung điều khoản hợp đồng</label>
+                        <textarea name="Body" id="txtContractBody" rows="4" class="form-control form-control-sm" placeholder="Nhập nội dung điều khoản...">@initBody</textarea>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-semibold mb-0">Tài liệu tham chiếu đính kèm (Contract_ContractFiles)</label>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0" onclick="addCreateFileRow()"><i class="bi bi-plus me-1"></i>Thêm tài liệu</button>
+                        </div>
+                        <table class="table table-sm table-bordered mb-0">
+                            <thead class="table-light"><tr><th>Tên file</th><th>Mô tả</th><th style="width:120px">Phạm vi</th><th style="width:40px"></th></tr></thead>
+                            <tbody id="tbodyCreateFiles"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ TAB 2: CÁC BÊN KÝ KẾT ═══ -->
+            <div class="tab-pane fade" id="tab_create_parties">
+                <div class="d-flex gap-4 flex-wrap mb-3 pb-2 border-bottom small">
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="ckOrderSign" name="FlagCheckOrderSign" value="true" checked="@initOrder" />
+                        <input type="hidden" name="FlagCheckOrderSign" value="false" />
+                        <label class="form-check-label fw-semibold" for="ckOrderSign">Quy định thứ tự ký (FlagCheckOrderSign)</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="ckAccessKey" name="FlagSysGenAccessKey" value="true" checked="@initSysKey" />
+                        <input type="hidden" name="FlagSysGenAccessKey" value="false" />
+                        <label class="form-check-label fw-semibold" for="ckAccessKey">Hệ thống tự sinh AccessKey (FlagSysGenAccessKey)</label>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="ckPartnerFirst" name="FlagCreatePartnerSignFirst" value="true" checked="@initPartnerFirst" />
+                        <input type="hidden" name="FlagCreatePartnerSignFirst" value="false" />
+                        <label class="form-check-label fw-semibold" for="ckPartnerFirst">Đối tác ký trước đơn vị tạo (FlagCreatePartnerSignFirst)</label>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="small text-muted">Chọn nhanh đối tác từ danh bạ hoặc nhập trực tiếp bên dưới.</div>
+                    <div class="d-flex gap-2">
+                        <select id="selQuickCust" class="form-select form-select-sm" style="width:240px">
+                            <option value="">-- Chọn đối tác từ Mst_Customer --</option>
+                            @foreach (var cu in customers)
+                            {
+                                <option value="@cu.CustomerCode"
+                                        data-name="@cu.CustomerName"
+                                        data-mst="@(cu.MST ?? cu.TaxCode)"
+                                        data-email="@(cu.ContactEmail ?? cu.CustomerEmail)"
+                                        data-phone="@(cu.CustomerMobilePhone ?? cu.CustomerPhoneNo)"
+                                        data-addr="@cu.CustomerAddress"
+                                        data-rep="@cu.RepresentName"
+                                        data-reppos="@cu.RepresentPosition"
+                                        data-bank="@cu.BankName"
+                                        data-bankno="@cu.BankAccountNo">
+                                    @cu.CustomerCode — @cu.CustomerName
+                                </option>
+                            }
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addPartyFromCustomer()"><i class="bi bi-plus-circle me-1"></i>Thêm đối tác</button>
+                    </div>
+                </div>
+
+                <div id="createPartiesContainer" class="row g-3">
+                    <!-- Bên A mặc định -->
+                    <div class="col-md-6 party-card" data-idx="0">
+                        <div class="border rounded p-3 bg-light">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-primary">Bên A (Đơn vị tạo)</span>
+                                <input type="hidden" name="Parties[0].Role" value="0" />
+                                <input type="hidden" name="Parties[0].FlagOrgCreate" value="true" />
+                                <input type="hidden" name="Parties[0].PartyCode" value="PARTY_A" />
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-8"><label class="form-label small mb-0">Tên đơn vị *</label><input name="Parties[0].CustomerName" value="Công ty CP HTC" class="form-control form-control-sm" required /></div>
+                                <div class="col-4"><label class="form-label small mb-0">MST</label><input name="Parties[0].TaxCode" value="0100112233" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">Người đại diện *</label><input name="Parties[0].Name" value="Nguyễn Văn An" class="form-control form-control-sm" required /></div>
+                                <div class="col-6"><label class="form-label small mb-0">Chức vụ</label><input name="Parties[0].RepresentPosition" value="Giám đốc" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">Email</label><input name="Parties[0].Email" value="htc@corp.vn" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">SĐT</label><input name="Parties[0].Phone" value="0901000001" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">ZaloUserID</label><input name="Parties[0].ZaloUserID" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">AccessKey (tùy chọn)</label><input name="Parties[0].AccessKey" class="form-control form-control-sm" placeholder="6-50 ký tự" /></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Bên B mặc định -->
+                    <div class="col-md-6 party-card" data-idx="1">
+                        <div class="border rounded p-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-secondary">Bên B (Đối tác)</span>
+                                <input type="hidden" name="Parties[1].Role" value="1" />
+                                <input type="hidden" name="Parties[1].FlagOrgCreate" value="false" />
+                                <input type="hidden" name="Parties[1].PartyCode" value="PARTY_B1" />
+                                <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removePartyCard(this)">Xóa</button>
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-8"><label class="form-label small mb-0">Tên đơn vị *</label><input name="Parties[1].CustomerName" class="form-control form-control-sm" required placeholder="Tên công ty đối tác" /></div>
+                                <div class="col-4"><label class="form-label small mb-0">MST</label><input name="Parties[1].TaxCode" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">Người đại diện *</label><input name="Parties[1].Name" class="form-control form-control-sm" required placeholder="Họ tên người ký" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">Chức vụ</label><input name="Parties[1].RepresentPosition" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">Email</label><input name="Parties[1].Email" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">SĐT</label><input name="Parties[1].Phone" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">ZaloUserID</label><input name="Parties[1].ZaloUserID" class="form-control form-control-sm" /></div>
+                                <div class="col-6"><label class="form-label small mb-0">AccessKey (tùy chọn)</label><input name="Parties[1].AccessKey" class="form-control form-control-sm" placeholder="6-50 ký tự" /></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══ TAB 3: VỊ TRÍ KÝ & THAM SỐ ═══ -->
+            <div class="tab-pane fade" id="tab_create_elements">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="small text-muted">Thêm 8 loại ô chuẩn: <code>DIGITAL</code>, <code>ELECTRONIC</code>, <code>SHORT</code>, <code>CONTRACTNO</code>, <code>CONTRACTDATE</code>, <code>TEXT</code>, <code>DATE</code>, <code>NUMBER</code></div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addCreateElementRow()"><i class="bi bi-plus-circle me-1"></i>Thêm vị trí / tham số</button>
+                </div>
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr><th>Loại ô</th><th>Bên (PartyCode)</th><th>Mã tham số (ElementCode)</th><th>Tên hiển thị (ElementName)</th><th>Giá trị mặc định</th><th style="width:70px">Trang</th><th style="width:70px">X</th><th style="width:70px">Y</th><th style="width:40px"></th></tr>
+                    </thead>
+                    <tbody id="tbodyCreateElements">
+                        <tr>
+                            <td><select name="Elements[0].ElementType" class="form-select form-select-sm"><option value="DIGITAL" selected>DIGITAL (Ký số)</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="CONTRACTNO">CONTRACTNO</option><option value="CONTRACTDATE">CONTRACTDATE</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>
+                            <td><input name="Elements[0].PartyCode" value="PARTY_A" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[0].ElementCode" value="SIG_A" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[0].ElementName" value="Chữ ký Bên A" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[0].ElementTypeValue" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[0].PageIdx" value="1" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[0].ElementX" value="60" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[0].ElementY" value="640" class="form-control form-control-sm" /></td>
+                            <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeRowAndReindex(this, '#tbodyCreateElements tr', 'Elements')">&times;</button></td>
+                        </tr>
+                        <tr>
+                            <td><select name="Elements[1].ElementType" class="form-select form-select-sm"><option value="DIGITAL" selected>DIGITAL (Ký số)</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="CONTRACTNO">CONTRACTNO</option><option value="CONTRACTDATE">CONTRACTDATE</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>
+                            <td><input name="Elements[1].PartyCode" value="PARTY_B1" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[1].ElementCode" value="SIG_B1" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[1].ElementName" value="Chữ ký Bên B" class="form-control form-control-sm" /></td>
+                            <td><input name="Elements[1].ElementTypeValue" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[1].PageIdx" value="1" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[1].ElementX" value="340" class="form-control form-control-sm" /></td>
+                            <td><input type="number" name="Elements[1].ElementY" value="640" class="form-control form-control-sm" /></td>
+                            <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeRowAndReindex(this, '#tbodyCreateElements tr', 'Elements')">&times;</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</form>
+
 @section Scripts {
 <script>
-    document.getElementById('typeSel').addEventListener('change', function () {
-        var body = this.options[this.selectedIndex].getAttribute('data-body');
-        var ta = document.getElementById('body');
+    function submitCreateContract(mode) {
+        document.getElementById('inpActionMode').value = mode;
+        var frm = document.getElementById('frmCreateContract');
+        if (frm.reportValidity()) frm.submit();
+    }
+    function recalcCreateExchange() {
+        var val = parseFloat(document.getElementById('inpValContract').value || '0') || 0;
+        var rate = parseFloat(document.getElementById('inpCurrRate').value || '1') || 1;
+        document.getElementById('dispValExchange').value = Math.round(val * rate).toLocaleString('vi-VN');
+    }
+    async function checkContractNoDup() {
+        var no = (document.getElementById('inpContractNo').value || '').trim();
+        var box = document.getElementById('chkNoMsg');
+        if (!no) { box.className = 'small mt-1 text-muted'; box.textContent = 'Để trống để hệ thống tự sinh số HĐ.'; return; }
+        var resp = await fetch('/api/v1/contracts/check-no?contractNo=' + encodeURIComponent(no));
+        var d = await resp.json();
+        box.className = 'small mt-1 fw-semibold ' + (d.exists ? 'text-danger' : 'text-success');
+        box.textContent = d.message || (d.exists ? 'Số hợp đồng đã tồn tại!' : 'Hợp lệ');
+    }
+    async function onContractTypeChange(sel) {
+        var opt = sel.options[sel.selectedIndex];
+        var body = opt ? opt.getAttribute('data-body') : '';
+        var ta = document.getElementById('txtContractBody');
         if (body && !ta.value.trim()) ta.value = body;
-    });
+        if (!sel.value) return;
+        try {
+            var resp = await fetch('/ContractType/SuggestContractNo?typeId=' + encodeURIComponent(sel.value));
+            if (!resp.ok) return;
+            var d = await resp.json();
+            if (d.contractNo && !document.getElementById('inpContractNo').value.trim()) {
+                document.getElementById('inpContractNo').value = d.contractNo;
+            }
+            if (Array.isArray(d.channelContract) && d.channelContract.length > 0) {
+                document.querySelectorAll('.chk-ch-c').forEach(function (cb) { cb.checked = d.channelContract.indexOf(cb.value) >= 0; });
+            }
+            if (Array.isArray(d.channelOtp) && d.channelOtp.length > 0) {
+                document.querySelectorAll('.chk-ch-o').forEach(function (cb) { cb.checked = d.channelOtp.indexOf(cb.value) >= 0; });
+            }
+        } catch (e) { }
+    }
+    function addCreateFileRow() {
+        var tb = document.getElementById('tbodyCreateFiles');
+        var idx = tb.querySelectorAll('tr').length;
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+            '<td><input name="Files[' + idx + '].ContractFileName" class="form-control form-control-sm" placeholder="TaiLieu.pdf" /></td>' +
+            '<td><input name="Files[' + idx + '].ContractFileDesc" class="form-control form-control-sm" placeholder="Mô tả" /></td>' +
+            '<td><select name="Files[' + idx + '].FlagPublic" class="form-select form-select-sm"><option value="true">Công khai</option><option value="false">Nội bộ</option></select></td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeRowAndReindex(this, \'#tbodyCreateFiles tr\', \'Files\')">&times;</button></td>';
+        tb.appendChild(tr);
+    }
+    function addCreateElementRow() {
+        var tb = document.getElementById('tbodyCreateElements');
+        var idx = tb.querySelectorAll('tr').length;
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+            '<td><select name="Elements[' + idx + '].ElementType" class="form-select form-select-sm"><option value="DIGITAL">DIGITAL</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="CONTRACTNO">CONTRACTNO</option><option value="CONTRACTDATE">CONTRACTDATE</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>' +
+            '<td><input name="Elements[' + idx + '].PartyCode" value="PARTY_B1" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Elements[' + idx + '].ElementCode" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Elements[' + idx + '].ElementName" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Elements[' + idx + '].ElementTypeValue" class="form-control form-control-sm" /></td>' +
+            '<td><input type="number" name="Elements[' + idx + '].PageIdx" value="1" class="form-control form-control-sm" /></td>' +
+            '<td><input type="number" name="Elements[' + idx + '].ElementX" value="60" class="form-control form-control-sm" /></td>' +
+            '<td><input type="number" name="Elements[' + idx + '].ElementY" value="640" class="form-control form-control-sm" /></td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeRowAndReindex(this, \'#tbodyCreateElements tr\', \'Elements\')">&times;</button></td>';
+        tb.appendChild(tr);
+    }
+    function removeRowAndReindex(btn, selector, prefix) {
+        btn.closest('tr').remove();
+        document.querySelectorAll(selector).forEach(function (tr, i) {
+            tr.querySelectorAll('input, select').forEach(function (inp) {
+                if (inp.name) inp.name = inp.name.replace(new RegExp(prefix + '\\[\\d+\\]'), prefix + '[' + i + ']');
+            });
+        });
+    }
+    function addPartyFromCustomer() {
+        var sel = document.getElementById('selQuickCust');
+        var opt = sel.options[sel.selectedIndex];
+        var box = document.getElementById('createPartiesContainer');
+        var idx = box.querySelectorAll('.party-card').length;
+        var d = opt && opt.value ? opt.dataset : {};
+        var div = document.createElement('div');
+        div.className = 'col-md-6 party-card';
+        div.setAttribute('data-idx', idx);
+        div.innerHTML =
+            '<div class="border rounded p-3">' +
+            '<div class="d-flex justify-content-between align-items-center mb-2">' +
+            '<span class="badge bg-secondary">Bên B' + idx + '</span>' +
+            '<input type="hidden" name="Parties[' + idx + '].Role" value="1" />' +
+            '<input type="hidden" name="Parties[' + idx + '].FlagOrgCreate" value="false" />' +
+            '<input type="hidden" name="Parties[' + idx + '].PartyCode" value="PARTY_B' + idx + '" />' +
+            '<input type="hidden" name="Parties[' + idx + '].CustomerCode" value="' + (opt && opt.value ? opt.value : '') + '" />' +
+            '<button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removePartyCard(this)">Xóa</button>' +
+            '</div>' +
+            '<div class="row g-2">' +
+            '<div class="col-8"><label class="form-label small mb-0">Tên đơn vị *</label><input name="Parties[' + idx + '].CustomerName" value="' + (d.name || '') + '" class="form-control form-control-sm" required /></div>' +
+            '<div class="col-4"><label class="form-label small mb-0">MST</label><input name="Parties[' + idx + '].TaxCode" value="' + (d.mst || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Người đại diện *</label><input name="Parties[' + idx + '].Name" value="' + (d.rep || d.name || '') + '" class="form-control form-control-sm" required /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Chức vụ</label><input name="Parties[' + idx + '].RepresentPosition" value="' + (d.reppos || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">Email</label><input name="Parties[' + idx + '].Email" value="' + (d.email || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">SĐT</label><input name="Parties[' + idx + '].Phone" value="' + (d.phone || '') + '" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">ZaloUserID</label><input name="Parties[' + idx + '].ZaloUserID" class="form-control form-control-sm" /></div>' +
+            '<div class="col-6"><label class="form-label small mb-0">AccessKey</label><input name="Parties[' + idx + '].AccessKey" class="form-control form-control-sm" /></div>' +
+            '</div></div>';
+        box.appendChild(div);
+    }
+    function removePartyCard(btn) {
+        var cards = document.querySelectorAll('#createPartiesContainer .party-card');
+        if (cards.length <= 1) { alert('Cần ít nhất 1 bên tham gia.'); return; }
+        btn.closest('.party-card').remove();
+        document.querySelectorAll('#createPartiesContainer .party-card').forEach(function (card, i) {
+            card.querySelectorAll('input, select').forEach(function (inp) {
+                if (inp.name) inp.name = inp.name.replace(/Parties\[\d+\]/, 'Parties[' + i + ']');
+            });
+        });
+    }
 </script>
 }

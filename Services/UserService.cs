@@ -31,6 +31,8 @@ public class SysUserUpsertInput
     public string? DepartmentName { get; set; }
     public string? Position { get; set; }
     public string? UserType { get; set; }
+    public string? Avatar { get; set; }
+    public string? ACId { get; set; }
     public bool? FlagDLAdmin { get; set; }
     public bool? FlagSysAdmin { get; set; }
     public bool? FlagNNTAdmin { get; set; }
@@ -132,6 +134,8 @@ public class UserService(AppDbContext db) : IUserService
             DepartmentName = input.DepartmentName?.Trim(),
             Position = input.Position?.Trim(),
             UserType = userType,
+            Avatar = input.Avatar?.Trim(),
+            ACId = input.ACId?.Trim(),
             UUID = Guid.NewGuid().ToString("N"),
             FlagDLAdmin = input.FlagDLAdmin ?? false,
             FlagSysAdmin = input.FlagSysAdmin ?? (userType == "Admin"),
@@ -176,6 +180,8 @@ public class UserService(AppDbContext db) : IUserService
         if (input.DepartmentName != null) entity.DepartmentName = input.DepartmentName.Trim();
         if (input.Position != null) entity.Position = input.Position.Trim();
         if (!string.IsNullOrWhiteSpace(input.UserType)) entity.UserType = NormalizeUserType(input.UserType);
+        if (input.Avatar != null) entity.Avatar = input.Avatar.Trim();
+        if (input.ACId != null) entity.ACId = input.ACId.Trim();
         if (input.FlagDLAdmin.HasValue) entity.FlagDLAdmin = input.FlagDLAdmin.Value;
         if (input.FlagSysAdmin.HasValue) entity.FlagSysAdmin = input.FlagSysAdmin.Value;
         if (input.FlagNNTAdmin.HasValue) entity.FlagNNTAdmin = input.FlagNNTAdmin.Value;

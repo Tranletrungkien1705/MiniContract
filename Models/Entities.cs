@@ -42,16 +42,43 @@ public enum PartyRole { PartyA = 0, PartyB = 1, Witness = 2 }   // Bên A / Bên
 
 public enum SignMethod { DigitalCertificate = 0, Otp = 1 }     // Ký số CKS / Ký qua OTP
 
-// ── Danh mục loại hợp đồng (mở rộng 1:1 Mst_ContractType cho Modal.cshtml) ─
+// ── Danh mục loại hợp đồng (port 1:1 Mst_ContractType + Mst_ContractTypeDtl + Mst_ContractTypeContractNo) ─
 public class ContractType : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string Name { get; set; } = "";                      // Tên loại hợp đồng (ContractTypeName)
-    public string? Code { get; set; }                           // Mã loại hợp đồng (ContractType)
-    public string? Description { get; set; }                    // Mô tả loại hợp đồng (Modal.cshtml:1005)
-    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (Modal.cshtml:1053)
+    public string? NetworkID { get; set; }                      // NetworkID (Mst_ContractType:11)
+    public string Name { get; set; } = "";                      // Tên loại hợp đồng (ContractTypeName :14)
+    public string? Code { get; set; }                           // Mã loại hợp đồng (ContractType :12)
+    public string? Description { get; set; }                    // Mô tả loại hợp đồng (:15)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:16)
     public string? BodyTemplate { get; set; }                   // Mẫu nội dung mặc định
+
+    // ── Cấu hình sinh số HĐ/TL (Mst_ContractTypeDtl & Mst_ContractTypeContractNo) ─
+    public bool FlagGenContractNo { get; set; }                 // true=Hệ thống tự sinh số HĐ/TL, false=Tự nhập (Mst_ContractTypeDtl:12)
+    public string? TypefixCode { get; set; }                    // PREFIX / POSTFIX (Mst_ContractTypeContractNo:14)
+    public string? TypefixInput { get; set; }                   // Chuỗi tiền/hậu tố (:15)
+    public int? SeqNumberLength { get; set; }                   // Độ dài số tuần tự 1..9 (:16)
+
+    // ── Cấu hình kênh gửi HĐ/TL & OTP mặc định (Mst_ContractTypeDtl + Email/SMS/Zalo) ─
+    public bool FlagEmailContract { get; set; } = true;         // Gửi ký HĐ qua Email (:13)
+    public bool FlagSMSContract { get; set; }                   // Gửi ký HĐ qua SMS (:14)
+    public bool FlagZaloContract { get; set; }                  // Gửi ký HĐ qua Zalo (:15)
+    public bool FlagEmailOTP { get; set; } = true;              // Gửi OTP qua Email (:16)
+    public bool FlagSMSOTP { get; set; }                      // Gửi OTP qua SMS (:17)
+    public bool FlagZaloOTP { get; set; }                     // Gửi OTP qua Zalo (:18)
+    public string? FormCodeEmailContract { get; set; }          // Mã mẫu nội dung Email gửi ký HĐ
+    public string? FormCodeSMSContract { get; set; }            // Mã mẫu nội dung SMS gửi ký HĐ
+    public string? FormCodeContractUserID { get; set; }         // Mã mẫu ZaloUserID gửi ký HĐ
+    public string? FormCodeContractPhone { get; set; }          // Mã mẫu Zalo SĐT gửi ký HĐ
+    public string? FormCodeEmailOTP { get; set; }               // Mã mẫu Email gửi OTP
+    public string? FormCodeSMSOTP { get; set; }                 // Mã mẫu SMS gửi OTP
+    public string? FormCodeZaloOTP { get; set; }                // Mã mẫu Zalo SĐT gửi OTP
+    public string? Remark { get; set; }                         // Ghi chú (Mst_ContractTypeDtl:20)
+    public string? CreateBy { get; set; }                       // Người tạo
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo
+    public string? LUBy { get; set; }                           // Người cập nhật cuối (LogLUBy :18)
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối (LogLUDTimeUTC :17)
 }
 
 // ── Hợp đồng (port 1:1 Contract_Contract.cs) ─────────────────────────
@@ -60,6 +87,9 @@ public class Contract : IOrgOwned
     public int Id { get; set; }
     public Guid OrgId { get; set; }
     public string Code { get; set; } = "";                      // Mã tra cứu HĐ (Contract_Contract.cs:11 ContractCode)
+    public string? NetworkID { get; set; }                      // NetworkID (Contract_Contract.cs:13)
+    public string? ContractCodeOS { get; set; }                 // Mã HĐ hệ thống ngoài (Contract_Contract.cs:12)
+    public bool FlagIsOS { get; set; }                          // Cờ đồng bộ hệ thống ngoài (Contract_Contract.cs:72)
     public string? ContractNo { get; set; }                     // Số hợp đồng (Contract_Contract.cs:15)
     public string? ContractRefNo { get; set; }                  // Số HĐ/TL tham chiếu — bắt buộc khi là phụ lục (:16)
     public string? TContractCode { get; set; }                  // Mã mẫu hợp đồng (:17)
@@ -672,6 +702,7 @@ public class Customer : IOrgOwned
     public string? CustomerGrpName { get; set; }                // Tên nhóm khách hàng (mcg_CustomerGrpName)
     public string? CustomerSourceCode { get; set; }             // Mã nguồn khách
     public string? CustomerSourceName { get; set; }             // Tên nguồn khách (mcs_CustomerSourceName)
+    public string? CustomerSourceNameActual { get; set; }       // Nguồn khách thực tế (Mst_Customer.cs:20)
     public string CustomerName { get; set; } = "";              // Tên khách hàng
     public string? CustomerNameEN { get; set; }                 // Tên tiếng Anh
     public string? CustomerGender { get; set; }                 // Giới tính
@@ -680,6 +711,8 @@ public class Customer : IOrgOwned
     public string? CustomerAddress { get; set; }                // Địa chỉ
     public string? CustomerEmail { get; set; }                  // Email
     public DateTime? CustomerDateOfBirth { get; set; }          // Ngày sinh / Ngày thành lập
+    public string? CustomerAvatarName { get; set; }             // Tên file ảnh đại diện (Mst_Customer.cs:30)
+    public string? CustomerAvatarPath { get; set; }             // Đường dẫn/URL ảnh đại diện (:33)
     public string? ProvinceCode { get; set; }                   // Mã tỉnh/thành
     public string? ProvinceName { get; set; }                   // Tên tỉnh/thành
     public string? DistrictCode { get; set; }                   // Mã quận/huyện
@@ -690,6 +723,10 @@ public class Customer : IOrgOwned
     public string? AreaName { get; set; }                       // Tên khu vực
     public string? GovIDType { get; set; }                      // Loại giấy tờ
     public string? GovIDCardNo { get; set; }                    // Số CCCD/CMND
+    public DateTime? GovIDCardDate { get; set; }                // Ngày cấp giấy tờ (Mst_Customer.cs:39)
+    public string? GovIDCardPlace { get; set; }                 // Nơi cấp giấy tờ (Mst_Customer.cs:40)
+    public string? ListOfCustDynamicFieldValue { get; set; }    // JSON thông tin bổ sung động (Mst_Customer.cs:58)
+    public string? GLN { get; set; }                            // Mã GLN (Mst_Customer.cs:71)
     public string? TaxCode { get; set; }                        // Mã số thuế (TaxCode)
     public string? MST { get; set; }                            // Mã số thuế xuất HĐ/ký kết
     public string? BankCode { get; set; }                       // Mã ngân hàng
