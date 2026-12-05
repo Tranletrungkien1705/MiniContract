@@ -617,14 +617,17 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         }
         var licenses = await licensesQ.OrderBy(x => x.MST).ToListAsync();
 
-        // Đồng bộ công thức QtyRemain = TotalQtyIssued - TotalQtyUsed - TotalQtyCancel
-        decimal liveUsed = contracts.Count(c => c.Status != ContractStatus.Draft && c.Status != ContractStatus.Cancelled);
+        // Đồng bộ công thức khớp V10 Biz/Report.cs:439,468,486:
+        // TotalQtyUsed = COUNT(Status != Draft/Pending) (đã bao gồm Cancelled);
+        // Invoice_license.QtyRemain = TotalQtyIssued - TotalQtyUsed;
+        // Rpt_ContractForDashboard.QtyRemain = TotalQty - TotalQtyUsed (tránh trừ đúp TotalQtyCancel)
+        decimal liveUsed = contracts.Count(c => c.Status != ContractStatus.Draft);
         decimal liveCancel = contracts.Count(c => c.Status == ContractStatus.Cancelled);
         foreach (var lic in licenses)
         {
             if (lic.TotalQtyUsed == 0 && liveUsed > 0) lic.TotalQtyUsed = liveUsed;
             if (lic.TotalQtyCancel == 0 && liveCancel > 0) lic.TotalQtyCancel = liveCancel;
-            lic.QtyRemain = Math.Max(0m, lic.TotalQtyIssued - lic.TotalQtyUsed - lic.TotalQtyCancel);
+            lic.QtyRemain = Math.Max(0m, lic.TotalQtyIssued - lic.TotalQtyUsed);
         }
 
         var effMst = !string.IsNullOrWhiteSpace(mst) ? mst.Trim() : (licenses.FirstOrDefault()?.MST ?? "0100112233");
@@ -632,7 +635,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         decimal sumPurchased = licenses.Sum(x => x.TotalQty);
         decimal sumUsed = licenses.Sum(x => x.TotalQtyUsed);
         decimal sumCancel = licenses.Sum(x => x.TotalQtyCancel);
-        decimal sumRemain = Math.Max(0m, sumIssued - sumUsed - sumCancel);
+        decimal sumRemain = Math.Max(0m, sumPurchased - sumUsed);
 
         var createDay = contracts.Where(c => c.CreatedAt.Date == today).ToList();
         var pending = contracts.Where(c => c.Status is ContractStatus.Draft or ContractStatus.Sent or ContractStatus.PartiallySigned).ToList();
@@ -711,7 +714,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         row.TotalQtyUsed = input.TotalQtyUsed ?? row.TotalQtyUsed;
         row.TotalQtyCancel = input.TotalQtyCancel ?? row.TotalQtyCancel;
         row.Qty = input.TotalQtyIssued;
-        row.QtyRemain = Math.Max(0m, row.TotalQtyIssued - row.TotalQtyUsed - row.TotalQtyCancel);
+        row.QtyRemain = Math.Max(0m, row.TotalQtyIssued - row.TotalQtyUsed);
         if (input.StartDate.HasValue) row.StartDate = input.StartDate.Value;
         if (input.EndDate.HasValue) row.EndDate = input.EndDate.Value;
         if (input.LicStatus != null) row.LicStatus = input.LicStatus.Trim();
@@ -748,7 +751,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         if (input.LicStatus != null) row.LicStatus = input.LicStatus.Trim();
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
 
-        row.QtyRemain = Math.Max(0m, row.TotalQtyIssued - row.TotalQtyUsed - row.TotalQtyCancel);
+        row.QtyRemain = Math.Max(0m, row.TotalQtyIssued - row.TotalQtyUsed);
         row.LogLUDTimeUTC = DateTime.UtcNow;
         row.LogLUBy = string.IsNullOrWhiteSpace(input.Actor) ? "api" : input.Actor.Trim();
         await db.SaveChangesAsync();
@@ -1313,7 +1316,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
     {
         var code = (input.ContractCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(code))
-            return (false, "Mã hợp đồng (ContractCode) là bắt buộc.", null);
+            return (false, "ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng (ContractCode) là bắt buộc.", null);
 
         var contract = await db.Contracts.Include(c => c.Parties).FirstOrDefaultAsync(c => c.Code == code);
         if (contract == null)
@@ -1353,7 +1356,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
             Recipient = recipient,
             QRCodePayload = $"QCONTRACT|OTP|{contract.Code}|{party?.UserToken ?? userSign}|{hexOtp}",
             CreatedDate = now,
-            EndDate = now.AddMinutes(15),
+            EndDate = now.AddMinutes(2),
             FlagActive = true,
             LogLUDTimeUTC = now,
             LogLUBy = actor
@@ -1384,8 +1387,10 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
     {
         var cc = (contractCode ?? "").Trim();
         var code = (otpCode ?? "").Trim().ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(cc) || string.IsNullOrWhiteSpace(code))
-            return (false, "ErridQContract.ContractVerifyOtp_Invalid: Mã hợp đồng và mã OTP không được trống.", null);
+        if (string.IsNullOrWhiteSpace(cc))
+            return (false, "ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng (ContractCode) là bắt buộc.", null);
+        if (string.IsNullOrWhiteSpace(code))
+            return (false, "ErridQContract.Contract_Contract_PartySignX_OtpCodeNull: Mã OTP không được trống.", null);
 
         var now = DateTime.UtcNow;
         var q = db.ContractVerifyOtps.Where(o => o.ContractCode == cc && o.FlagActive && o.OtpCode.ToUpper() == code);
@@ -1396,7 +1401,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         }
         var otp = await q.OrderByDescending(o => o.CreatedDate).FirstOrDefaultAsync();
         if (otp == null || otp.EndDate < now)
-            return (false, "ErridQContract.ContractVerifyOtp_Invalid: Mã OTP không hợp lệ hoặc đã hết hạn.", null);
+            return (false, "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP không hợp lệ hoặc đã hết hạn.", null);
 
         otp.VerifiedAt = now;
         otp.FlagActive = false;

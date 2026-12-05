@@ -418,7 +418,7 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     [HttpPut("sys-groups/{code}/users")]
     public async Task<IActionResult> SaveGroupUsers(string code, [FromBody] SaveUsersInGroupRequest req)
     {
-        var (ok, msg, data) = await svc.SaveUserInGroupAsync(code, req.UserCodes ?? [], req.MST, req.Actor ?? "api", req.VisibleUserCodes);
+        var (ok, msg, data) = await svc.SaveUserInGroupAsync(code, req.UserCodes ?? [], req.MST, req.Actor ?? "api", req.VisibleUserCodes, req.Scoped);
         return ok ? Ok(new { ok, msg, assignedCount = data.Count, userCodes = data.Select(x => x.UserCode).ToList() }) : FailNotFoundOrBadRequest(msg);
     }
 
@@ -570,5 +570,5 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
 }
 
 public record SaveGroupsForObjectRequest(List<string>? GroupCodes, string? Actor, List<string>? VisibleGroupCodes = null);
-public record SaveUsersInGroupRequest(List<string>? UserCodes, string? MST, string? Actor, List<string>? VisibleUserCodes = null);
+public record SaveUsersInGroupRequest(List<string>? UserCodes, string? MST, string? Actor, List<string>? VisibleUserCodes = null, bool Scoped = false);
 public record SaveNotifyMatrixRequest(List<NotifyMapCellInput>? Cells, string? Actor);

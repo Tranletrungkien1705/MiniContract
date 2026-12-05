@@ -1,0 +1,181 @@
+@model CustomerWave4Vm
+@{
+    ViewData["Title"] = "Modals Danh mục & Kiểm tra Khách hàng (Modals)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Modals Danh mục &amp; Kiểm tra trùng Khách hàng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_Customer/Modals.cshtml — Customer_DynamicField)</small>
+        </h1>
+        <div class="small text-muted">Quản lý trường động, kiểm tra trùng SĐT/Email/MST, thêm nhanh Nhóm KH / Nguồn khách / Khu vực</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Mst_Customer/MainInformation" class="btn btn-sm btn-outline-primary">Thông tin chính</a>
+        <a href="/Mst_Customer/AdditionalInformation" class="btn btn-sm btn-outline-primary">Thông tin bổ sung</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Thêm trường thông tin bổ sung (Customer_DynamicField_Create)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Customer/Customer_DynamicField_Create" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mã (Code)</label>
+                        <input type="text" name="Code" class="form-control form-control-sm" placeholder="VD: MA_THUONG" />
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Tên trường *</label>
+                        <input type="text" name="Title" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">ControlType</label>
+                        <select name="ControlType" class="form-select form-select-sm">
+                            <option value="1">TextBox</option>
+                            <option value="3">Select</option>
+                            <option value="0">Default</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">DataType</label>
+                        <select name="DataType" class="form-select form-select-sm">
+                            <option value="1">String</option>
+                            <option value="2">Int</option>
+                            <option value="3">Double</option>
+                            <option value="4">Bool</option>
+                            <option value="5">DateTime</option>
+                            <option value="6">Date</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="DynFlagActiveCreate" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="DynFlagActiveCreate">Hoạt động</label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary">Thêm thông tin động</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Sửa trường thông tin bổ sung (Customer_DynamicField_Update)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Customer/Customer_DynamicField_Update" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Mã cần sửa *</label>
+                        <select name="Code" class="form-select form-select-sm" required>
+                            @foreach (var f in Model.DynamicFields)
+                            {
+                                <option value="@f.Code">@f.Code</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Tên mới *</label>
+                        <input type="text" name="Title" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="DynFlagActiveEdit" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="DynFlagActiveEdit">Hoạt động</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Cập nhật thông tin động</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Danh sách trường động hiện có (@Model.DynamicFields.Count)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr><th>Code</th><th>Title</th><th>DataType</th><th>Active</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in Model.DynamicFields)
+                        {
+                            <tr>
+                                <td class="font-monospace small">@f.Code</td>
+                                <td class="small">@f.Title</td>
+                                <td class="small">@f.DataType</td>
+                                <td><span class="badge @(f.FlagActive ? "bg-success" : "bg-secondary")">@(f.FlagActive ? "Active" : "Off")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Kiểm tra trùng khách hàng (Customer_Check)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Customer/Customer_Check" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-4"><input type="text" name="CustomerMobilePhone" class="form-control form-control-sm" placeholder="SĐT di động" /></div>
+                    <div class="col-md-4"><input type="text" name="ContactEmail" class="form-control form-control-sm" placeholder="Email liên hệ" /></div>
+                    <div class="col-md-4"><input type="text" name="MST" class="form-control form-control-sm" placeholder="MST" /></div>
+                    <div class="col-12"><button type="submit" class="btn btn-sm btn-outline-warning">Kiểm tra trùng</button></div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Thêm nhanh Nhóm khách hàng (ShowPopupAddCustomerGroup)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Customer/AddCustomerGroup" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-6"><input type="text" name="CustomerGrpName" class="form-control form-control-sm" placeholder="Tên nhóm KH *" required /></div>
+                    <div class="col-md-6"><input type="text" name="CustomerGrpDesc" class="form-control form-control-sm" placeholder="Ghi chú" /></div>
+                    <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Thêm nhóm KH</button></div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Thêm nhanh Nguồn khách (ShowPopupAddCustomerSource)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Customer/AddCustomerSource" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-6"><input type="text" name="CustomerSourceName" class="form-control form-control-sm" placeholder="Tên nguồn *" required /></div>
+                    <div class="col-md-6"><input type="text" name="CustomerSourceDesc" class="form-control form-control-sm" placeholder="Ghi chú" /></div>
+                    <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Thêm nguồn khách</button></div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Thêm nhanh Khu vực (ShowPopupAddArea)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Customer/AddArea" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-6"><input type="text" name="AreaName" class="form-control form-control-sm" placeholder="Tên khu vực *" required /></div>
+                    <div class="col-md-6">
+                        <select name="AreaCodeParent" class="form-select form-select-sm">
+                            <option value="">-- Khu vực cha (gốc) --</option>
+                            @foreach (var a in Model.Areas)
+                            {
+                                <option value="@a.AreaCode">@a.AreaName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Thêm khu vực</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

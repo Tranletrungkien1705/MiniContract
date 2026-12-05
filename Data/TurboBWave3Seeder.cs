@@ -24,7 +24,7 @@ public static class TurboBWave3Seeder
         if (!await db.InvoiceLicenses.AnyAsync())
         {
             var contracts = await db.Contracts.AsNoTracking().ToListAsync();
-            decimal used = contracts.Count(c => c.Status != ContractStatus.Draft && c.Status != ContractStatus.Cancelled);
+            decimal used = contracts.Count(c => c.Status != ContractStatus.Draft);
             decimal cancelled = contracts.Count(c => c.Status == ContractStatus.Cancelled);
             decimal issued = 500m;
             db.InvoiceLicenses.Add(new InvoiceLicense
@@ -37,7 +37,7 @@ public static class TurboBWave3Seeder
                 TotalQtyUsed = used,
                 TotalQtyCancel = cancelled,
                 Qty = issued,
-                QtyRemain = Math.Max(0m, issued - used - cancelled),
+                QtyRemain = Math.Max(0m, issued - used),
                 StartDate = new DateTime(now.Year, 1, 1),
                 EndDate = new DateTime(now.Year + 1, 12, 31),
                 LicStatus = "ACTIVE",

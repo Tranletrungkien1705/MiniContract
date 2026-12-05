@@ -1,0 +1,105 @@
+@model EmailContentPageVm
+@{
+    ViewData["Title"] = "Mẫu Email Hướng dẫn nhận HĐĐT (GuiDoiTac)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Mẫu Email Gửi Đối tác
+            <small class="text-muted fw-normal fs-6">(port 1:1 EmailContent/GuiDoiTac.cshtml — EmailContentDispatchLog)</small>
+        </h1>
+        <div class="small text-muted">HƯỚNG DẪN NHẬN HỢP ĐỒNG ĐIỆN TỬ</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/EmailContent/GuiOTP?contractCode=@Uri.EscapeDataString(Model.ContractCode)" class="btn btn-sm btn-outline-primary">Mẫu GuiOTP</a>
+        <a href="/EmailContent/KetThucHD?contractCode=@Uri.EscapeDataString(Model.ContractCode)" class="btn btn-sm btn-outline-primary">Mẫu KetThucHD</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-5">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Tham số render &amp; Ghi nhận gửi</div>
+            <div class="card-body">
+                <form method="post" action="/EmailContent/Dispatch" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="TemplateType" value="GuiDoiTac" />
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Hợp đồng</label>
+                        <select name="ContractCode" class="form-select form-select-sm">
+                            @foreach (var c in Model.Contracts)
+                            {
+                                <option value="@c.Code" selected="@(c.Code == Model.ContractCode)">@c.Code — @c.Title</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Tên đối tác (${{customername}})</label>
+                        <input type="text" name="CustomerName" value="@Model.CustomerName" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Email nhận</label>
+                        <input type="email" name="RecipientEmail" value="@Model.RecipientEmail" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Link ký (${{link}})</label>
+                        <input type="text" name="LinkUrl" value="@Model.LinkUrl" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="SendNowGuiDoiTac" name="SendNow" value="true" checked />
+                            <input type="hidden" name="SendNow" value="false" />
+                            <label class="form-check-label small" for="SendNowGuiDoiTac">Ghi nhận trạng thái SENT (bỏ chọn = PREVIEW)</label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Render &amp; Lưu nhật ký gửi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Xem trước nội dung Email GuiDoiTac</div>
+            <div class="card-body">
+                <p class="fw-bold">Kính gửi Quý <span class="text-uppercase">@Model.CustomerName</span></p>
+                <p class="fw-bold">Bạn nhận được hợp đồng điện tử với các thông tin chi tiết sau:</p>
+                <p class="ms-3 mb-1">Số hợp đồng: <span class="fw-bold text-uppercase">@Model.ContractNo</span></p>
+                <p class="ms-3 mb-1">Bên tạo: <span class="fw-bold text-uppercase">@Model.NNTFullName</span></p>
+                <p class="ms-3 mb-2">Ngày: <span class="fw-bold">@Model.ApprDTimeUTC</span></p>
+                <p class="fw-bold">Vui lòng ký xác nhận hợp đồng tại: <a href="@Model.LinkUrl">@Model.LinkUrl</a>.</p>
+                <p class="fw-bold text-danger mb-1">LƯU Ý QUAN TRỌNG:</p>
+                <p class="text-danger">Email này chứa nội dung bảo mật của hợp đồng điện tử Qcontract, vui lòng không chia sẻ</p>
+                <p class="fw-bold mb-1">Thông tin liên hệ đơn vị tạo hợp đồng:</p>
+                <p class="ms-3 mb-0">Tên đơn vị: @Model.NNTFullName</p>
+                <p class="ms-3 mb-0">Liên hệ: @Model.UserNameCreate</p>
+                <p class="ms-3 mb-0">Điện thoại: @Model.PhoneNoCreate</p>
+                <p class="ms-3 mb-2">Email: @Model.EMailCreate</p>
+                <p class="mb-0">Trân trọng,<br />Q-Contract.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Nhật ký GuiDoiTac (@Model.Logs.Count)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light"><tr><th>HĐ</th><th>Đối tác</th><th>Email</th><th>Trạng thái</th></tr></thead>
+                    <tbody>
+                        @foreach (var l in Model.Logs)
+                        {
+                            <tr>
+                                <td class="font-monospace small">@l.ContractCode</td>
+                                <td class="small">@l.CustomerName</td>
+                                <td class="small">@l.RecipientEmail</td>
+                                <td><span class="badge @(l.DispatchStatus == "SENT" ? "bg-success" : "bg-secondary")">@l.DispatchStatus</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

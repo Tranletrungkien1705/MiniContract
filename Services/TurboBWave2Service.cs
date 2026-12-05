@@ -277,7 +277,7 @@ public interface ITurboBWave2Service
 
     // 11. Sys_Group/GetSysUser
     Task<SysGroupUsersVm> GetSysGroupUsersAsync(string? groupCode, string? keyword = null);
-    Task<(bool ok, string msg, List<SysUserInGroup> data)> SaveUserInGroupAsync(string groupCode, List<string> userCodes, string? mst, string actor, List<string>? visibleUserCodes = null);
+    Task<(bool ok, string msg, List<SysUserInGroup> data)> SaveUserInGroupAsync(string groupCode, List<string> userCodes, string? mst, string actor, List<string>? visibleUserCodes = null, bool scoped = false);
 
     // 12. Map_UserInNotifyType/BindDataMap_UserInNotifyType
     Task<NotifyMatrixVm> GetNotifyMatrixAsync(string? keyword, string? mst);
@@ -1280,11 +1280,14 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
     }
 
     public async Task<(bool ok, string msg, List<SysUserInGroup> data)> SaveUserInGroupAsync(
-        string groupCode, List<string> userCodes, string? mst, string actor, List<string>? visibleUserCodes = null)
+        string groupCode, List<string> userCodes, string? mst, string actor, List<string>? visibleUserCodes = null, bool scoped = false)
     {
         var code = NormCode(groupCode);
         var grp = await db.SysGroups.AsNoTracking().FirstOrDefaultAsync(x => x.GroupCode == code);
         if (grp == null) return (false, $"Không tìm thấy nhóm quyền '{groupCode}'.", []);
+
+        if (scoped && (visibleUserCodes == null || visibleUserCodes.Count == 0))
+            return (false, "Danh sách người dùng hiển thị đang trống trong chế độ lọc (scoped=true), từ chối lưu để tránh xóa nhầm thành viên nhóm.", []);
 
         var normalizedUsers = userCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (normalizedUsers.Count > 0)

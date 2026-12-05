@@ -257,7 +257,7 @@ public class TurboBWave3Tests
         var (_, _, _, w3, conn) = await NewEnvAsync();
         using (conn)
         {
-            // 1. DashboardLicense & Summary: QtyRemain = TotalQtyIssued - TotalQtyUsed - TotalQtyCancel
+            // 1. DashboardLicense & Summary: InvoiceLicense.QtyRemain = TotalQtyIssued - TotalQtyUsed; Rpt.QtyRemain = TotalQty - TotalQtyUsed
             var upLic = await w3.UpsertLicenseAsync(new InvoiceLicenseInput
             {
                 MST = "0100112233",
@@ -268,18 +268,18 @@ public class TurboBWave3Tests
                 PackageId = "PKG-W3"
             });
             Assert.True(upLic.ok, upLic.msg);
-            Assert.Equal(335m, upLic.data!.QtyRemain); // 400 - 50 - 15 = 335
+            Assert.Equal(350m, upLic.data!.QtyRemain); // 400 - 50 = 350 (không trừ đúp TotalQtyCancel)
 
-            // Partial PATCH chỉ đổi TotalQtyCancel = 25 -> giữ TotalQtyIssued=400, TotalQtyUsed=50, QtyRemain=325
+            // Partial PATCH chỉ đổi TotalQtyCancel = 25 -> giữ TotalQtyIssued=400, TotalQtyUsed=50, QtyRemain=350
             var patchLic = await w3.PatchLicenseAsync("0100112233", new InvoiceLicensePatchInput { TotalQtyCancel = 25 });
             Assert.True(patchLic.ok, patchLic.msg);
             Assert.Equal(400m, patchLic.data!.TotalQtyIssued);
             Assert.Equal(50m, patchLic.data.TotalQtyUsed);
-            Assert.Equal(325m, patchLic.data.QtyRemain);
+            Assert.Equal(350m, patchLic.data.QtyRemain);
 
             var dash = await w3.GetDashboardAsync("0100112233");
             Assert.Equal(6, dash.SummaryRows.Count);
-            Assert.All(dash.SummaryRows, r => Assert.Equal(325m, r.QtyRemain));
+            Assert.All(dash.SummaryRows, r => Assert.Equal(950m, r.QtyRemain)); // TotalQty(1000) - TotalQtyUsed(50) = 950
 
             // 2. Notification/Setting: partial save chỉ cập nhật Sound=false, giữ nguyên Popup & Items
             var saved = await w3.SaveNotificationSettingAsync(new NotificationSettingSaveInput

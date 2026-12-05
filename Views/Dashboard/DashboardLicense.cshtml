@@ -6,7 +6,7 @@
     decimal tongDaPhathanh = lic.TotalQtyIssued;
     decimal tongDaSuDung = lic.TotalQtyUsed;
     decimal tongDaHuy = lic.TotalQtyCancel;
-    decimal tongConLai = Math.Max(0m, lic.TotalQtyIssued - lic.TotalQtyUsed - lic.TotalQtyCancel);
+    decimal tongConLai = Math.Max(0m, lic.TotalQtyIssued - lic.TotalQtyUsed);
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -15,7 +15,7 @@
             Thống kê License sử dụng hợp đồng
             <small class="text-muted fw-normal fs-6">(port 1:1 DashboardLicense.cshtml — Invoice_license)</small>
         </h1>
-        <div class="small text-muted">MST: <code>@Model.MST</code> · Ngày: @Model.Today · Công thức: QtyRemain = TotalQtyIssued - TotalQtyUsed - TotalQtyCancel</div>
+        <div class="small text-muted">MST: <code>@Model.MST</code> · Ngày: @Model.Today · Công thức: QtyRemain = TotalQtyIssued - TotalQtyUsed</div>
     </div>
     <div class="d-flex gap-2">
         <a href="/Dashboard/DashboardSummary?mst=@Model.MST" class="btn btn-sm btn-outline-primary">Dashboard Summary</a>

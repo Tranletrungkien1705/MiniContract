@@ -442,8 +442,8 @@ public class TurboBService(AppDbContext db) : ITurboBService
             if (!partial || normScope == "ZALO" || input.SubFormCodeContractZaloUserId != null) za.SubFormCodeContractZaloUserId = input.SubFormCodeContractZaloUserId?.Trim();
             if (!partial || normScope == "ZALO" || input.SubFormCodeContractPhone != null) za.SubFormCodeContractPhone = input.SubFormCodeContractPhone?.Trim();
             if (!partial || normScope == "ZALO" || input.SubFormCodeOTP != null) za.SubFormCodeOTP = input.SubFormCodeOTP?.Trim();
-            if (normScope == "ZALO" || input.SubFormCodeAccessKeyZaloUserId != null) za.SubFormCodeAccessKeyZaloUserId = input.SubFormCodeAccessKeyZaloUserId?.Trim();
-            if (normScope == "ZALO" || input.SubFormCodeAccessKeyPhone != null) za.SubFormCodeAccessKeyPhone = input.SubFormCodeAccessKeyPhone?.Trim();
+            if (input.SubFormCodeAccessKeyZaloUserId != null) za.SubFormCodeAccessKeyZaloUserId = input.SubFormCodeAccessKeyZaloUserId?.Trim();
+            if (input.SubFormCodeAccessKeyPhone != null) za.SubFormCodeAccessKeyPhone = input.SubFormCodeAccessKeyPhone?.Trim();
             if (input.AppID != null) za.AppID = input.AppID.Trim();
             if (input.ZaloOAID != null) za.ZaloOAID = input.ZaloOAID.Trim();
             if (input.FlagIsCustomApp.HasValue) za.FlagIsCustomApp = input.FlagIsCustomApp.Value;

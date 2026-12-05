@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Tổng hợp Dashboard hợp đồng (DashboardSummary)";
     var lic = Model.Licenses.FirstOrDefault() ?? new InvoiceLicense { MST = Model.MST };
-    var qtyRemain = Math.Max(0m, lic.TotalQtyIssued - lic.TotalQtyUsed - lic.TotalQtyCancel);
+    var qtyRemain = Math.Max(0m, lic.TotalQtyIssued - lic.TotalQtyUsed);
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -11,7 +11,7 @@
             Tổng hợp tình hình hợp đồng
             <small class="text-muted fw-normal fs-6">(port 1:1 DashboardSummary.cshtml — Rpt_ContractForDashboard)</small>
         </h1>
-        <div class="small text-muted">MST: <code>@Model.MST</code> · Ngày: @Model.Today · SL còn lại = TotalQtyIssued - TotalQtyUsed - TotalQtyCancel</div>
+        <div class="small text-muted">MST: <code>@Model.MST</code> · Ngày: @Model.Today · SL còn lại = TotalQtyIssued - TotalQtyUsed (Report = TotalQty - TotalQtyUsed)</div>
     </div>
     <a href="/Dashboard/DashboardLicense?mst=@Model.MST" class="btn btn-sm btn-outline-primary">Dashboard License</a>
 </div>

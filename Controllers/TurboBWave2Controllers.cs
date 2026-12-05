@@ -357,9 +357,9 @@ public class SysGroupWave2Controller(ITurboBWave2Service svc) : Controller
     }
 
     [HttpPost("/Sys_Group/SaveUserInGroup"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveUserInGroup(string groupCode, List<string>? userCodes, string? mst, List<string>? visibleUserCodes)
+    public async Task<IActionResult> SaveUserInGroup(string groupCode, List<string>? userCodes, string? mst, List<string>? visibleUserCodes, bool scoped = false)
     {
-        var (ok, msg, _) = await svc.SaveUserInGroupAsync(groupCode, userCodes ?? [], mst, "web", visibleUserCodes);
+        var (ok, msg, _) = await svc.SaveUserInGroupAsync(groupCode, userCodes ?? [], mst, "web", visibleUserCodes, scoped);
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(GetSysUser), new { groupcode = groupCode });
     }
