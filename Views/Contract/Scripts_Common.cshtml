@@ -377,6 +377,13 @@
             if (isEmpty(valOf('input[name="ValPaymented"]'))) errors.push('Đã thanh toán không được trống');
             if (isEmpty(valOf('input[name="CurrencyRate"]'))) errors.push('Tỉ giá không được trống');
 
+            var ckAttachUpload = document.getElementById('ck_filecontract_upload');
+            if (ckAttachUpload && ckAttachUpload.checked) {
+                var attFileEl = document.querySelector('.contract-att-file');
+                var attFileId = attFileEl ? (attFileEl.getAttribute('fileId') || '').trim() : '';
+                if (isEmpty(attFileId)) errors.push('Chưa đính kèm file hợp đồng (AttFileId)');
+            }
+
             var chSel = frm.querySelector('select[name="contractchannel"]');
             var channels = chSel ? Array.from(chSel.selectedOptions).map(function (o) { return o.value; }) : [];
             if (channels.length === 0) errors.push('Chưa chọn kênh gửi HĐ/TL');

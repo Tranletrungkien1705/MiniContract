@@ -135,7 +135,7 @@ public class ContractTypeService(AppDbContext db) : IContractTypeService
 
         var lower = code.ToLower();
         if (await db.ContractTypes.AnyAsync(x => x.Code != null && x.Code.ToLower() == lower))
-            return (false, $"Mã loại hợp đồng '{code}' đã tồn tại (ErridQContract.Mst_ContractType_Exist).", null);
+            return (false, $"Mã loại hợp đồng '{code}' đã tồn tại (ErridQContract.Mst_ContractType_CheckDB_OrganExist).", null);
 
         bool genNo = input.FlagGenContractNo ?? false;
         var errNo = ValidateContractNoConfig(genNo, input.TypefixCode, input.TypefixInput, input.SeqNumberLength);
@@ -233,7 +233,7 @@ public class ContractTypeService(AppDbContext db) : IContractTypeService
         var entity = await GetAsync(id);
         if (entity == null) return (false, "Không tìm thấy loại hợp đồng.");
         if (await db.Contracts.AnyAsync(c => c.TypeId == id))
-            return (false, $"Loại hợp đồng '{entity.Name}' đang được sử dụng trong hợp đồng, không thể xóa (ErridQContract.Mst_ContractType_InUse).");
+            return (false, $"Loại hợp đồng '{entity.Name}' đang được sử dụng trong hợp đồng, không thể xóa (ErridQContract.Mst_ContractType_Delete_ContractTypeUsed).");
 
         db.ContractTypes.Remove(entity);
         await db.SaveChangesAsync();

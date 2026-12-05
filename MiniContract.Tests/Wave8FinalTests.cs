@@ -282,4 +282,38 @@ public class Wave8FinalTests
             Assert.Empty(listOrg2.Items);
         }
     }
+
+    [Fact]
+    public async Task ContractType_CreateDuplicate_Returns_Mst_ContractType_CheckDB_OrganExist()
+    {
+        var (db, _, _, ctSvc, _, _, _, conn) = await NewEnvAsync();
+        using (conn)
+        {
+            var existing = await db.ContractTypes.FirstAsync();
+            var res = await ctSvc.CreateAsync(new ContractTypeUpsertInput
+            {
+                Code = existing.Code,
+                Name = "Loại hợp đồng trùng mã",
+                Actor = "test"
+            });
+
+            Assert.False(res.ok);
+            Assert.Null(res.data);
+            Assert.Contains("ErridQContract.Mst_ContractType_CheckDB_OrganExist", res.msg);
+        }
+    }
+
+    [Fact]
+    public async Task ContractType_DeleteInUse_Returns_Mst_ContractType_Delete_ContractTypeUsed()
+    {
+        var (db, _, _, ctSvc, _, _, _, conn) = await NewEnvAsync();
+        using (conn)
+        {
+            var inUseTypeId = await db.Contracts.Where(c => c.TypeId != null).Select(c => c.TypeId!.Value).FirstAsync();
+            var res = await ctSvc.DeleteAsync(inUseTypeId);
+
+            Assert.False(res.ok);
+            Assert.Contains("ErridQContract.Mst_ContractType_Delete_ContractTypeUsed", res.msg);
+        }
+    }
 }
