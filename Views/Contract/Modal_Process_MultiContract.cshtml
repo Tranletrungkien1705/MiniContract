@@ -97,16 +97,16 @@
             vdSign["IsPartial"] = true;
             vdSign["SignAndSendMsgContractGuid"] = guid;
         }
-        <div class="mb-3" id="ShowPopupProcess_MultiContract">
+        <div class="mb-3" id="Wrap_ShowPopupProcess_MultiContract">
             @await Html.PartialAsync("BindData_SaveDraft_MultiContract_Process", null, vdProc)
         </div>
-        <div id="ShowPopupResult_MultiContract">
+        <div id="Wrap_ShowPopupResult_MultiContract">
             @await Html.PartialAsync("BindData_SaveDraft_MultiContract_Result", items, vdRes)
         </div>
     </div>
 </div>
 
-<div id="ShowPopUp_SignAndSend_MultiContract_Process">
+<div id="Wrap_ShowPopUp_SignAndSend_MultiContract_Process">
     @await Html.PartialAsync("BindData_SignAndSend_MultiContract_Process", items, vdSign)
 </div>
 

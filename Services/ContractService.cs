@@ -798,6 +798,9 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
         var items = all.Skip(page * pageSize).Take(pageSize).ToList();
+        var itemIds = items.Select(x => x.Id).ToList();
+        if (itemIds.Count > 0)
+            await db.ContractElements.Where(e => itemIds.Contains(e.ContractId)).LoadAsync();
         return new ContractListPage(items, page, pageSize, totalCount, totalPages);
     }
 
@@ -2255,8 +2258,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
         if (!string.IsNullOrWhiteSpace(contractNo))
         {
-            var pat = $"%{contractNo.Trim()}%";
-            q = q.Where(c => c.ContractNo != null && EF.Functions.Like(c.ContractNo, pat));
+            var noExact = contractNo.Trim();
+            q = q.Where(c => c.ContractNo == noExact);
         }
         if (!string.IsNullOrWhiteSpace(contractName))
         {
@@ -2265,8 +2268,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         }
         if (!string.IsNullOrWhiteSpace(contractCode))
         {
-            var pat = $"%{contractCode.Trim()}%";
-            q = q.Where(c => EF.Functions.Like(c.Code, pat));
+            var codeExact = contractCode.Trim();
+            q = q.Where(c => c.Code == codeExact);
         }
         return await q.OrderByDescending(c => c.CreatedAt).Take(50).ToListAsync();
     }
@@ -3568,8 +3571,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
         if (!string.IsNullOrWhiteSpace(contractNo))
         {
-            var pat = $"%{contractNo.Trim()}%";
-            q = q.Where(c => c.ContractNo != null && EF.Functions.Like(c.ContractNo, pat));
+            var noExact = contractNo.Trim();
+            q = q.Where(c => c.ContractNo == noExact);
         }
         if (!string.IsNullOrWhiteSpace(contractName))
         {
@@ -3578,8 +3581,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         }
         if (!string.IsNullOrWhiteSpace(contractCode))
         {
-            var pat = $"%{contractCode.Trim()}%";
-            q = q.Where(c => EF.Functions.Like(c.Code, pat));
+            var codeExact = contractCode.Trim();
+            q = q.Where(c => c.Code == codeExact);
         }
 
         var totalCount = await q.CountAsync();

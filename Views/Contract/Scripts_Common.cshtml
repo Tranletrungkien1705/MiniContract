@@ -1,0 +1,644 @@
+@model Contract?
+@using System.Text.Json
+@{
+    var isPartial = (ViewBag.IsPartial as bool?) ?? false;
+    if (isPartial) { Layout = null; }
+    else { ViewData["Title"] = "Kiểm tra hợp lệ & Tổng hợp dữ liệu hợp đồng (Scripts_Common)"; }
+
+    var allContracts = ViewBag.AllContracts as List<Contract> ?? [];
+    var types = ViewBag.Types as List<ContractType> ?? [];
+    var templates = ViewBag.TempContracts as List<TempContract> ?? [];
+    var parties = Model?.Parties.OrderBy(p => p.SignOrder).ThenBy(p => p.Id).ToList() ?? [];
+    var files = Model?.Files.OrderBy(f => f.Idx).ThenBy(f => f.Id).ToList() ?? [];
+    var contractChannels = (Model?.ChannelTypeContract ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var otpChannels = (Model?.ChannelTypeOTP ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+<!-- port 1:1 Contract_Contract/Scripts_Common.cshtml — Contract_Contract -->
+@if (!isPartial)
+{
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h1 class="h4 fw-bold mb-1">
+                Script kiểm tra hợp lệ &amp; gom dữ liệu lưu HĐ (Scripts_Common)
+                <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Scripts_Common.cshtml — Contract_Contract)</small>
+            </h1>
+            <div class="small text-muted">Bộ hàm checkContractTabs(), CheckForm(), getSavingContractData(), submitData(), ChooseContractRefNo(), renderDocItem()</div>
+        </div>
+        <div class="d-flex gap-2">
+            @if (Model != null)
+            {
+                <a href="/Contract/Update/@Model.Id" class="btn btn-sm btn-outline-primary">Mở Update HĐ</a>
+            }
+            <a href="/Contract" class="btn btn-sm btn-outline-secondary">Về danh sách</a>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form method="get" action="/Contract/Scripts_Common" class="row g-2 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Chọn hợp đồng kiểm tra</label>
+                    <select name="id" class="form-select form-select-sm">
+                        @foreach (var item in allContracts)
+                        {
+                            <option value="@item.Id" selected="@(Model?.Id == item.Id)">@item.DisplayNo — @item.Title (@item.Code)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-sm btn-primary w-100">Nạp hợp đồng</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3" id="frmMain">
+        <div class="col-lg-6">
+            <div class="card mb-3" id="tab_contract_info">
+                <div class="card-header bg-white fw-bold d-flex justify-content-between">
+                    <span><span class="badge bg-primary tab-idx tab_contract_info me-1">1</span>Thông tin hợp đồng</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="btnChooseRefNo">Chọn HĐ gốc (RefNo)</button>
+                </div>
+                <div class="card-body small">
+                    <input type="hidden" name="ViewType" value="@(Model == null ? "create" : "update")" />
+                    <input type="hidden" name="ContractCode" value="@(Model?.Code ?? "")" />
+                    <input type="hidden" name="FlagOrgCreate" value="@((Model?.FlagOrgCreate ?? true) ? "1" : "0")" />
+                    <input type="hidden" name="FlagContractAnnex" value="@((Model?.FlagContractAnnex ?? false) ? "1" : "0")" />
+                    <input type="hidden" name="ContractFileVersion" value="@(Model?.ContractFileVersion ?? "1.0")" />
+                    <input type="hidden" name="CurrencyName" value="@(Model?.CurrencyName ?? "Việt Nam Đồng")" />
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Mẫu HĐ (TContractCode)</label>
+                            <select name="TContractCode" class="form-select form-select-sm select2tempcontract" temcode="@(Model?.TContractCode ?? "")">
+                                <option value="">— Không dùng mẫu —</option>
+                                @foreach (var tpl in templates)
+                                {
+                                    <option value="@tpl.TContractCode" selected="@(Model?.TContractCode == tpl.TContractCode)">@tpl.TContracName (@tpl.TContractCode)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Loại hợp đồng</label>
+                            <select name="ContractType" id="ContractTypeU" class="form-select form-select-sm">
+                                @foreach (var t in types)
+                                {
+                                    <option value="@t.Id" contracttype-name="@t.Name" selected="@(Model?.TypeId == t.Id)">@t.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Số HĐ *</label>
+                            <input type="text" name="ContractNo" value="@(Model?.ContractNo ?? "")" tab-required="1" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Số HĐ gốc</label>
+                            <input type="text" name="ContractRefNo" id="inpScCommonRefNo" value="@(Model?.ContractRefNo ?? "")" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Ngày HĐ</label>
+                            <input type="date" name="ContractDateUTC" value="@((Model?.ContractDate ?? DateTime.Today).ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Tên hợp đồng *</label>
+                            <input type="text" name="ContractName" value="@(Model?.Title ?? "")" tab-required="1" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Giá trị HĐ *</label>
+                            <input type="text" name="ValContract" value="@((Model?.Value ?? 0m).ToString("0.##"))" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Đã thanh toán *</label>
+                            <input type="text" name="ValPaymented" value="@((Model?.ValPaymented ?? 0m).ToString("0.##"))" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tỉ giá *</label>
+                            <input type="text" name="CurrencyRate" value="@((Model?.CurrencyRate ?? 1m).ToString("0.####"))" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tiền tệ</label>
+                            <input type="text" name="CurrencyCode" value="@(Model?.CurrencyCode ?? "VND")" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Kênh gửi HĐ</label>
+                            <div class="contractchannel">
+                                <select name="contractchannel" class="form-select form-select-sm" multiple>
+                                    <option value="EMAIL" selected="@(contractChannels.Contains("EMAIL"))">EMAIL</option>
+                                    <option value="SMS" selected="@(contractChannels.Contains("SMS"))">SMS</option>
+                                    <option value="ZALO" selected="@(contractChannels.Contains("ZALO"))">ZALO</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Kênh gửi OTP</label>
+                            <div class="contractchannelotp">
+                                <select name="contractchannelotp" class="form-select form-select-sm" multiple>
+                                    <option value="EMAIL" selected="@(otpChannels.Contains("EMAIL"))">EMAIL</option>
+                                    <option value="SMS" selected="@(otpChannels.Contains("SMS"))">SMS</option>
+                                    <option value="ZALO" selected="@(otpChannels.Contains("ZALO"))">ZALO</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-check-inline">
+                                <input type="checkbox" class="form-check-input" id="ck_filecontract_upload" value="true" checked />
+                                <input type="hidden" name="IsAttachFileContract" value="false" />
+                                <label class="form-check-label" for="ck_filecontract_upload">Đính kèm file hợp đồng</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input type="checkbox" class="form-check-input" id="ck_flagCheckOrderSign" value="true" checked="@(Model?.FlagCheckOrderSign ?? false)" />
+                                <input type="hidden" name="FlagCheckOrderSign" value="false" />
+                                <label class="form-check-label" for="ck_flagCheckOrderSign">Ký theo thứ tự</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input type="checkbox" class="form-check-input" id="ck_flagSysGenAccessKey" value="true" checked="@(Model?.FlagSysGenAccessKey ?? false)" />
+                                <input type="hidden" name="FlagSysGenAccessKey" value="false" />
+                                <label class="form-check-label" for="ck_flagSysGenAccessKey">Sinh AccessKey</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input type="checkbox" class="form-check-input" id="ck_flagcreatepartnersignfirst" value="true" checked="@(Model?.FlagCreatePartnerSignFirst ?? false)" />
+                                <input type="hidden" name="FlagCreatePartnerSignFirst" value="false" />
+                                <label class="form-check-label" for="ck_flagcreatepartnersignfirst">Bên tạo ký trước</label>
+                            </div>
+                        </div>
+                        <div class="col-12 is-attach-contract">
+                            <div class="contract-att-file border rounded p-2 bg-light d-flex justify-content-between"
+                                 fileId="@(Model?.Id.ToString() ?? "1")"
+                                 fileName="@(Model?.ContractFileName ?? "contract.pdf")"
+                                 filePath="@(Model != null ? $"/Contract/Pdf/{Model.Id}" : "/Contract")"
+                                 isFilePath="1">
+                                <span class="filename">@(Model?.ContractFileName ?? "contract.pdf")</span>
+                                <span class="text-muted">PDF sẵn sàng</span>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Ghi chú</label>
+                            <textarea name="Remark" rows="2" class="form-control form-control-sm">@(Model?.Note ?? "")</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" id="tab_contract_parties">
+                <div class="card-header bg-white fw-bold">
+                    <span class="badge bg-primary tab-idx tab_contract_parties me-1">2</span>
+                    <span class="badge bg-secondary tab-idx tab_contract_details_view me-1">3</span>
+                    Các bên tham gia &amp; Tài liệu tham chiếu
+                </div>
+                <div class="card-body small" id="list_party">
+                    @foreach (var p in parties)
+                    {
+                        <div class="pt-item border rounded p-2 mb-2" partycode="@(p.PartyCode ?? "PARTY_B")">
+                            <input type="hidden" class="PartyCode" value="@(p.PartyCode ?? (p.FlagOrgCreate ? "PARTY_A" : "PARTY_B"))" />
+                            <input type="hidden" class="CustomerCodeSys" value="@(p.CustomerCodeSys ?? p.CustomerCode ?? "")" />
+                            <input type="hidden" class="CustomerCode" value="@(p.CustomerCode ?? "")" />
+                            <input type="hidden" class="MST" value="@(p.TaxCode ?? "0100112233")" />
+                            <input type="hidden" class="CustomerAddress" value="@(p.CustomerAddress ?? "")" />
+                            <input type="hidden" class="CustomerEmail" value="@(p.Email ?? "")" />
+                            <input type="hidden" class="CustomerPhoneNo" value="@(p.Phone ?? "")" />
+                            <input type="hidden" class="CustomerWebsite" value="@(p.CustomerWebsite ?? "")" />
+                            <input type="hidden" class="BankCode" value="@(p.BankCode ?? "")" />
+                            <input type="hidden" class="BankName" value="@(p.BankName ?? "")" />
+                            <input type="hidden" class="BankAccountNo" value="@(p.BankAccountNo ?? "")" />
+                            <input type="hidden" class="RepresentName" value="@(p.RepresentName ?? "")" />
+                            <input type="hidden" class="RepresentPosition" value="@(p.RepresentPosition ?? "")" />
+                            <input type="hidden" class="Description" value="@(p.Description ?? "")" />
+                            <input type="hidden" class="FlagActive" value="1" />
+                            <div class="mb-1">
+                                <label class="form-label mb-0 fw-semibold">@(p.PartyCode ?? "PARTY") — Tên đơn vị</label>
+                                <textarea class="CustomerName form-control form-control-sm" rows="1" tab-required="1">@(p.CustomerName ?? p.Name)</textarea>
+                            </div>
+                            <table class="table table-sm table-bordered mb-0">
+                                <tbody class="tbody-parties">
+                                    <tr class="trdata">
+                                        <td><input type="text" class="UserCodeSign form-control form-control-sm" value="@(p.UserCodeSign ?? p.PartyCode ?? "U1")" readonly /></td>
+                                        <td><input type="text" class="UserNameSign form-control form-control-sm" value="@(p.UserNameSign ?? p.Name)" tab-required="1" /></td>
+                                        <td><input type="email" class="UserEmail form-control form-control-sm" value="@(p.UserEmail ?? p.Email ?? "")" /></td>
+                                        <td>
+                                            <input type="hidden" class="UserCodeSysSign" value="@(p.UserCodeSysSign ?? "")" />
+                                            <input type="hidden" class="UserPhone" value="@(p.UserPhone ?? p.Phone ?? "")" />
+                                            <input type="hidden" class="UserZalo" value="@(p.UserZalo ?? p.ZaloUserID ?? "")" />
+                                            <input type="hidden" class="AccessKey" value="@(p.AccessKey ?? "")" />
+                                            <input type="hidden" class="Idx" value="@p.SignOrder" />
+                                            <input type="hidden" class="FlagActive" value="1" />
+                                            <span class="text-muted">@(p.UserPhone ?? p.Phone ?? "—")</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    <div class="mt-2">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold">Tài liệu đính kèm (list_docs)</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="btnAddDocSample">Thêm dòng tham chiếu</button>
+                        </div>
+                        <table class="table table-sm table-bordered mb-0">
+                            <tbody id="list_docs">
+                            @foreach (var f in files)
+                            {
+                                <tr filePath="@(f.ContractFilePath ?? "")" fileId="@f.Id" isFilePath="1">
+                                    <td class="name">@f.ContractFileName</td>
+                                    <td class="desc"><input type="text" class="form-control form-control-sm" value="@(f.ContractFileDesc ?? "")" /></td>
+                                    <td class="act">
+                                        <select class="form-select form-select-sm">
+                                            <option value="1" selected="@f.FlagPublic">Công khai</option>
+                                            <option value="0" selected="@(!f.FlagPublic)">Nội bộ</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header bg-white fw-bold d-flex justify-content-between align-items-center">
+                    <span>Kiểm tra &amp; Payload getSavingContractData()</span>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnRunCheckForm">CheckForm()</button>
+                        <button type="button" class="btn btn-sm btn-primary" id="btnBuildSavingData">getSavingContractData()</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="boxCheckFormStatus" class="alert alert-light border small mb-2">Nhấn CheckForm() hoặc getSavingContractData() để kiểm tra hợp lệ 1:1.</div>
+                    <pre id="preSavingPayload" class="bg-light border rounded p-2 small mb-0" style="max-height:520px;overflow:auto;"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="ContractRefNoSearchModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title fw-bold">Chọn số hợp đồng gốc</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body" id="refNoModalBody">Đang tải...</div>
+            </div>
+        </div>
+    </div>
+}
+
+<script>
+    (function () {
+        function isEmpty(val) {
+            return val === undefined || val === null || String(val).trim() === '';
+        }
+
+        function validateEmail(email) {
+            return /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(String(email || '').trim());
+        }
+
+        function setTabBadge(selector, ok, numLabel) {
+            var el = document.querySelector(selector);
+            if (!el) return;
+            el.textContent = ok ? '✓' : numLabel;
+        }
+
+        window.ChooseContractRefNo = function () {
+            var modalEl = document.getElementById('ContractRefNoSearchModal');
+            var bodyEl = document.getElementById('refNoModalBody');
+            if (!modalEl || !bodyEl) return;
+            bodyEl.textContent = 'Đang tải danh sách hợp đồng gốc...';
+            fetch('/api/v1/contracts/ref-no?onlyProcessing=true&page=0&pageSize=10')
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var items = data.items || [];
+                    var list = document.createElement('div');
+                    list.className = 'list-group';
+                    items.forEach(function (item) {
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'list-group-item list-group-item-action d-flex justify-content-between';
+                        var left = document.createElement('span');
+                        left.textContent = (item.contractNo || item.code) + ' — ' + item.title;
+                        var right = document.createElement('code');
+                        right.textContent = item.code || '';
+                        btn.appendChild(left);
+                        btn.appendChild(right);
+                        btn.addEventListener('click', function () {
+                            var refInput = document.getElementById('inpScCommonRefNo');
+                            if (refInput) refInput.value = item.contractNo || item.code || '';
+                            bootstrap.Modal.getInstance(modalEl)?.hide();
+                        });
+                        list.appendChild(btn);
+                    });
+                    if (items.length === 0) {
+                        list.textContent = 'Không có hợp đồng gốc khả dụng.';
+                    }
+                    bodyEl.replaceChildren(list);
+                });
+            new bootstrap.Modal(modalEl).show();
+        };
+
+        window.checkContractTabs = function () {
+            var tab1 = true;
+            var tab2 = true;
+            var tab3 = true;
+
+            document.querySelectorAll('#tab_contract_info [tab-required]').forEach(function (el) {
+                if (isEmpty(el.value)) tab1 = false;
+            });
+
+            var att = document.querySelector('.contract-att-file');
+            var cfile = att ? att.getAttribute('filePath') : '';
+            if (isEmpty(cfile)) {
+                tab1 = false;
+                tab3 = false;
+            }
+
+            document.querySelectorAll('#tab_contract_parties [tab-required]').forEach(function (el) {
+                if (isEmpty(el.value)) tab2 = false;
+            });
+
+            setTabBadge('.tab-idx.tab_contract_info', tab1, '1');
+            setTabBadge('.tab-idx.tab_contract_parties', tab2 && tab1, '2');
+            setTabBadge('.tab-idx.tab_contract_details_view', tab3 && tab1 && tab2, '3');
+
+            return { tab1: tab1, tab2: tab2, tab3: tab3 };
+        };
+
+        window.CheckForm = function () {
+            var errors = [];
+            var frm = document.getElementById('frmMain');
+            if (!frm) return { valid: false, errors: ['Thiếu form #frmMain'] };
+
+            var valOf = function (sel) {
+                var el = frm.querySelector(sel);
+                return el ? (el.value || '').trim() : '';
+            };
+
+            if (isEmpty(valOf('input[name="ContractNo"]'))) errors.push('Số hợp đồng không được trống');
+            if (isEmpty(valOf('input[name="ContractName"]'))) errors.push('Tên hợp đồng không được trống');
+            if (isEmpty(valOf('input[name="ValContract"]'))) errors.push('Giá trị hợp đồng không được trống');
+            if (isEmpty(valOf('input[name="ValPaymented"]'))) errors.push('Đã thanh toán không được trống');
+            if (isEmpty(valOf('input[name="CurrencyRate"]'))) errors.push('Tỉ giá không được trống');
+
+            var chSel = frm.querySelector('select[name="contractchannel"]');
+            var channels = chSel ? Array.from(chSel.selectedOptions).map(function (o) { return o.value; }) : [];
+            if (channels.length === 0) errors.push('Chưa chọn kênh gửi HĐ/TL');
+
+            var otpSel = frm.querySelector('select[name="contractchannelotp"]');
+            var otpChannels = otpSel ? Array.from(otpSel.selectedOptions).map(function (o) { return o.value; }) : [];
+            if (otpChannels.length === 0) errors.push('Chưa chọn kênh gửi OTP');
+
+            var partyItems = document.querySelectorAll('#list_party div.pt-item');
+            if (partyItems.length === 0) {
+                errors.push('Chưa chọn các bên tham gia hợp đồng');
+            } else if (partyItems.length > 4) {
+                errors.push('Hợp đồng chỉ hỗ trợ tối đa 4 bên tham gia');
+            } else {
+                var usedEmails = [];
+                var usedPhones = [];
+                var usedZalos = [];
+                partyItems.forEach(function (div) {
+                    var pCode = (div.querySelector('input.PartyCode')?.value || '').trim();
+                    var cName = (div.querySelector('textarea.CustomerName')?.value || '').trim();
+                    var mst = (div.querySelector('input.MST')?.value || '').trim();
+                    if (isEmpty(cName)) errors.push('Tên đối tác không được trống');
+                    if (isEmpty(mst)) errors.push('MST/CCCD không được trống');
+
+                    var rows = div.querySelectorAll('tbody.tbody-parties tr.trdata');
+                    if (rows.length === 0) {
+                        errors.push('Bên tham gia phải có tối thiểu 01 người ký');
+                        return;
+                    }
+                    rows.forEach(function (tr) {
+                        var uCode = (tr.querySelector('input.UserCodeSign')?.value || '').trim();
+                        var uName = (tr.querySelector('input.UserNameSign')?.value || '').trim();
+                        var uEmail = (tr.querySelector('input.UserEmail')?.value || '').trim();
+                        var uPhone = (tr.querySelector('input.UserPhone')?.value || '').trim();
+                        var uZalo = (tr.querySelector('input.UserZalo')?.value || '').trim();
+
+                        if (isEmpty(uName)) errors.push('Họ tên người ký ' + uCode + ' không được trống');
+                        if (pCode === 'PARTY_A' || channels.indexOf('EMAIL') >= 0) {
+                            if (isEmpty(uEmail)) errors.push('Email người ký ' + uCode + ' không được trống');
+                            else if (!validateEmail(uEmail)) errors.push('Email người ký ' + uCode + ' không hợp lệ');
+                            else if (usedEmails.indexOf(uEmail) >= 0) errors.push('Email người ký bị trùng: ' + uEmail);
+                            else usedEmails.push(uEmail);
+                        }
+                        if (channels.indexOf('SMS') >= 0) {
+                            if (isEmpty(uPhone)) errors.push('Điện thoại người ký ' + uCode + ' không được trống');
+                            else if (usedPhones.indexOf(uPhone) >= 0) errors.push('Điện thoại người ký bị trùng: ' + uPhone);
+                            else usedPhones.push(uPhone);
+                        }
+                        if (channels.indexOf('ZALO') >= 0) {
+                            if (isEmpty(uZalo) && isEmpty(uPhone)) errors.push('Zalo và SĐT người ký ' + uCode + ' không được trống');
+                            else if (!isEmpty(uZalo)) {
+                                if (usedZalos.indexOf(uZalo) >= 0) errors.push('Zalo người ký bị trùng: ' + uZalo);
+                                else usedZalos.push(uZalo);
+                            }
+                        }
+                    });
+                });
+            }
+
+            return { valid: errors.length === 0, errors: errors };
+        };
+
+        window.getSavingContractData = function () {
+            var chk = window.CheckForm();
+            if (!chk.valid) return null;
+
+            var frm = document.getElementById('frmMain');
+            var valOf = function (sel) {
+                var el = frm ? frm.querySelector(sel) : null;
+                return el ? (el.value || '') : '';
+            };
+
+            var chSel = frm.querySelector('select[name="contractchannel"]');
+            var otpSel = frm.querySelector('select[name="contractchannelotp"]');
+            var att = document.querySelector('.contract-att-file');
+            var ctSel = document.getElementById('ContractTypeU');
+            var ctOpt = ctSel && ctSel.selectedIndex >= 0 ? ctSel.options[ctSel.selectedIndex] : null;
+
+            var data = {
+                TContractCode: valOf('select[name="TContractCode"]'),
+                ContractCode: valOf('input[name="ContractCode"]'),
+                ContractName: valOf('input[name="ContractName"]'),
+                ContractNo: valOf('input[name="ContractNo"]'),
+                ContractRefNo: valOf('input[name="ContractRefNo"]'),
+                ContractDateUTC: valOf('input[name="ContractDateUTC"]'),
+                ContractType: ctSel ? ctSel.value : '',
+                ContractTypeName: ctOpt ? (ctOpt.getAttribute('contracttype-name') || '') : '',
+                FlagContractAnnex: valOf('input[name="FlagContractAnnex"]'),
+                CurrencyCode: valOf('input[name="CurrencyCode"]'),
+                CurrencyName: valOf('input[name="CurrencyName"]'),
+                CurrencyRate: valOf('input[name="CurrencyRate"]'),
+                ValContract: valOf('input[name="ValContract"]'),
+                ValPaymented: valOf('input[name="ValPaymented"]'),
+                Remark: valOf('textarea[name="Remark"]'),
+                ContractFileVersion: valOf('input[name="ContractFileVersion"]'),
+                FlagCheckOrderSign: document.getElementById('ck_flagCheckOrderSign')?.checked ? '1' : '0',
+                FlagSysGenAccessKey: document.getElementById('ck_flagSysGenAccessKey')?.checked ? '1' : '0',
+                FlagCreatePartnerSignFirst: document.getElementById('ck_flagcreatepartnersignfirst')?.checked ? '1' : '0',
+                AttFileId: att ? (att.getAttribute('fileId') || '') : '',
+                AttFileName: att ? (att.getAttribute('fileName') || '') : '',
+                AttFilePath: att ? (att.getAttribute('filePath') || '') : '',
+                IsAttachFileContract: document.getElementById('ck_filecontract_upload')?.checked || false,
+                PartyList: [],
+                ContractUserList: [],
+                FileList: [],
+                ContractElementList: (window.PdfData && window.PdfData.posList) ? window.PdfData.posList : [],
+                lstContract_ContractChannel: chSel ? Array.from(chSel.selectedOptions).map(function (o) { return o.value; }).join(',') : 'EMAIL',
+                lstContract_ContractChannelOTP: otpSel ? Array.from(otpSel.selectedOptions).map(function (o) { return o.value; }).join(',') : 'EMAIL'
+            };
+
+            document.querySelectorAll('#list_party div.pt-item').forEach(function (div) {
+                var pObj = {
+                    PartyCode: div.querySelector('input.PartyCode')?.value || '',
+                    CustomerCodeSys: div.querySelector('input.CustomerCodeSys')?.value || '',
+                    CustomerCode: div.querySelector('input.CustomerCode')?.value || '',
+                    CustomerName: div.querySelector('textarea.CustomerName')?.value || '',
+                    MST: div.querySelector('input.MST')?.value || '',
+                    CustomerAddress: div.querySelector('input.CustomerAddress')?.value || '',
+                    CustomerEmail: div.querySelector('input.CustomerEmail')?.value || '',
+                    CustomerPhoneNo: div.querySelector('input.CustomerPhoneNo')?.value || '',
+                    CustomerWebsite: div.querySelector('input.CustomerWebsite')?.value || '',
+                    BankCode: div.querySelector('input.BankCode')?.value || '',
+                    BankName: div.querySelector('input.BankName')?.value || '',
+                    BankAccountNo: div.querySelector('input.BankAccountNo')?.value || '',
+                    RepresentName: div.querySelector('input.RepresentName')?.value || '',
+                    RepresentPosition: div.querySelector('input.RepresentPosition')?.value || '',
+                    Description: div.querySelector('input.Description')?.value || '',
+                    FlagActive: div.querySelector('input.FlagActive')?.value || '1'
+                };
+                data.PartyList.push(pObj);
+
+                div.querySelectorAll('tbody.tbody-parties tr.trdata').forEach(function (tr) {
+                    data.ContractUserList.push({
+                        ContractCode: data.ContractCode,
+                        PartyCode: pObj.PartyCode,
+                        UserCodeSysSign: tr.querySelector('input.UserCodeSysSign')?.value || '',
+                        UserCodeSign: tr.querySelector('input.UserCodeSign')?.value || '',
+                        UserNameSign: tr.querySelector('input.UserNameSign')?.value || '',
+                        UserEmail: tr.querySelector('input.UserEmail')?.value || '',
+                        UserPhone: tr.querySelector('input.UserPhone')?.value || '',
+                        UserZalo: tr.querySelector('input.UserZalo')?.value || '',
+                        AccessKey: tr.querySelector('input.AccessKey')?.value || '',
+                        Idx: tr.querySelector('input.Idx')?.value || '1',
+                        FlagActive: tr.querySelector('input.FlagActive')?.value || '1'
+                    });
+                });
+            });
+
+            document.querySelectorAll('#list_docs tr').forEach(function (tr) {
+                data.FileList.push({
+                    FilePath: tr.getAttribute('filePath') || '',
+                    FileId: tr.getAttribute('fileId') || '',
+                    IsFilePath: tr.getAttribute('isFilePath') === '1',
+                    FileName: (tr.querySelector('td.name')?.textContent || '').trim(),
+                    Description: tr.querySelector('td.desc input')?.value || '',
+                    IsPublic: tr.querySelector('td.act select')?.value === '1'
+                });
+            });
+
+            return data;
+        };
+
+        window.renderDocItem = function (doc) {
+            var tbody = document.getElementById('list_docs');
+            if (!tbody || !doc) return;
+            var tr = document.createElement('tr');
+            tr.setAttribute('filePath', doc.url || '');
+            tr.setAttribute('fileId', doc.fileId || '');
+            tr.setAttribute('isFilePath', '0');
+
+            var tdName = document.createElement('td');
+            tdName.className = 'name';
+            tdName.textContent = doc.fileName || 'TaiLieuThamChieu.pdf';
+
+            var tdDesc = document.createElement('td');
+            tdDesc.className = 'desc';
+            var inpDesc = document.createElement('input');
+            inpDesc.type = 'text';
+            inpDesc.className = 'form-control form-control-sm';
+            inpDesc.value = doc.description || '';
+            tdDesc.appendChild(inpDesc);
+
+            var tdAct = document.createElement('td');
+            tdAct.className = 'act';
+            var sel = document.createElement('select');
+            sel.className = 'form-select form-select-sm';
+            var opt1 = document.createElement('option');
+            opt1.value = '1';
+            opt1.textContent = 'Công khai';
+            var opt0 = document.createElement('option');
+            opt0.value = '0';
+            opt0.textContent = 'Nội bộ';
+            sel.appendChild(opt1);
+            sel.appendChild(opt0);
+            tdAct.appendChild(sel);
+
+            tr.appendChild(tdName);
+            tr.appendChild(tdDesc);
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+        };
+
+        window.submitData = function (act, onSuccessFunc) {
+            var data = window.getSavingContractData();
+            if (!data) return false;
+            data.act = act || '';
+            if (typeof onSuccessFunc === 'function') onSuccessFunc(data);
+            return true;
+        };
+
+        var btnRef = document.getElementById('btnChooseRefNo');
+        if (btnRef) btnRef.addEventListener('click', window.ChooseContractRefNo);
+
+        var btnAddDoc = document.getElementById('btnAddDocSample');
+        if (btnAddDoc) {
+            btnAddDoc.addEventListener('click', function () {
+                window.renderDocItem({
+                    fileId: String(Date.now()),
+                    fileName: 'PhuLucThamChieu.pdf',
+                    url: '/Contract',
+                    description: 'Tài liệu bổ sung'
+                });
+            });
+        }
+
+        var btnCheck = document.getElementById('btnRunCheckForm');
+        if (btnCheck) {
+            btnCheck.addEventListener('click', function () {
+                var chk = window.CheckForm();
+                var box = document.getElementById('boxCheckFormStatus');
+                if (!box) return;
+                box.className = 'alert small mb-2 ' + (chk.valid ? 'alert-success' : 'alert-danger');
+                box.textContent = chk.valid ? 'CheckForm() hợp lệ 100%.' : ('Lỗi: ' + chk.errors.join(' | '));
+            });
+        }
+
+        var btnBuild = document.getElementById('btnBuildSavingData');
+        if (btnBuild) {
+            btnBuild.addEventListener('click', function () {
+                var chk = window.CheckForm();
+                var box = document.getElementById('boxCheckFormStatus');
+                var pre = document.getElementById('preSavingPayload');
+                var payload = window.getSavingContractData();
+                if (box) {
+                    box.className = 'alert small mb-2 ' + (chk.valid ? 'alert-success' : 'alert-danger');
+                    box.textContent = chk.valid ? 'Đã gom payload getSavingContractData() thành công.' : ('Lỗi: ' + chk.errors.join(' | '));
+                }
+                if (pre) {
+                    pre.textContent = JSON.stringify(payload || { valid: false, errors: chk.errors }, null, 2);
+                }
+            });
+        }
+
+        var ckAttach = document.getElementById('ck_filecontract_upload');
+        if (ckAttach) {
+            ckAttach.addEventListener('change', function () {
+                document.querySelectorAll('.is-attach-contract').forEach(function (el) {
+                    el.classList.toggle('d-none', !ckAttach.checked);
+                });
+            });
+        }
+
+        window.checkContractTabs();
+    })();
+</script>

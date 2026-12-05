@@ -84,9 +84,12 @@ public class ESignController(IContractService svc) : Controller
         {
             ViewBag.MessageText = "Tài liệu đã được ký thành công";
             ViewBag.SubMessageText = "Bạn sẽ nhận được bản sao cuối cùng của tài liệu";
-            ViewBag.UrlFile = !string.IsNullOrWhiteSpace(urlFile)
-                ? urlFile.Replace("\\", "/")
-                : (c?.ContractFilePath ?? (c != null ? $"/Contract/Pdf/{c.Id}" : "/Contract"));
+            var dbFallback = IsSafeLocalFileUrl(c?.ContractFilePath, out var dbSafe)
+                ? dbSafe
+                : (c != null ? $"/Contract/Pdf/{c.Id}" : "/Contract");
+            ViewBag.UrlFile = IsSafeLocalFileUrl(urlFile, out var safeUrl)
+                ? safeUrl
+                : dbFallback;
         }
         else if (string.Equals(message, "error-signer-not-valid", StringComparison.OrdinalIgnoreCase))
         {
@@ -104,5 +107,16 @@ public class ESignController(IContractService svc) : Controller
         ViewBag.IsSuccess = isOk;
         ViewBag.PartyName = partyName ?? "";
         return View("Success", c);
+    }
+
+    private bool IsSafeLocalFileUrl(string? raw, out string safe)
+    {
+        safe = "";
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var norm = raw.Trim().Replace("\\", "/");
+        if (!norm.StartsWith('/') || norm.StartsWith("//")) return false;
+        if (Url != null && !Url.IsLocalUrl(norm)) return false;
+        safe = norm;
+        return true;
     }
 }

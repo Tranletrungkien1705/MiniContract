@@ -43,6 +43,45 @@ public class ContractTypeController(IContractTypeService svc) : Controller
         return View("Index", await svc.SearchAsync(filter));
     }
 
+    // port 1:1 Mst_ContractType/BindDataMst_ContractType.cshtml
+    [HttpGet("/ContractType/BindDataMst_ContractType")]
+    [HttpGet("/Mst_ContractType/BindDataMst_ContractType")]
+    public async Task<IActionResult> BindDataMst_ContractType(
+        string? keyword,
+        string? flagActive,
+        string? flagGenContractNo,
+        int page = 0,
+        int pageSize = 15,
+        bool partial = false)
+    {
+        bool? active = flagActive switch
+        {
+            "1" or "true" => true,
+            "0" or "false" => false,
+            _ => null
+        };
+        bool? genNo = flagGenContractNo switch
+        {
+            "1" or "true" => true,
+            "0" or "false" => false,
+            _ => null
+        };
+        var filter = new ContractTypeSearchFilter
+        {
+            Keyword = keyword,
+            FlagActive = active,
+            FlagGenContractNo = genNo,
+            Page = page,
+            PageSize = pageSize
+        };
+        ViewBag.Filter = filter;
+        ViewBag.FlagActiveRaw = flagActive ?? "";
+        ViewBag.FlagGenRaw = flagGenContractNo ?? "";
+        ViewBag.IsPartial = partial;
+        var res = await svc.SearchAsync(filter);
+        return partial ? PartialView("BindDataMst_ContractType", res) : View("BindDataMst_ContractType", res);
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ContractTypeUpsertInput input)
     {

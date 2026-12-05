@@ -51,6 +51,46 @@ public class TempContractController(
         return View("Index", await svc.SearchAsync(filter));
     }
 
+    // port 1:1 Contract_TempContract/BindDataContract_TempContract.cshtml
+    [HttpGet("/TempContract/BindDataContract_TempContract")]
+    [HttpGet("/Contract_TempContract/BindDataContract_TempContract")]
+    public async Task<IActionResult> BindDataContract_TempContract(
+        string? contractName,
+        string? contractType,
+        string? orgCode,
+        string? flagActive,
+        DateTime? fromDate,
+        DateTime? toDate,
+        int page = 0,
+        int pageSize = 15,
+        bool partial = false)
+    {
+        bool? active = flagActive switch
+        {
+            "1" or "true" => true,
+            "0" or "false" => false,
+            _ => null
+        };
+        var filter = new TempContractSearchFilter
+        {
+            ContractName = contractName,
+            ContractType = contractType,
+            OrgCode = orgCode,
+            FlagActive = active,
+            FromDate = fromDate,
+            ToDate = toDate,
+            Page = page,
+            PageSize = pageSize
+        };
+        ViewBag.Filter = filter;
+        ViewBag.FlagActiveRaw = flagActive ?? "";
+        ViewBag.Types = await contractSvc.TypesAsync();
+        ViewBag.Branches = (await branchSvc.SearchAsync(new OrgBranchSearchFilter { PageSize = 100 })).Items;
+        ViewBag.IsPartial = partial;
+        var res = await svc.SearchAsync(filter);
+        return partial ? PartialView("BindDataContract_TempContract", res) : View("BindDataContract_TempContract", res);
+    }
+
     [HttpGet("/TempContract/Create")]
     [HttpGet("/Contract_TempContract/Create")]
     public async Task<IActionResult> Create(string? copy)

@@ -1014,4 +1014,79 @@ public class ContractController(IContractService svc, ICustomerService customerS
         var list = await svc.ListForSignMultiAsync(null, null);
         return View("Modal_SendMulti", list);
     }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 8 FINAL — 3 MÀN CONTRACT_CONTRACT/* CÒN LẠI
+    // ═════════════════════════════════════════════════════════════════
+
+    // 1. port 1:1 Contract_Contract/BindDataContract_Contract.cshtml
+    [HttpGet("/Contract/BindDataContract_Contract")]
+    [HttpGet("/Contract_Contract/BindDataContract_Contract")]
+    public async Task<IActionResult> BindDataContract_Contract(
+        ContractStatus? status,
+        string? q,
+        string? contractNo,
+        string? contractCode,
+        string? signBy,
+        int? typeId,
+        string? sendStatus,
+        DateTime? fromDate,
+        DateTime? toDate,
+        bool needToSign = false,
+        int page = 0,
+        int pageSize = 15,
+        bool partial = false)
+    {
+        var filter = new ContractSearchFilter
+        {
+            Status = status,
+            Keyword = q,
+            ContractNo = contractNo,
+            ContractCode = contractCode,
+            SignBy = signBy,
+            TypeId = typeId,
+            SendStatus = sendStatus,
+            FromDate = fromDate,
+            ToDate = toDate,
+            NeedToSign = needToSign,
+            Page = page,
+            PageSize = pageSize
+        };
+        ViewBag.Status = status;
+        ViewBag.Q = q;
+        ViewBag.Filter = filter;
+        ViewBag.Types = await svc.TypesAsync();
+        ViewBag.IsPartial = partial;
+        var res = await svc.SearchContractsPagedAsync(filter);
+        return partial ? PartialView("BindDataContract_Contract", res) : View("BindDataContract_Contract", res);
+    }
+
+    // 2. port 1:1 Contract_Contract/Scripts.cshtml
+    [HttpGet("/Contract/Scripts/{id:int?}")]
+    [HttpGet("/Contract_Contract/Scripts/{id:int?}")]
+    public async Task<IActionResult> Scripts(int? id, bool partial = false)
+    {
+        var all = await svc.ListAsync(null, null);
+        var targetId = id ?? all.FirstOrDefault()?.Id ?? 0;
+        var c = targetId > 0 ? await svc.GetAsync(targetId) : null;
+        ViewBag.AllContracts = all;
+        ViewBag.ClientIp = HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "127.0.0.1";
+        ViewBag.IsPartial = partial;
+        return partial ? PartialView("Scripts", c) : View("Scripts", c);
+    }
+
+    // 3. port 1:1 Contract_Contract/Scripts_Common.cshtml
+    [HttpGet("/Contract/Scripts_Common/{id:int?}")]
+    [HttpGet("/Contract_Contract/Scripts_Common/{id:int?}")]
+    public async Task<IActionResult> Scripts_Common(int? id, bool partial = false)
+    {
+        var all = await svc.ListAsync(null, null);
+        var targetId = id ?? all.FirstOrDefault()?.Id ?? 0;
+        var c = targetId > 0 ? await svc.GetAsync(targetId) : null;
+        ViewBag.AllContracts = all;
+        ViewBag.Types = await svc.TypesAsync();
+        ViewBag.TempContracts = (await tempSvc.SearchAsync(new TempContractSearchFilter { FlagActive = true, PageSize = 50 })).Items;
+        ViewBag.IsPartial = partial;
+        return partial ? PartialView("Scripts_Common", c) : View("Scripts_Common", c);
+    }
 }

@@ -1,0 +1,368 @@
+@model ContractListPage
+@{
+    var isPartial = (ViewBag.IsPartial as bool?) ?? false;
+    if (isPartial) { Layout = null; }
+    else { ViewData["Title"] = "Bảng dữ liệu hợp đồng (BindDataContract_Contract)"; }
+
+    var curStatus = (ContractStatus?)ViewBag.Status;
+    var filter = ViewBag.Filter as ContractSearchFilter ?? new ContractSearchFilter();
+    var types = ViewBag.Types as List<ContractType> ?? [];
+
+    var recordStart = Model.TotalCount == 0 ? 0 : (Model.Page * Model.PageSize) + 1;
+    var recordEnd = Math.Min((Model.Page + 1) * Model.PageSize, Model.TotalCount);
+    var showText = Model.TotalCount == 0 ? "0 trong số 0" : $"{recordStart}-{recordEnd} trong số {Model.TotalCount}";
+
+    string BuildQuery(ContractStatus? st, int p) =>
+        (st.HasValue ? $"status={(int)st.Value}&" : "") +
+        $"contractNo={Uri.EscapeDataString(filter.ContractNo ?? "")}" +
+        $"&contractCode={Uri.EscapeDataString(filter.ContractCode ?? "")}" +
+        $"&q={Uri.EscapeDataString(filter.Keyword ?? "")}" +
+        $"&signBy={Uri.EscapeDataString(filter.SignBy ?? "")}" +
+        (filter.TypeId.HasValue ? $"&typeId={filter.TypeId.Value}" : "") +
+        $"&sendStatus={Uri.EscapeDataString(filter.SendStatus ?? "")}" +
+        (filter.FromDate.HasValue ? $"&fromDate={filter.FromDate.Value:yyyy-MM-dd}" : "") +
+        (filter.ToDate.HasValue ? $"&toDate={filter.ToDate.Value:yyyy-MM-dd}" : "") +
+        (filter.NeedToSign ? "&needToSign=true" : "") +
+        $"&page={p}&pageSize={Model.PageSize}";
+}
+<!-- port 1:1 Contract_Contract/BindDataContract_Contract.cshtml — Contract_Contract -->
+<input type="hidden" id="page" value="@Model.Page" />
+<input type="hidden" id="totalpage" value="@Model.TotalPages" />
+
+@if (!isPartial)
+{
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h1 class="h4 fw-bold mb-1">
+                Lưới dữ liệu Hợp đồng điện tử
+                <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/BindDataContract_Contract.cshtml — Contract_Contract)</small>
+            </h1>
+            <div class="small text-muted">Hiển thị @showText · Đủ PARTY1..PARTY4, số vị trí ký &amp; các cột mở rộng</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="/Contract/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Tạo mới</a>
+            <a href="/Contract/SignMulti" class="btn btn-sm btn-outline-success"><i class="bi bi-pen me-1"></i>Ký</a>
+            <a href="/Contract" class="btn btn-sm btn-outline-secondary">Về Index</a>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form method="get" action="/Contract/BindDataContract_Contract" class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Số HĐ</label>
+                    <input type="text" name="contractNo" value="@filter.ContractNo" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Mã tra cứu</label>
+                    <input type="text" name="contractCode" value="@filter.ContractCode" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Tên HĐ / Đối tác</label>
+                    <input type="text" name="q" value="@filter.Keyword" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Loại HĐ</label>
+                    <select name="typeId" class="form-select form-select-sm">
+                        <option value="">Tất cả</option>
+                        @foreach (var t in types)
+                        {
+                            <option value="@t.Id" selected="@(filter.TypeId == t.Id)">@t.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Trạng thái</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">Tất cả</option>
+                        <option value="0" selected="@(curStatus == ContractStatus.Draft)">Bản nháp</option>
+                        <option value="1" selected="@(curStatus == ContractStatus.Sent)">Đang xử lý</option>
+                        <option value="2" selected="@(curStatus == ContractStatus.PartiallySigned)">Ký một phần</option>
+                        <option value="3" selected="@(curStatus == ContractStatus.Completed)">Đã ký</option>
+                        <option value="4" selected="@(curStatus == ContractStatus.Cancelled)">Đã hủy</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-primary flex-fill">Lọc</button>
+                    <a href="/Contract/BindDataContract_Contract" class="btn btn-sm btn-outline-secondary">Xóa</a>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <a href="/Contract/Create" class="btn btn-sm btn-primary">Tạo mới</a>
+                <a href="/Contract/SignMulti" class="btn btn-sm btn-outline-success">Ký</a>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">Thao tác lô</button>
+                    <ul class="dropdown-menu">
+                        <li><button type="button" class="dropdown-item js-bind-bulk" data-action="/Contract/DeleteMulti" data-confirm="Xóa các hợp đồng bản nháp đã chọn?">Xóa</button></li>
+                        <li><button type="button" class="dropdown-item js-bind-bulk" data-action="/Contract/CancelMulti" data-confirm="Hủy các hợp đồng đã chọn?">Hủy HĐ</button></li>
+                        <li><a class="dropdown-item" href="/Contract/Export?@BuildQuery(curStatus, 0)">Xuất Excel (CSV)</a></li>
+                        <li><a class="dropdown-item" href="/Contract/CreateMulti">Tạo nhiều HĐ</a></li>
+                        <li><a class="dropdown-item" href="/Contract/Modal_SendMulti">Gửi đối tác</a></li>
+                        <li><a class="dropdown-item" href="/Contract/ESign_Multi">Ký &amp; gửi</a></li>
+                    </ul>
+                </div>
+                <input type="text" id="dynamic-table-thead-search" class="form-control form-control-sm quicksearch" style="width:200px" placeholder="Tìm nhanh trong lưới..." />
+            </div>
+            <div class="d-flex gap-3 align-items-center small text-muted">
+                <span>@showText</span>
+                <span>Tổng GT HĐ: <strong id="totalvalcontract">0</strong></span>
+                <span>Đã thanh toán: <strong id="totalvalpaymented">0</strong></span>
+                <span>Quy đổi: <strong id="totalvalexchange">0</strong></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="btnToggleExtraCols">Hiện/ẩn cột phụ</button>
+            </div>
+        </div>
+
+        <form method="post" id="frmBindContractBulk">
+            @Html.AntiForgeryToken()
+            <div class="table-responsive">
+                <table id="dynamic-table-thead" class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="trthead">
+                            <th fieldid="CONTROL" class="text-center" style="width:40px">
+                                <input type="checkbox" id="chk_all" class="form-check-input" />
+                            </th>
+                            <th fieldid="STT" class="text-center" style="width:45px">STT</th>
+                            <th fieldid="CONTRACTNO">Số hợp đồng / Mã tra cứu</th>
+                            <th fieldid="CONTRACTNAME">Tên hợp đồng</th>
+                            <th fieldid="CONTRACTTYPENAME">Loại hợp đồng / Số HĐ gốc</th>
+                            <th fieldid="CONTRACTDATEUTC">Ngày hợp đồng / Ngày tạo</th>
+                            <th fieldid="PARTY1">Bên 1</th>
+                            <th fieldid="PARTY2">Bên 2</th>
+                            <th fieldid="PARTY3">Bên 3</th>
+                            <th fieldid="PARTY4">Bên 4</th>
+                            <th fieldid="CONTRACTSTATUS" class="text-center">Trạng thái / TT thực hiện</th>
+                            <th fieldid="TCONTRACTNAME" class="bind-extra-col d-none">Mẫu hợp đồng</th>
+                            <th fieldid="SIGNPOSITION" class="bind-extra-col d-none">Chức vụ</th>
+                            <th fieldid="REMARK" class="bind-extra-col d-none">Ghi chú</th>
+                            <th fieldid="CURRENCYRATE" class="bind-extra-col d-none text-end">Tỉ giá</th>
+                            <th fieldid="VALEXCHANGE" class="bind-extra-col d-none text-end">Giá trị HĐ quy đổi</th>
+                            <th fieldid="EFFDATESTART" class="bind-extra-col d-none">Ngày hiệu lực</th>
+                            <th fieldid="EFFDATEEND" class="bind-extra-col d-none">Ngày hết hiệu lực</th>
+                            <th fieldid="FINISHEDDTIMEUTC" class="bind-extra-col d-none">Ngày kết thúc</th>
+                            <th fieldid="CONTRACTFINISHREASONNAME" class="bind-extra-col d-none">Lý do kết thúc HĐ</th>
+                            <th fieldid="FINISHDESCRIPTION" class="bind-extra-col d-none">Diễn giải</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-tbodyID">
+                    @if (Model.Items.Count > 0)
+                    {
+                        for (int i = 0; i < Model.Items.Count; i++)
+                        {
+                            var item = Model.Items[i];
+                            var stt = Model.Page * Model.PageSize + i + 1;
+                            var orderedParties = item.Parties.OrderBy(p => p.SignOrder).ThenBy(p => p.Id).ToList();
+                            var orgParty = orderedParties.FirstOrDefault(p => p.FlagOrgCreate);
+                            var (stName, stCss) = Ui.Status(item.Status);
+                            var (effName, effCss) = Ui.Eff(item.EffStatus);
+                            var shortCount = item.Elements.Count(e => !string.Equals(e.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase) && string.Equals(e.ElementType, "SHORT", StringComparison.OrdinalIgnoreCase));
+                            var digitalCount = item.Elements.Count(e => !string.Equals(e.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase) && string.Equals(e.ElementType, "DIGITAL", StringComparison.OrdinalIgnoreCase));
+                            var electronicCount = item.Elements.Count(e => !string.Equals(e.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase) && string.Equals(e.ElementType, "ELECTRONIC", StringComparison.OrdinalIgnoreCase));
+                            var totalPartyUserCur = orderedParties.Count(p => !p.FlagOrgCreate);
+                            var totalPartyUserCurUnsent = orderedParties.Count(p => !p.FlagOrgCreate && !p.FlagSendUser);
+
+                            <tr idx="@i" class="trdata data-item"
+                                data-short-count="@shortCount"
+                                data-digital-count="@digitalCount"
+                                data-electronic-count="@electronicCount"
+                                data-total-party-user="@totalPartyUserCur"
+                                data-val-contract="@item.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                data-val-paymented="@item.ValPaymented.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                data-val-exchange="@item.ValExchange.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                data-currency-code="@item.CurrencyCode">
+                                <td fieldid="CONTROL" class="text-center">
+                                    <input type="checkbox" id="chk_@i" name="ids" value="@item.Id" class="form-check-input js-bind-row-chk" />
+                                </td>
+                                <td fieldid="STT" class="text-end small">@stt</td>
+                                <td fieldid="CONTRACTNO">
+                                    <a href="/Contract/Detail/@item.Id" class="fw-semibold text-decoration-none">@(item.ContractNo ?? item.Code)</a>
+                                    <div class="small text-muted"><code>@item.Code</code></div>
+                                </td>
+                                <td fieldid="CONTRACTNAME">
+                                    <a href="/Contract/Detail/@item.Id" class="text-dark text-decoration-none fw-medium">@item.Title</a>
+                                </td>
+                                <td fieldid="CONTRACTTYPENAME" class="small">
+                                    <div>@(item.Type?.Name ?? "—")</div>
+                                    <div class="text-muted">@(item.ContractRefNo ?? "")</div>
+                                </td>
+                                <td fieldid="CONTRACTDATEUTC" class="small text-center">
+                                    <div>@(item.ContractDate?.ToString("dd/MM/yyyy") ?? "—")</div>
+                                    <div class="text-muted">@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div>
+                                </td>
+                                @for (int pIdx = 0; pIdx < 4; pIdx++)
+                                {
+                                    var fieldId = $"PARTY{pIdx + 1}";
+                                    var p = pIdx < orderedParties.Count ? orderedParties[pIdx] : null;
+                                    <td fieldid="@fieldId" class="small align-top">
+                                        @if (p != null)
+                                        {
+                                            <div class="fw-semibold">@(p.CustomerName ?? p.Name)</div>
+                                            <div>
+                                                <span>1. @(string.IsNullOrWhiteSpace(p.UserNameSign) ? p.Name : p.UserNameSign)</span>
+                                                @if (p.HasSigned || string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="text-success">(Đã ký)</span>
+                                                }
+                                                else if (string.Equals(p.UserSignStatus, "NONE", StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <span class="text-muted">(Chờ ký)</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-danger">(Chưa ký)</span>
+                                                }
+                                                @if (p.FlagSendUser)
+                                                {
+                                                    <span class="text-success">(Đã gửi)</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-danger">(Chưa gửi)</span>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span>&nbsp;</span>
+                                        }
+                                    </td>
+                                }
+                                <td fieldid="CONTRACTSTATUS" class="text-center">
+                                    <span class="badge bg-@stCss">@stName</span>
+                                    <div class="mt-1"><span class="badge bg-@effCss">@effName</span></div>
+                                </td>
+                                <td fieldid="TCONTRACTNAME" class="bind-extra-col d-none small">@(item.TContracName ?? "—")</td>
+                                <td fieldid="SIGNPOSITION" class="bind-extra-col d-none small">@(orgParty?.SignPosition ?? item.PositionCreate ?? "—")</td>
+                                <td fieldid="REMARK" class="bind-extra-col d-none small">@(item.Note ?? "—")</td>
+                                <td fieldid="CURRENCYRATE" class="bind-extra-col d-none text-end small">@item.CurrencyRate.ToString("N2")</td>
+                                <td fieldid="VALEXCHANGE" class="bind-extra-col d-none text-end small">@item.ValExchange.ToString("N2")</td>
+                                <td fieldid="EFFDATESTART" class="bind-extra-col d-none small text-center">@(item.EffDateStart?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td fieldid="EFFDATEEND" class="bind-extra-col d-none small text-center">@(item.EffDateEnd?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td fieldid="FINISHEDDTIMEUTC" class="bind-extra-col d-none small text-center">@(item.FinishedAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
+                                <td fieldid="CONTRACTFINISHREASONNAME" class="bind-extra-col d-none small">@(item.ContractFinishReasonName ?? "—")</td>
+                                <td fieldid="FINISHDESCRIPTION" class="bind-extra-col d-none small">@(item.FinishDescription ?? "—")</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="21" class="text-center text-muted py-4">Không có dữ liệu hợp đồng.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="d-flex justify-content-between align-items-center mt-3 small">
+                <span class="text-muted">Trang @(Model.Page + 1) / @Model.TotalPages (@showText)</span>
+                <div class="btn-group btn-group-sm">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <a href="/Contract/BindDataContract_Contract?@BuildQuery(curStatus, p)" class="btn @(p == Model.Page ? "btn-primary" : "btn-outline-primary")">@(p + 1)</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (!isPartial)
+{
+    @section Scripts {
+    <script>
+        (function () {
+            function calculateTotal() {
+                var rows = document.querySelectorAll('#table-tbodyID tr.trdata');
+                var totalContract = 0;
+                var totalPay = 0;
+                var totalExchange = 0;
+                var currencies = [];
+                var sameCurrency = true;
+
+                rows.forEach(function (tr) {
+                    if (tr.classList.contains('d-none')) return;
+                    var vc = parseFloat(tr.getAttribute('data-val-contract') || '0');
+                    var vp = parseFloat(tr.getAttribute('data-val-paymented') || '0');
+                    var ve = parseFloat(tr.getAttribute('data-val-exchange') || '0');
+                    var cc = tr.getAttribute('data-currency-code') || '';
+                    if (!isNaN(ve)) totalExchange += ve;
+                    if (currencies.indexOf(cc) === -1) {
+                        if (currencies.length === 0) {
+                            currencies.push(cc);
+                        } else {
+                            sameCurrency = false;
+                        }
+                    }
+                    if (sameCurrency) {
+                        if (!isNaN(vc)) totalContract += vc;
+                        if (!isNaN(vp)) totalPay += vp;
+                    }
+                });
+
+                var elC = document.getElementById('totalvalcontract');
+                var elP = document.getElementById('totalvalpaymented');
+                var elE = document.getElementById('totalvalexchange');
+                if (elC) elC.textContent = sameCurrency ? totalContract.toLocaleString('vi-VN') : '';
+                if (elP) elP.textContent = sameCurrency ? totalPay.toLocaleString('vi-VN') : '';
+                if (elE) elE.textContent = totalExchange.toLocaleString('vi-VN');
+            }
+
+            var chkAll = document.getElementById('chk_all');
+            if (chkAll) {
+                chkAll.addEventListener('change', function () {
+                    var checked = chkAll.checked;
+                    document.querySelectorAll('.js-bind-row-chk').forEach(function (cb) { cb.checked = checked; });
+                });
+            }
+
+            var searchEl = document.getElementById('dynamic-table-thead-search');
+            if (searchEl) {
+                searchEl.addEventListener('input', function () {
+                    var kw = (searchEl.value || '').trim().toUpperCase();
+                    document.querySelectorAll('#table-tbodyID tr.trdata').forEach(function (tr) {
+                        var text = (tr.textContent || '').toUpperCase();
+                        tr.classList.toggle('d-none', !!kw && text.indexOf(kw) === -1);
+                    });
+                    calculateTotal();
+                });
+            }
+
+            var btnCols = document.getElementById('btnToggleExtraCols');
+            if (btnCols) {
+                btnCols.addEventListener('click', function () {
+                    document.querySelectorAll('.bind-extra-col').forEach(function (el) {
+                        el.classList.toggle('d-none');
+                    });
+                });
+            }
+
+            document.querySelectorAll('.js-bind-bulk').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var checked = document.querySelectorAll('.js-bind-row-chk:checked');
+                    if (checked.length === 0) {
+                        alert('Vui lòng chọn ít nhất 1 hợp đồng.');
+                        return;
+                    }
+                    var msg = btn.getAttribute('data-confirm') || 'Thực hiện thao tác?';
+                    if (!confirm(msg)) return;
+                    var frm = document.getElementById('frmBindContractBulk');
+                    if (frm) {
+                        frm.action = btn.getAttribute('data-action') || '/Contract';
+                        frm.submit();
+                    }
+                });
+            });
+
+            calculateTotal();
+        })();
+    </script>
+    }
+}

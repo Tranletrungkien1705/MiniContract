@@ -47,7 +47,10 @@
         if (btn) {
             btn.addEventListener('click', function () {
                 var url = btn.getAttribute('data-file-url') || '/Contract';
-                window.open(url, '_blank');
+                if (!url.startsWith('/') || url.startsWith('//')) {
+                    url = '/Contract';
+                }
+                window.open(url, '_blank', 'noopener');
             });
         }
     })();

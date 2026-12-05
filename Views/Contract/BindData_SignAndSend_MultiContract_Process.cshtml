@@ -47,8 +47,8 @@
                 </a>
             </div>
         }
-        <div id="myProgress" class="progress" style="height:20px;border-radius:16px;background:#ddd;">
-            <div id="myBar" class="progress-bar bg-success" style="width:@pct%;border-radius:16px;">@pct%</div>
+        <div id="@(isPartial ? "signSendProgress" : "myProgress")" class="progress" style="height:20px;border-radius:16px;background:#ddd;">
+            <div id="@(isPartial ? "signSendBar" : "myBar")" class="progress-bar bg-success" style="width:@pct%;border-radius:16px;">@pct%</div>
         </div>
     </div>
 </div>
