@@ -414,4 +414,152 @@ public class TurboBWave5Tests
             Assert.Equal("http://khaosat.hyundai-ninhbinh.vn/?ID=NB-2026-88", okDispatch.data!.RedirectUrl);
         }
     }
+
+    [Fact]
+    public async Task W5_AuditFix_All4Targets_13Cols_BatchRollback_Pdf7Cols_And_TemplateSigBase64()
+    {
+        var (db, _, w5, conn) = await NewEnvAsync();
+        using (conn)
+        {
+            var contract = await db.Contracts.OrderBy(x => x.Id).FirstAsync();
+
+            // 1. LoadContract_ContractParty: đủ 13 cột mới + anti-wipe khi partial PUT
+            var signDt = new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
+            var finDt = new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc);
+            var canDt = new DateTime(2026, 12, 3, 11, 0, 0, DateTimeKind.Utc);
+            var mailDt = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+
+            var cpCreated = await w5.SaveContractPartyAsync(new ContractPartyW5Input
+            {
+                ContractCode = contract.Code,
+                PartyCode = "PARTY_W5FIX",
+                CustomerName = "Đối tác W5 Fix 13 cột",
+                UserToken = "TOK-W5-FIX",
+                SignDateUTC = signDt,
+                ContractFinishReasonFilePath = "/files/finish-w5.pdf",
+                FinishFileDesc = "Biên bản nghiệm thu",
+                FinishedDate = finDt.Date,
+                FinishedDTimeUTC = finDt,
+                FinishedBy = "admin",
+                CancelDTimeUTC = canDt,
+                CancelBy = "cancel_user",
+                SendEmailDTimeUTC = mailDt,
+                SendEmailBy = "mailer",
+                ContractFileSpec = "BASE64_SPEC_W5",
+                ContractFinishReasonFilePathVersion = "v2.1"
+            }, partial: false);
+            Assert.True(cpCreated.ok, cpCreated.msg);
+
+            var cpPatched = await w5.SaveContractPartyAsync(new ContractPartyW5Input
+            {
+                Id = cpCreated.data!.Party.Id,
+                Remark = "Đã vá anti-wipe"
+            }, partial: true);
+            Assert.True(cpPatched.ok, cpPatched.msg);
+            Assert.Equal("TOK-W5-FIX", cpPatched.data!.Party.UserToken);
+            Assert.Equal(signDt, cpPatched.data.Extended.SignDateUTC);
+            Assert.Equal("/files/finish-w5.pdf", cpPatched.data.Extended.ContractFinishReasonFilePath);
+            Assert.Equal("Biên bản nghiệm thu", cpPatched.data.Extended.FinishFileDesc);
+            Assert.Equal(finDt.Date, cpPatched.data.Extended.FinishedDate);
+            Assert.Equal(finDt, cpPatched.data.Extended.FinishedDTimeUTC);
+            Assert.Equal("admin", cpPatched.data.Extended.FinishedBy);
+            Assert.Equal(canDt, cpPatched.data.Extended.CancelDTimeUTC);
+            Assert.Equal("cancel_user", cpPatched.data.Extended.CancelBy);
+            Assert.Equal(mailDt, cpPatched.data.Extended.SendEmailDTimeUTC);
+            Assert.Equal("mailer", cpPatched.data.Extended.SendEmailBy);
+            Assert.Equal("BASE64_SPEC_W5", cpPatched.data.Extended.ContractFileSpec);
+            Assert.Equal("v2.1", cpPatched.data.Extended.ContractFinishReasonFilePathVersion);
+
+            // 2. Modal_Mst_Customer: rollback lô khi KH thứ 2 không tồn tại (chống partial commit!)
+            var validCust = await db.Customers.OrderBy(x => x.Id).FirstAsync();
+            var rollbackRes = await w5.AssignCustomersToPartyAsync(new ModalAssignCustomerInput
+            {
+                ContractCode = contract.Code,
+                CtLevel = 3,
+                PartyCode = "PARTY_BATCH_ROLLBACK",
+                CustomerCodeSysList = [validCust.CustomerCodeSys, "KH-KHONG-TON-TAI"]
+            });
+            Assert.False(rollbackRes.ok);
+            Assert.Contains("ErridQContract.Mst_Customer_CheckDB_CustomerNotFound", rollbackRes.msg);
+            Assert.False(await db.Parties.AnyAsync(p => p.ContractId == contract.Id && p.PartyCode == "PARTY_BATCH_ROLLBACK"));
+            Assert.False(await db.ContractPartyExtendedInfos.AnyAsync(e => e.ContractCode == contract.Code && e.PartyCode == "PARTY_BATCH_ROLLBACK"));
+            Assert.False(await db.ContractPartyUsers.AnyAsync(u => u.ContractCode == contract.Code && u.PartyCode == "PARTY_BATCH_ROLLBACK"));
+
+            // Lọc theo customertype
+            var dnPage = await w5.GetModalCustomerPageAsync(contract.Code, 2, null, null, "DN", null, 0, 10);
+            Assert.All(dnPage.Customers, item => Assert.Equal("DN", item.Customer.CustomerType));
+
+            // 3. Scripts_Pdf_Multi: guard ContractCode + 7 cột PdfElement + ContractFileSpec/FlagIsFilePath/TContractBody
+            var badPdfContract = await w5.SavePdfElementConfigAsync(new PdfElementConfigInput
+            {
+                ContractCode = "HD-MISSING-999",
+                ElementID = "EL_MISSING",
+                ElementType = "ELECTRONIC"
+            }, partial: false);
+            Assert.False(badPdfContract.ok);
+            Assert.Contains("ErridQContract.Contract_Contract_CheckDB_OrganNotFound", badPdfContract.msg);
+
+            var pdfElCreated = await w5.SavePdfElementConfigAsync(new PdfElementConfigInput
+            {
+                ContractCode = contract.Code,
+                ElementID = "EL_W5_7COLS",
+                ElementType = "DIGITAL",
+                ElementImageSpec = "IMG_BASE64_DATA",
+                ElementImageName = "sig.png",
+                FlagIsFilePath = true,
+                ElementOpSys = "Windows 11",
+                ElementBrowser = "Edge 131",
+                ElementIP = "127.0.0.1",
+                InfoToken = "TOKEN-USB-01"
+            }, partial: false);
+            Assert.True(pdfElCreated.ok, pdfElCreated.msg);
+
+            var pdfElPatched = await w5.SavePdfElementConfigAsync(new PdfElementConfigInput
+            {
+                ContractCode = contract.Code,
+                ElementID = "EL_W5_7COLS",
+                FontSize1 = 14
+            }, partial: true);
+            Assert.True(pdfElPatched.ok, pdfElPatched.msg);
+            Assert.Equal("IMG_BASE64_DATA", pdfElPatched.data!.ElementImageSpec);
+            Assert.Equal("sig.png", pdfElPatched.data.ElementImageName);
+            Assert.True(pdfElPatched.data.FlagIsFilePath);
+            Assert.Equal("Windows 11", pdfElPatched.data.ElementOpSys);
+            Assert.Equal("Edge 131", pdfElPatched.data.ElementBrowser);
+            Assert.Equal("127.0.0.1", pdfElPatched.data.ElementIP);
+            Assert.Equal("TOKEN-USB-01", pdfElPatched.data.InfoToken);
+
+            var tbodyRow = await w5.UpsertPdfMultiRowAsync(new PdfMultiRowInput
+            {
+                ContractCode = contract.Code,
+                BatchGuid = "BATCH-W5-FIX",
+                UserNameSign = "Người ký TBody",
+                ContractFileSpec = "BASE64_PDF_BODY",
+                FlagIsFilePath = false,
+                TContractBody = "<p>Noi dung hop dong</p>"
+            }, partial: false);
+            Assert.True(tbodyRow.ok, tbodyRow.msg);
+            var pdfVm = await w5.GetPdfMultiPageAsync(contract.Code, "BATCH-W5-FIX", 0);
+            Assert.NotNull(pdfVm.TBody);
+            Assert.Equal("BASE64_PDF_BODY", pdfVm.TBody!.ContractFileSpec);
+            Assert.False(pdfVm.TBody.FlagIsFilePath);
+            Assert.Equal("<p>Noi dung hop dong</p>", pdfVm.TBody.TContractBody);
+
+            // 4. Template: SignatureImageBase64 round-trip & anti-wipe
+            var sigImg = await w5.SaveSignatureTemplateAsync(new SignatureTemplateInput
+            {
+                TemplateCode = "SIG_IMG_W5",
+                FullName = "Ký Ảnh W5",
+                SignatureImageBase64 = "data:image/png;base64,iVBORw0KGgo="
+            }, partial: false);
+            Assert.True(sigImg.ok, sigImg.msg);
+            var sigImgPatch = await w5.SaveSignatureTemplateAsync(new SignatureTemplateInput
+            {
+                TemplateCode = "SIG_IMG_W5",
+                Position = "Giám đốc"
+            }, partial: true);
+            Assert.True(sigImgPatch.ok, sigImgPatch.msg);
+            Assert.Equal("data:image/png;base64,iVBORw0KGgo=", sigImgPatch.data!.SignatureImageBase64);
+        }
+    }
 }

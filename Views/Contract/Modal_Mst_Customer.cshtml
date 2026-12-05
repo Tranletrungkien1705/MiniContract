@@ -17,6 +17,11 @@
 <div class="card mb-3">
     <div class="card-body py-2">
         <form method="get" action="/Contract_Contract/Modal_Mst_Customer" id="manageForm_Search_Popup" class="row g-2 align-items-end">
+            <input type="hidden" name="page" value="0" />
+            @if (!string.IsNullOrWhiteSpace(Context.Request.Query["partycode"]))
+            {
+                <input type="hidden" name="partycode" value="@Model.PartyCode" />
+            }
             <div class="col-md-3">
                 <label class="form-label small fw-semibold mb-1">Hợp đồng đích</label>
                 <select name="contractCode" class="form-select form-select-sm">
@@ -34,9 +39,19 @@
                     <option value="4" selected="@(Model.CtLevel == 4)">4 — Bên D</option>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold mb-1">Mã / Tên khách hàng</label>
                 <input type="text" name="customercode" id="CustomerCode_Popup" value="@Model.CustomerCode" class="form-control form-control-sm" placeholder="Mã, tên, MST, SĐT..." />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Loại khách hàng</label>
+                <select name="customertype" id="CustomerType_Popup" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var t in Model.CustomerTypes)
+                    {
+                        <option value="@t.CustomerType" selected="@(string.Equals(t.CustomerType, Model.CustomerType, StringComparison.OrdinalIgnoreCase))">@t.CustomerTypeName</option>
+                    }
+                </select>
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold mb-1">Nhóm khách hàng</label>
@@ -44,12 +59,22 @@
                     <option value="">-- Tất cả --</option>
                     @foreach (var g in Model.CustomerGroups)
                     {
-                        <option value="@g.CustomerGrpCode" selected="@(g.CustomerGrpCode == Model.CustomerGrpCode)">@g.CustomerGrpName</option>
+                        <option value="@g.CustomerGrpCode" selected="@(string.Equals(g.CustomerGrpCode, Model.CustomerGrpCode, StringComparison.OrdinalIgnoreCase))">@g.CustomerGrpName</option>
                     }
                 </select>
             </div>
-            <div class="col-md-2 d-flex gap-1">
-                <button type="submit" class="btn btn-sm btn-primary flex-fill">Tìm đối tác</button>
+            <div class="col-md-1">
+                <label class="form-label small fw-semibold mb-1">Số dòng</label>
+                <select name="recordcount" id="RecordCount_Popup" class="form-select form-select-sm">
+                    @foreach (var rc in new[] { 10, 20, 50 })
+                    {
+                        <option value="@rc" selected="@(Model.RecordCount == rc)">@rc</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 d-flex justify-content-end gap-2">
+                <a href="/Contract_Contract/Modal_Mst_Customer?contractCode=@Uri.EscapeDataString(Model.ContractCode ?? "")&ctlevel=@Model.CtLevel" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+                <button type="submit" class="btn btn-sm btn-primary">Tìm đối tác</button>
             </div>
         </form>
     </div>
@@ -99,7 +124,29 @@
                     </tbody>
                 </table>
             </div>
-            <button type="submit" class="btn btn-sm btn-primary">Gán đối tác đã chọn vào hợp đồng</button>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Gán đối tác đã chọn vào hợp đồng</button>
+                @{
+                    var totalPages = Model.RecordCount > 0 ? (int)Math.Ceiling((double)Model.TotalCount / Model.RecordCount) : 1;
+                    if (totalPages < 1) totalPages = 1;
+                }
+                <nav aria-label="Phân trang đối tác">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.Page <= 0 ? "disabled" : "")">
+                            <a class="page-link" href="@Url.Action("Modal_Mst_Customer", "ContractWave5", new { contractCode = Model.ContractCode, ctlevel = Model.CtLevel, partycode = Model.PartyCode, customercode = Model.CustomerCode, customertype = Model.CustomerType, customergrpcode = Model.CustomerGrpCode, recordcount = Model.RecordCount, page = Math.Max(0, Model.Page - 1) })">Trước</a>
+                        </li>
+                        @for (int p = 0; p < totalPages; p++)
+                        {
+                            <li class="page-item @(p == Model.Page ? "active" : "")">
+                                <a class="page-link" href="@Url.Action("Modal_Mst_Customer", "ContractWave5", new { contractCode = Model.ContractCode, ctlevel = Model.CtLevel, partycode = Model.PartyCode, customercode = Model.CustomerCode, customertype = Model.CustomerType, customergrpcode = Model.CustomerGrpCode, recordcount = Model.RecordCount, page = p })">@(p + 1)</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Page + 1 >= totalPages ? "disabled" : "")">
+                            <a class="page-link" href="@Url.Action("Modal_Mst_Customer", "ContractWave5", new { contractCode = Model.ContractCode, ctlevel = Model.CtLevel, partycode = Model.PartyCode, customercode = Model.CustomerCode, customertype = Model.CustomerType, customergrpcode = Model.CustomerGrpCode, recordcount = Model.RecordCount, page = Math.Min(totalPages - 1, Model.Page + 1) })">Sau</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
         </form>
     </div>
 </div>

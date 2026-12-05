@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using MiniContract.Data;
 using MiniContract.Models;
 
@@ -119,6 +120,19 @@ public class ContractPartyW5Input
     public string? ContractFileRefName { get; set; }
     public string? CTSPath { get; set; }
     public string? InfoToken { get; set; }
+    public DateTime? SignDateUTC { get; set; }
+    public string? ContractFinishReasonFilePath { get; set; }
+    public string? FinishFileDesc { get; set; }
+    public DateTime? FinishedDate { get; set; }
+    public DateTime? FinishedDTimeUTC { get; set; }
+    public string? FinishedBy { get; set; }
+    public DateTime? CancelDTimeUTC { get; set; }
+    public string? CancelBy { get; set; }
+    public DateTime? SendEmailDTimeUTC { get; set; }
+    public string? SendEmailBy { get; set; }
+    public string? ContractFileSpec { get; set; }
+    public string? ContractFinishReasonFilePathVersion { get; set; }
+    public string? UserToken { get; set; }
     public bool? FlagOrgCreate { get; set; }
     public bool? FlagCreatePartnerSignFirst { get; set; }
     public bool? FlagCheckPageSign { get; set; }
@@ -186,6 +200,8 @@ public class PdfMultiRowInput
     public bool? FlagActive { get; set; }
     public string? ContractFileName { get; set; }
     public string? ContractFilePath { get; set; }
+    public string? ContractFileSpec { get; set; }
+    public bool? FlagIsFilePath { get; set; }
     public bool? FlagContractAvailable { get; set; }
     public string? TContractBody { get; set; }
     public string? Actor { get; set; }
@@ -204,6 +220,13 @@ public class PdfElementConfigInput
     public int? FontSize1 { get; set; }
     public int? FontSize2 { get; set; }
     public string? SignFrom { get; set; }
+    public string? ElementImageSpec { get; set; }
+    public string? ElementImageName { get; set; }
+    public bool? FlagIsFilePath { get; set; }
+    public string? ElementOpSys { get; set; }
+    public string? ElementBrowser { get; set; }
+    public string? ElementIP { get; set; }
+    public string? InfoToken { get; set; }
     public string? ElementJson { get; set; }
     public bool? FlagActive { get; set; }
     public string? Actor { get; set; }
@@ -435,99 +458,139 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             if (level != "BASEPRD" && level != "L2PRD")
                 level = "L2PRD";
 
-            var prod = new Product
+            IDbContextTransaction? localTx = null;
+            if (db.Database.CurrentTransaction == null)
+                localTx = await db.Database.BeginTransactionAsync();
+            try
             {
-                NetworkID = input.NetworkID ?? root?.NetworkID ?? "NET01",
-                ProductCode = code,
-                ProductLevelSys = level,
-                ProductCodeUser = string.IsNullOrWhiteSpace(input.ProductCodeUser) ? code : input.ProductCodeUser.Trim(),
-                BrandCode = input.BrandCode ?? root?.BrandCode,
-                BrandName = root?.BrandName,
-                ProductType = input.ProductType ?? root?.ProductType ?? "PRODUCT",
-                ProductTypeName = root?.ProductTypeName,
-                ProductGrpCode = input.ProductGrpCode ?? root?.ProductGrpCode ?? "DEFAULT",
-                ProductGrpName = root?.ProductGrpName,
-                ProductName = input.ProductName.Trim(),
-                ProductCodeBase = string.IsNullOrWhiteSpace(input.ProductCodeBase) ? (root?.ProductCodeBase ?? root?.ProductCode ?? code) : input.ProductCodeBase.Trim(),
-                ProductCodeRoot = root?.ProductCode ?? code,
-                ProductDelType = level == "BASEPRD" ? "RootBasePrd" : "BasePrd",
-                UnitCode = string.IsNullOrWhiteSpace(input.UnitCode) ? "Cái" : input.UnitCode.Trim(),
-                ValConvert = input.ValConvert ?? 1m,
-                UPBuy = input.UPBuy ?? 0m,
-                UPSell = input.UPSell ?? 0m,
-                QtyEffSt = input.QtyEffSt ?? 0m,
-                FlagBuy = input.FlagBuy ?? true,
-                FlagSell = input.FlagSell ?? true,
-                FlagActive = input.FlagActive ?? true,
-                CreateBy = actor,
-                CreatedAt = now
-            };
-            db.Products.Add(prod);
-            await db.SaveChangesAsync();
+                var prod = new Product
+                {
+                    NetworkID = input.NetworkID ?? root?.NetworkID ?? "NET01",
+                    ProductCode = code,
+                    ProductLevelSys = level,
+                    ProductCodeUser = string.IsNullOrWhiteSpace(input.ProductCodeUser) ? code : input.ProductCodeUser.Trim(),
+                    BrandCode = input.BrandCode ?? root?.BrandCode,
+                    BrandName = root?.BrandName,
+                    ProductType = input.ProductType ?? root?.ProductType ?? "PRODUCT",
+                    ProductTypeName = root?.ProductTypeName,
+                    ProductGrpCode = input.ProductGrpCode ?? root?.ProductGrpCode ?? "DEFAULT",
+                    ProductGrpName = root?.ProductGrpName,
+                    ProductName = input.ProductName.Trim(),
+                    ProductCodeBase = string.IsNullOrWhiteSpace(input.ProductCodeBase) ? (root?.ProductCodeBase ?? root?.ProductCode ?? code) : input.ProductCodeBase.Trim(),
+                    ProductCodeRoot = root?.ProductCode ?? code,
+                    ProductDelType = level == "BASEPRD" ? "RootBasePrd" : "BasePrd",
+                    UnitCode = string.IsNullOrWhiteSpace(input.UnitCode) ? "Cái" : input.UnitCode.Trim(),
+                    ValConvert = input.ValConvert ?? 1m,
+                    UPBuy = input.UPBuy ?? 0m,
+                    UPSell = input.UPSell ?? 0m,
+                    QtyEffSt = input.QtyEffSt ?? 0m,
+                    FlagBuy = input.FlagBuy ?? true,
+                    FlagSell = input.FlagSell ?? true,
+                    FlagActive = input.FlagActive ?? true,
+                    CreateBy = actor,
+                    CreatedAt = now
+                };
+                db.Products.Add(prod);
+                await db.SaveChangesAsync();
 
-            var ext = new ProductVariantExtension
+                var ext = new ProductVariantExtension
+                {
+                    ProductId = prod.Id,
+                    ProductCode = prod.ProductCode,
+                    OrgID = string.IsNullOrWhiteSpace(input.OrgID) ? "ORG01" : input.OrgID.Trim(),
+                    ClientDelType = string.IsNullOrWhiteSpace(input.ClientDelType) ? prod.ProductDelType : input.ClientDelType.Trim(),
+                    DTimeUsed = now,
+                    LogLUDTimeUTC = now,
+                    LogLUBy = actor
+                };
+                db.ProductVariantExtensions.Add(ext);
+                await db.SaveChangesAsync();
+
+                if (localTx != null) await localTx.CommitAsync();
+                return (true, "Đã tạo biến thể hàng hóa LoadData thành công.", new ProductLoadDataItemVm { Product = prod, Extension = ext });
+            }
+            catch
             {
-                ProductId = prod.Id,
-                ProductCode = prod.ProductCode,
-                OrgID = string.IsNullOrWhiteSpace(input.OrgID) ? "ORG01" : input.OrgID.Trim(),
-                ClientDelType = string.IsNullOrWhiteSpace(input.ClientDelType) ? prod.ProductDelType : input.ClientDelType.Trim(),
-                DTimeUsed = now,
-                LogLUDTimeUTC = now,
-                LogLUBy = actor
-            };
-            db.ProductVariantExtensions.Add(ext);
-            await db.SaveChangesAsync();
-
-            return (true, "Đã tạo biến thể hàng hóa LoadData thành công.", new ProductLoadDataItemVm { Product = prod, Extension = ext });
+                if (localTx != null)
+                {
+                    await localTx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                }
+                throw;
+            }
+            finally
+            {
+                if (localTx != null) await localTx.DisposeAsync();
+            }
         }
 
         // Update path (partial PUT anti-wipe)
         if (!partial && string.IsNullOrWhiteSpace(input.ProductName))
             return (false, $"{ErrCode.Mst_Product_Update_InvalidProductName}: Tên hàng hóa không được trống.", null);
 
-        if (input.ProductCodeUser != null) existing.ProductCodeUser = input.ProductCodeUser.Trim();
-        if (input.ProductName != null) existing.ProductName = input.ProductName.Trim();
-        if (input.ProductType != null) existing.ProductType = input.ProductType.Trim();
-        if (input.ProductGrpCode != null) existing.ProductGrpCode = input.ProductGrpCode.Trim();
-        if (input.BrandCode != null) existing.BrandCode = input.BrandCode.Trim();
-        if (input.UnitCode != null) existing.UnitCode = input.UnitCode.Trim();
-        if (input.ValConvert.HasValue) existing.ValConvert = input.ValConvert.Value;
-        if (input.UPBuy.HasValue) existing.UPBuy = input.UPBuy.Value;
-        if (input.UPSell.HasValue) existing.UPSell = input.UPSell.Value;
-        if (input.QtyEffSt.HasValue) existing.QtyEffSt = input.QtyEffSt.Value;
-        if (input.FlagBuy.HasValue) existing.FlagBuy = input.FlagBuy.Value;
-        if (input.FlagSell.HasValue) existing.FlagSell = input.FlagSell.Value;
-        if (input.FlagActive.HasValue) existing.FlagActive = input.FlagActive.Value;
-        if (input.NetworkID != null) existing.NetworkID = input.NetworkID.Trim();
-        existing.LUBy = actor;
-        existing.UpdatedAt = now;
-
-        var existingExt = await db.ProductVariantExtensions.FirstOrDefaultAsync(x => x.ProductCode == existing.ProductCode);
-        if (existingExt == null)
+        IDbContextTransaction? updTx = null;
+        if (db.Database.CurrentTransaction == null)
+            updTx = await db.Database.BeginTransactionAsync();
+        try
         {
-            existingExt = new ProductVariantExtension
+            if (input.ProductCodeUser != null) existing.ProductCodeUser = input.ProductCodeUser.Trim();
+            if (input.ProductName != null) existing.ProductName = input.ProductName.Trim();
+            if (input.ProductType != null) existing.ProductType = input.ProductType.Trim();
+            if (input.ProductGrpCode != null) existing.ProductGrpCode = input.ProductGrpCode.Trim();
+            if (input.BrandCode != null) existing.BrandCode = input.BrandCode.Trim();
+            if (input.UnitCode != null) existing.UnitCode = input.UnitCode.Trim();
+            if (input.ValConvert.HasValue) existing.ValConvert = input.ValConvert.Value;
+            if (input.UPBuy.HasValue) existing.UPBuy = input.UPBuy.Value;
+            if (input.UPSell.HasValue) existing.UPSell = input.UPSell.Value;
+            if (input.QtyEffSt.HasValue) existing.QtyEffSt = input.QtyEffSt.Value;
+            if (input.FlagBuy.HasValue) existing.FlagBuy = input.FlagBuy.Value;
+            if (input.FlagSell.HasValue) existing.FlagSell = input.FlagSell.Value;
+            if (input.FlagActive.HasValue) existing.FlagActive = input.FlagActive.Value;
+            if (input.NetworkID != null) existing.NetworkID = input.NetworkID.Trim();
+            existing.LUBy = actor;
+            existing.UpdatedAt = now;
+
+            var existingExt = await db.ProductVariantExtensions.FirstOrDefaultAsync(x => x.ProductCode == existing.ProductCode);
+            if (existingExt == null)
             {
-                ProductId = existing.Id,
-                ProductCode = existing.ProductCode,
-                OrgID = input.OrgID ?? "ORG01",
-                ClientDelType = input.ClientDelType ?? existing.ProductDelType ?? "BasePrd",
-                DTimeUsed = now,
-                LogLUDTimeUTC = now,
-                LogLUBy = actor
-            };
-            db.ProductVariantExtensions.Add(existingExt);
-        }
-        else
-        {
-            if (input.OrgID != null) existingExt.OrgID = input.OrgID.Trim();
-            if (input.ClientDelType != null) existingExt.ClientDelType = input.ClientDelType.Trim();
-            existingExt.DTimeUsed = now;
-            existingExt.LogLUDTimeUTC = now;
-            existingExt.LogLUBy = actor;
-        }
-        await db.SaveChangesAsync();
+                existingExt = new ProductVariantExtension
+                {
+                    ProductId = existing.Id,
+                    ProductCode = existing.ProductCode,
+                    OrgID = input.OrgID ?? "ORG01",
+                    ClientDelType = input.ClientDelType ?? existing.ProductDelType ?? "BasePrd",
+                    DTimeUsed = now,
+                    LogLUDTimeUTC = now,
+                    LogLUBy = actor
+                };
+                db.ProductVariantExtensions.Add(existingExt);
+            }
+            else
+            {
+                if (input.OrgID != null) existingExt.OrgID = input.OrgID.Trim();
+                if (input.ClientDelType != null) existingExt.ClientDelType = input.ClientDelType.Trim();
+                existingExt.DTimeUsed = now;
+                existingExt.LogLUDTimeUTC = now;
+                existingExt.LogLUBy = actor;
+            }
+            await db.SaveChangesAsync();
+            if (updTx != null) await updTx.CommitAsync();
 
-        return (true, "Đã cập nhật biến thể hàng hóa LoadData thành công.", new ProductLoadDataItemVm { Product = existing, Extension = existingExt });
+            return (true, "Đã cập nhật biến thể hàng hóa LoadData thành công.", new ProductLoadDataItemVm { Product = existing, Extension = existingExt });
+        }
+        catch
+        {
+            if (updTx != null)
+            {
+                await updTx.RollbackAsync();
+                db.ChangeTracker.Clear();
+            }
+            throw;
+        }
+        finally
+        {
+            if (updTx != null) await updTx.DisposeAsync();
+        }
     }
 
     public async Task<(bool ok, string msg, Product? data)> GetProductUnitByExactCodeAsync(string productCode)
@@ -659,166 +722,232 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             var valPay = input.ValPaymented ?? 0m;
             var role = ParsePartyRole(input.Role, pc);
 
-            party = new ContractParty
+            IDbContextTransaction? localTx = null;
+            if (db.Database.CurrentTransaction == null)
+                localTx = await db.Database.BeginTransactionAsync();
+            try
             {
-                ContractId = contract.Id,
-                PartyCode = pc,
-                Name = dispName,
-                CustomerName = custName ?? dispName,
-                CustomerCodeSys = input.CustomerCodeSys?.Trim(),
-                CustomerCode = input.CustomerCode?.Trim(),
-                TaxCode = input.MST?.Trim(),
-                Email = input.CustomerEmail?.Trim(),
-                Phone = input.CustomerPhoneNo?.Trim(),
-                CustomerMobilePhone = input.CustomerMobilePhone?.Trim(),
-                CustomerAddress = input.CustomerAddress?.Trim(),
-                CustomerWebsite = input.CustomerWebsite?.Trim(),
-                ZaloUserID = input.ZaloUserID?.Trim(),
-                BankCode = input.BankCode?.Trim(),
-                BankName = input.BankName?.Trim(),
-                BankAccountNo = input.BankAccountNo?.Trim(),
-                RepresentName = input.RepresentName?.Trim(),
-                RepresentPosition = input.RepresentPosition?.Trim(),
-                Role = role,
-                SignOrder = input.SignOrder ?? (role == PartyRole.PartyA ? 1 : 2),
-                ValContract = valContract,
-                ValPaymented = valPay,
-                ValRemain = valContract - valPay,
-                ValExchange = input.ValExchange ?? valContract * contract.CurrencyRate,
-                Description = input.Description?.Trim(),
-                Remark = input.Remark?.Trim(),
-                FlagOrgCreate = input.FlagOrgCreate ?? (role == PartyRole.PartyA),
-                ContractPartyStatus = string.IsNullOrWhiteSpace(input.ContractPartyStatus) ? "PENDING" : input.ContractPartyStatus.Trim().ToUpperInvariant(),
-                UserSignStatus = "PENDING"
-            };
-            db.Parties.Add(party);
-            await db.SaveChangesAsync();
+                party = new ContractParty
+                {
+                    ContractId = contract.Id,
+                    PartyCode = pc,
+                    Name = dispName,
+                    CustomerName = custName ?? dispName,
+                    CustomerCodeSys = input.CustomerCodeSys?.Trim(),
+                    CustomerCode = input.CustomerCode?.Trim(),
+                    TaxCode = input.MST?.Trim(),
+                    Email = input.CustomerEmail?.Trim(),
+                    Phone = input.CustomerPhoneNo?.Trim(),
+                    CustomerMobilePhone = input.CustomerMobilePhone?.Trim(),
+                    CustomerAddress = input.CustomerAddress?.Trim(),
+                    CustomerWebsite = input.CustomerWebsite?.Trim(),
+                    ZaloUserID = input.ZaloUserID?.Trim(),
+                    BankCode = input.BankCode?.Trim(),
+                    BankName = input.BankName?.Trim(),
+                    BankAccountNo = input.BankAccountNo?.Trim(),
+                    RepresentName = input.RepresentName?.Trim(),
+                    RepresentPosition = input.RepresentPosition?.Trim(),
+                    Role = role,
+                    SignOrder = input.SignOrder ?? (role == PartyRole.PartyA ? 1 : 2),
+                    ValContract = valContract,
+                    ValPaymented = valPay,
+                    ValRemain = valContract - valPay,
+                    ValExchange = input.ValExchange ?? valContract * contract.CurrencyRate,
+                    Description = input.Description?.Trim(),
+                    Remark = input.Remark?.Trim(),
+                    FlagOrgCreate = input.FlagOrgCreate ?? (role == PartyRole.PartyA),
+                    ContractPartyStatus = string.IsNullOrWhiteSpace(input.ContractPartyStatus) ? "PENDING" : input.ContractPartyStatus.Trim().ToUpperInvariant(),
+                    UserToken = input.UserToken?.Trim(),
+                    UserSignStatus = "PENDING"
+                };
+                db.Parties.Add(party);
+                await db.SaveChangesAsync();
 
-            var ext = new ContractPartyExtendedInfo
-            {
-                ContractPartyId = party.Id,
-                ContractCode = contract.Code,
-                PartyCode = pc,
-                OrgID = input.OrgID?.Trim() ?? "ORG01",
-                NetworkID = input.NetworkID?.Trim() ?? "NET01",
-                OrgIDParty = input.OrgIDParty?.Trim(),
-                NetworkIDParty = input.NetworkIDParty?.Trim(),
-                PartyName = input.PartyName?.Trim() ?? (role == PartyRole.PartyA ? "Bên A" : "Bên B"),
-                UserCodeSign = input.UserCodeSign?.Trim() ?? party.Email,
-                UserNameSign = input.UserNameSign?.Trim() ?? dispName,
-                SignBy = input.SignBy?.Trim(),
-                SignPosition = input.SignPosition?.Trim() ?? party.RepresentPosition,
-                EmailSend = input.EmailSend?.Trim() ?? party.Email,
-                ContractType = input.ContractType?.Trim(),
-                ContractTypeName = input.ContractTypeName?.Trim(),
-                ContractFinishReasonCode = input.ContractFinishReasonCode?.Trim(),
-                ContractFinishReasonName = input.ContractFinishReasonName?.Trim(),
-                FinishDescription = input.FinishDescription?.Trim(),
-                ContractFileName = input.ContractFileName?.Trim(),
-                ContractFileVersion = input.ContractFileVersion?.Trim() ?? "1.0",
-                ContractFileRef = input.ContractFileRef?.Trim(),
-                ContractFileRefName = input.ContractFileRefName?.Trim(),
-                CTSPath = input.CTSPath?.Trim(),
-                InfoToken = input.InfoToken?.Trim(),
-                FlagCreatePartnerSignFirst = input.FlagCreatePartnerSignFirst ?? false,
-                FlagCheckPageSign = input.FlagCheckPageSign ?? (role != PartyRole.PartyA),
-                FlagActive = input.FlagActive ?? true,
-                LogLUDTimeUTC = now,
-                LogLUBy = actor
-            };
-            db.ContractPartyExtendedInfos.Add(ext);
-            await db.SaveChangesAsync();
+                var ext = new ContractPartyExtendedInfo
+                {
+                    ContractPartyId = party.Id,
+                    ContractCode = contract.Code,
+                    PartyCode = pc,
+                    OrgID = input.OrgID?.Trim() ?? "ORG01",
+                    NetworkID = input.NetworkID?.Trim() ?? "NET01",
+                    OrgIDParty = input.OrgIDParty?.Trim(),
+                    NetworkIDParty = input.NetworkIDParty?.Trim(),
+                    PartyName = input.PartyName?.Trim() ?? (role == PartyRole.PartyA ? "Bên A" : "Bên B"),
+                    UserCodeSign = input.UserCodeSign?.Trim() ?? party.Email,
+                    UserNameSign = input.UserNameSign?.Trim() ?? dispName,
+                    SignDateUTC = input.SignDateUTC,
+                    SignBy = input.SignBy?.Trim(),
+                    SignPosition = input.SignPosition?.Trim() ?? party.RepresentPosition,
+                    EmailSend = input.EmailSend?.Trim() ?? party.Email,
+                    SendEmailDTimeUTC = input.SendEmailDTimeUTC,
+                    SendEmailBy = input.SendEmailBy?.Trim(),
+                    ContractType = input.ContractType?.Trim(),
+                    ContractTypeName = input.ContractTypeName?.Trim(),
+                    ContractFinishReasonCode = input.ContractFinishReasonCode?.Trim(),
+                    ContractFinishReasonName = input.ContractFinishReasonName?.Trim(),
+                    ContractFinishReasonFilePath = input.ContractFinishReasonFilePath?.Trim(),
+                    FinishFileDesc = input.FinishFileDesc?.Trim(),
+                    FinishDescription = input.FinishDescription?.Trim(),
+                    FinishedDate = input.FinishedDate,
+                    FinishedDTimeUTC = input.FinishedDTimeUTC,
+                    FinishedBy = input.FinishedBy?.Trim(),
+                    CancelDTimeUTC = input.CancelDTimeUTC,
+                    CancelBy = input.CancelBy?.Trim(),
+                    ContractFileSpec = input.ContractFileSpec?.Trim(),
+                    ContractFileName = input.ContractFileName?.Trim(),
+                    ContractFinishReasonFilePathVersion = input.ContractFinishReasonFilePathVersion?.Trim(),
+                    ContractFileVersion = input.ContractFileVersion?.Trim() ?? "1.0",
+                    ContractFileRef = input.ContractFileRef?.Trim(),
+                    ContractFileRefName = input.ContractFileRefName?.Trim(),
+                    CTSPath = input.CTSPath?.Trim(),
+                    InfoToken = input.InfoToken?.Trim(),
+                    FlagCreatePartnerSignFirst = input.FlagCreatePartnerSignFirst ?? false,
+                    FlagCheckPageSign = input.FlagCheckPageSign ?? (role != PartyRole.PartyA),
+                    FlagActive = input.FlagActive ?? true,
+                    LogLUDTimeUTC = now,
+                    LogLUBy = actor
+                };
+                db.ContractPartyExtendedInfos.Add(ext);
+                await db.SaveChangesAsync();
 
-            return (true, $"Đã thêm bên '{pc}' vào hợp đồng '{contract.Code}'.", new ContractPartyCombinedVm
+                if (localTx != null) await localTx.CommitAsync();
+                return (true, $"Đã thêm bên '{pc}' vào hợp đồng '{contract.Code}'.", new ContractPartyCombinedVm
+                {
+                    Party = party,
+                    Extended = ext,
+                    ContractCode = contract.Code,
+                    ContractTitle = contract.Title
+                });
+            }
+            catch
             {
-                Party = party,
-                Extended = ext,
-                ContractCode = contract.Code,
-                ContractTitle = contract.Title
-            });
+                if (localTx != null)
+                {
+                    await localTx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                }
+                throw;
+            }
+            finally
+            {
+                if (localTx != null) await localTx.DisposeAsync();
+            }
         }
 
         // Update path (partial PUT anti-wipe)
         if (!partial && string.IsNullOrWhiteSpace(input.CustomerName) && string.IsNullOrWhiteSpace(input.UserNameSign))
             return (false, $"{ErrCode.Contract_ContractParty_Update}: Tên đối tác / người ký không được trống.", null);
 
-        if (input.CustomerName != null) party.CustomerName = input.CustomerName.Trim();
-        if (input.UserNameSign != null) party.Name = input.UserNameSign.Trim();
-        else if (input.RepresentName != null && string.IsNullOrWhiteSpace(party.Name)) party.Name = input.RepresentName.Trim();
-        else if (input.CustomerName != null && string.IsNullOrWhiteSpace(party.Name)) party.Name = input.CustomerName.Trim();
-
-        if (input.CustomerCodeSys != null) party.CustomerCodeSys = input.CustomerCodeSys.Trim();
-        if (input.CustomerCode != null) party.CustomerCode = input.CustomerCode.Trim();
-        if (input.MST != null) party.TaxCode = input.MST.Trim();
-        if (input.CustomerEmail != null) party.Email = input.CustomerEmail.Trim();
-        if (input.CustomerPhoneNo != null) party.Phone = input.CustomerPhoneNo.Trim();
-        if (input.CustomerMobilePhone != null) party.CustomerMobilePhone = input.CustomerMobilePhone.Trim();
-        if (input.CustomerAddress != null) party.CustomerAddress = input.CustomerAddress.Trim();
-        if (input.CustomerWebsite != null) party.CustomerWebsite = input.CustomerWebsite.Trim();
-        if (input.ZaloUserID != null) party.ZaloUserID = input.ZaloUserID.Trim();
-        if (input.BankCode != null) party.BankCode = input.BankCode.Trim();
-        if (input.BankName != null) party.BankName = input.BankName.Trim();
-        if (input.BankAccountNo != null) party.BankAccountNo = input.BankAccountNo.Trim();
-        if (input.RepresentName != null) party.RepresentName = input.RepresentName.Trim();
-        if (input.RepresentPosition != null) party.RepresentPosition = input.RepresentPosition.Trim();
-        if (input.SignOrder.HasValue) party.SignOrder = input.SignOrder.Value;
-        if (input.ValContract.HasValue) party.ValContract = input.ValContract.Value;
-        if (input.ValPaymented.HasValue) party.ValPaymented = input.ValPaymented.Value;
-        party.ValRemain = party.ValContract - party.ValPaymented;
-        if (input.ValExchange.HasValue) party.ValExchange = input.ValExchange.Value;
-        if (input.Description != null) party.Description = input.Description.Trim();
-        if (input.Remark != null) party.Remark = input.Remark.Trim();
-        if (input.FlagOrgCreate.HasValue) party.FlagOrgCreate = input.FlagOrgCreate.Value;
-        if (input.ContractPartyStatus != null) party.ContractPartyStatus = input.ContractPartyStatus.Trim().ToUpperInvariant();
-
-        var existingExt = await db.ContractPartyExtendedInfos.FirstOrDefaultAsync(x => x.ContractPartyId == party.Id);
-        if (existingExt == null)
+        IDbContextTransaction? updTx = null;
+        if (db.Database.CurrentTransaction == null)
+            updTx = await db.Database.BeginTransactionAsync();
+        try
         {
-            existingExt = new ContractPartyExtendedInfo
+            if (input.CustomerName != null) party.CustomerName = input.CustomerName.Trim();
+            if (input.UserNameSign != null) party.Name = input.UserNameSign.Trim();
+            else if (input.RepresentName != null && string.IsNullOrWhiteSpace(party.Name)) party.Name = input.RepresentName.Trim();
+            else if (input.CustomerName != null && string.IsNullOrWhiteSpace(party.Name)) party.Name = input.CustomerName.Trim();
+
+            if (input.CustomerCodeSys != null) party.CustomerCodeSys = input.CustomerCodeSys.Trim();
+            if (input.CustomerCode != null) party.CustomerCode = input.CustomerCode.Trim();
+            if (input.MST != null) party.TaxCode = input.MST.Trim();
+            if (input.CustomerEmail != null) party.Email = input.CustomerEmail.Trim();
+            if (input.CustomerPhoneNo != null) party.Phone = input.CustomerPhoneNo.Trim();
+            if (input.CustomerMobilePhone != null) party.CustomerMobilePhone = input.CustomerMobilePhone.Trim();
+            if (input.CustomerAddress != null) party.CustomerAddress = input.CustomerAddress.Trim();
+            if (input.CustomerWebsite != null) party.CustomerWebsite = input.CustomerWebsite.Trim();
+            if (input.ZaloUserID != null) party.ZaloUserID = input.ZaloUserID.Trim();
+            if (input.BankCode != null) party.BankCode = input.BankCode.Trim();
+            if (input.BankName != null) party.BankName = input.BankName.Trim();
+            if (input.BankAccountNo != null) party.BankAccountNo = input.BankAccountNo.Trim();
+            if (input.RepresentName != null) party.RepresentName = input.RepresentName.Trim();
+            if (input.RepresentPosition != null) party.RepresentPosition = input.RepresentPosition.Trim();
+            if (input.SignOrder.HasValue) party.SignOrder = input.SignOrder.Value;
+            if (input.ValContract.HasValue) party.ValContract = input.ValContract.Value;
+            if (input.ValPaymented.HasValue) party.ValPaymented = input.ValPaymented.Value;
+            party.ValRemain = party.ValContract - party.ValPaymented;
+            if (input.ValExchange.HasValue) party.ValExchange = input.ValExchange.Value;
+            if (input.Description != null) party.Description = input.Description.Trim();
+            if (input.Remark != null) party.Remark = input.Remark.Trim();
+            if (input.FlagOrgCreate.HasValue) party.FlagOrgCreate = input.FlagOrgCreate.Value;
+            if (input.ContractPartyStatus != null) party.ContractPartyStatus = input.ContractPartyStatus.Trim().ToUpperInvariant();
+            if (input.UserToken != null) party.UserToken = input.UserToken.Trim();
+
+            var existingExt = await db.ContractPartyExtendedInfos.FirstOrDefaultAsync(x => x.ContractPartyId == party.Id);
+            if (existingExt == null)
             {
-                ContractPartyId = party.Id,
-                ContractCode = party.Contract?.Code ?? input.ContractCode ?? "",
-                PartyCode = party.PartyCode ?? "PARTY_B",
-                FlagActive = true
-            };
-            db.ContractPartyExtendedInfos.Add(existingExt);
+                existingExt = new ContractPartyExtendedInfo
+                {
+                    ContractPartyId = party.Id,
+                    ContractCode = party.Contract?.Code ?? input.ContractCode ?? "",
+                    PartyCode = party.PartyCode ?? "PARTY_B",
+                    FlagActive = true
+                };
+                db.ContractPartyExtendedInfos.Add(existingExt);
+            }
+
+            if (input.OrgID != null) existingExt.OrgID = input.OrgID.Trim();
+            if (input.NetworkID != null) existingExt.NetworkID = input.NetworkID.Trim();
+            if (input.OrgIDParty != null) existingExt.OrgIDParty = input.OrgIDParty.Trim();
+            if (input.NetworkIDParty != null) existingExt.NetworkIDParty = input.NetworkIDParty.Trim();
+            if (input.PartyName != null) existingExt.PartyName = input.PartyName.Trim();
+            if (input.UserCodeSign != null) existingExt.UserCodeSign = input.UserCodeSign.Trim();
+            if (input.UserNameSign != null) existingExt.UserNameSign = input.UserNameSign.Trim();
+            if (input.SignDateUTC.HasValue) existingExt.SignDateUTC = input.SignDateUTC.Value;
+            if (input.SignBy != null) existingExt.SignBy = input.SignBy.Trim();
+            if (input.SignPosition != null) existingExt.SignPosition = input.SignPosition.Trim();
+            if (input.EmailSend != null) existingExt.EmailSend = input.EmailSend.Trim();
+            if (input.SendEmailDTimeUTC.HasValue) existingExt.SendEmailDTimeUTC = input.SendEmailDTimeUTC.Value;
+            if (input.SendEmailBy != null) existingExt.SendEmailBy = input.SendEmailBy.Trim();
+            if (input.ContractType != null) existingExt.ContractType = input.ContractType.Trim();
+            if (input.ContractTypeName != null) existingExt.ContractTypeName = input.ContractTypeName.Trim();
+            if (input.ContractFinishReasonCode != null) existingExt.ContractFinishReasonCode = input.ContractFinishReasonCode.Trim();
+            if (input.ContractFinishReasonName != null) existingExt.ContractFinishReasonName = input.ContractFinishReasonName.Trim();
+            if (input.ContractFinishReasonFilePath != null) existingExt.ContractFinishReasonFilePath = input.ContractFinishReasonFilePath.Trim();
+            if (input.FinishFileDesc != null) existingExt.FinishFileDesc = input.FinishFileDesc.Trim();
+            if (input.FinishDescription != null) existingExt.FinishDescription = input.FinishDescription.Trim();
+            if (input.FinishedDate.HasValue) existingExt.FinishedDate = input.FinishedDate.Value;
+            if (input.FinishedDTimeUTC.HasValue) existingExt.FinishedDTimeUTC = input.FinishedDTimeUTC.Value;
+            if (input.FinishedBy != null) existingExt.FinishedBy = input.FinishedBy.Trim();
+            if (input.CancelDTimeUTC.HasValue) existingExt.CancelDTimeUTC = input.CancelDTimeUTC.Value;
+            if (input.CancelBy != null) existingExt.CancelBy = input.CancelBy.Trim();
+            if (input.ContractFileSpec != null) existingExt.ContractFileSpec = input.ContractFileSpec.Trim();
+            if (input.ContractFileName != null) existingExt.ContractFileName = input.ContractFileName.Trim();
+            if (input.ContractFinishReasonFilePathVersion != null) existingExt.ContractFinishReasonFilePathVersion = input.ContractFinishReasonFilePathVersion.Trim();
+            if (input.ContractFileVersion != null) existingExt.ContractFileVersion = input.ContractFileVersion.Trim();
+            if (input.ContractFileRef != null) existingExt.ContractFileRef = input.ContractFileRef.Trim();
+            if (input.ContractFileRefName != null) existingExt.ContractFileRefName = input.ContractFileRefName.Trim();
+            if (input.CTSPath != null) existingExt.CTSPath = input.CTSPath.Trim();
+            if (input.InfoToken != null) existingExt.InfoToken = input.InfoToken.Trim();
+            if (input.FlagCreatePartnerSignFirst.HasValue) existingExt.FlagCreatePartnerSignFirst = input.FlagCreatePartnerSignFirst.Value;
+            if (input.FlagCheckPageSign.HasValue) existingExt.FlagCheckPageSign = input.FlagCheckPageSign.Value;
+            if (input.FlagActive.HasValue) existingExt.FlagActive = input.FlagActive.Value;
+            existingExt.LogLUDTimeUTC = now;
+            existingExt.LogLUBy = actor;
+
+            await db.SaveChangesAsync();
+            if (updTx != null) await updTx.CommitAsync();
+            return (true, $"Đã cập nhật bên '{party.PartyCode}' thành công.", new ContractPartyCombinedVm
+            {
+                Party = party,
+                Extended = existingExt,
+                ContractCode = existingExt.ContractCode,
+                ContractTitle = party.Contract?.Title
+            });
         }
-
-        if (input.OrgID != null) existingExt.OrgID = input.OrgID.Trim();
-        if (input.NetworkID != null) existingExt.NetworkID = input.NetworkID.Trim();
-        if (input.OrgIDParty != null) existingExt.OrgIDParty = input.OrgIDParty.Trim();
-        if (input.NetworkIDParty != null) existingExt.NetworkIDParty = input.NetworkIDParty.Trim();
-        if (input.PartyName != null) existingExt.PartyName = input.PartyName.Trim();
-        if (input.UserCodeSign != null) existingExt.UserCodeSign = input.UserCodeSign.Trim();
-        if (input.UserNameSign != null) existingExt.UserNameSign = input.UserNameSign.Trim();
-        if (input.SignBy != null) existingExt.SignBy = input.SignBy.Trim();
-        if (input.SignPosition != null) existingExt.SignPosition = input.SignPosition.Trim();
-        if (input.EmailSend != null) existingExt.EmailSend = input.EmailSend.Trim();
-        if (input.ContractType != null) existingExt.ContractType = input.ContractType.Trim();
-        if (input.ContractTypeName != null) existingExt.ContractTypeName = input.ContractTypeName.Trim();
-        if (input.ContractFinishReasonCode != null) existingExt.ContractFinishReasonCode = input.ContractFinishReasonCode.Trim();
-        if (input.ContractFinishReasonName != null) existingExt.ContractFinishReasonName = input.ContractFinishReasonName.Trim();
-        if (input.FinishDescription != null) existingExt.FinishDescription = input.FinishDescription.Trim();
-        if (input.ContractFileName != null) existingExt.ContractFileName = input.ContractFileName.Trim();
-        if (input.ContractFileVersion != null) existingExt.ContractFileVersion = input.ContractFileVersion.Trim();
-        if (input.ContractFileRef != null) existingExt.ContractFileRef = input.ContractFileRef.Trim();
-        if (input.ContractFileRefName != null) existingExt.ContractFileRefName = input.ContractFileRefName.Trim();
-        if (input.CTSPath != null) existingExt.CTSPath = input.CTSPath.Trim();
-        if (input.InfoToken != null) existingExt.InfoToken = input.InfoToken.Trim();
-        if (input.FlagCreatePartnerSignFirst.HasValue) existingExt.FlagCreatePartnerSignFirst = input.FlagCreatePartnerSignFirst.Value;
-        if (input.FlagCheckPageSign.HasValue) existingExt.FlagCheckPageSign = input.FlagCheckPageSign.Value;
-        if (input.FlagActive.HasValue) existingExt.FlagActive = input.FlagActive.Value;
-        existingExt.LogLUDTimeUTC = now;
-        existingExt.LogLUBy = actor;
-
-        await db.SaveChangesAsync();
-        return (true, $"Đã cập nhật bên '{party.PartyCode}' thành công.", new ContractPartyCombinedVm
+        catch
         {
-            Party = party,
-            Extended = existingExt,
-            ContractCode = existingExt.ContractCode,
-            ContractTitle = party.Contract?.Title
-        });
+            if (updTx != null)
+            {
+                await updTx.RollbackAsync();
+                db.ChangeTracker.Clear();
+            }
+            throw;
+        }
+        finally
+        {
+            if (updTx != null) await updTx.DisposeAsync();
+        }
     }
 
     public async Task<(bool ok, string msg)> DeleteContractPartyAsync(int partyId)
@@ -871,12 +1000,12 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         if (!string.IsNullOrWhiteSpace(customerType))
         {
             var ct = customerType.Trim();
-            q = q.Where(c => c.CustomerType == ct);
+            q = q.Where(c => EF.Functions.Like(c.CustomerType ?? "", ct));
         }
         if (!string.IsNullOrWhiteSpace(customerGrpCode))
         {
             var cg = customerGrpCode.Trim();
-            q = q.Where(c => c.CustomerGrpCode == cg);
+            q = q.Where(c => EF.Functions.Like(c.CustomerGrpCode ?? "", cg));
         }
 
         var total = await q.CountAsync();
@@ -935,54 +1064,31 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         var now = DateTime.UtcNow;
         var assigned = new List<ContractPartyCombinedVm>();
 
-        for (int i = 0; i < sysList.Count; i++)
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
         {
-            var sys = sysList[i];
-            var cust = await db.Customers.FirstOrDefaultAsync(x => x.CustomerCodeSys == sys);
-            if (cust == null)
-                return (false, $"{ErrCode.Mst_Customer_CheckDB_CustomerNotFound}: Không tìm thấy đối tác '{sys}'.", []);
-
-            var partyCode = i == 0 ? basePartyCode : $"{basePartyCode}_{i + 1}";
-            var email = !string.IsNullOrWhiteSpace(cust.ContactEmail) ? cust.ContactEmail : cust.CustomerEmail;
-            var signerName = !string.IsNullOrWhiteSpace(cust.RepresentName) ? cust.RepresentName : cust.CustomerName;
-
-            var saveRes = await SaveContractPartyAsync(new ContractPartyW5Input
+            for (int i = 0; i < sysList.Count; i++)
             {
-                ContractCode = cc,
-                PartyCode = partyCode,
-                PartyName = ctLevel == 2 ? "Bên B" : ctLevel == 3 ? "Bên C" : "Bên D",
-                Role = "B",
-                SignOrder = ctLevel + i,
-                CustomerCodeSys = cust.CustomerCodeSys,
-                CustomerCode = cust.CustomerCode,
-                CustomerName = cust.CustomerName,
-                MST = cust.MST ?? cust.TaxCode,
-                CustomerAddress = cust.CustomerAddress,
-                CustomerEmail = email,
-                CustomerPhoneNo = cust.CustomerPhoneNo,
-                CustomerMobilePhone = cust.CustomerMobilePhone,
-                CustomerWebsite = cust.Facebook,
-                ZaloUserID = cust.ZaloUserID,
-                BankCode = cust.BankCode,
-                BankName = cust.BankName,
-                BankAccountNo = cust.BankAccountNo,
-                RepresentName = cust.RepresentName,
-                RepresentPosition = cust.RepresentPosition,
-                UserNameSign = signerName,
-                UserCodeSign = email,
-                EmailSend = email,
-                FlagOrgCreate = false,
-                FlagCheckPageSign = true,
-                FlagActive = true,
-                Actor = actor
-            }, partial: false);
+                var sys = sysList[i];
+                var cust = await db.Customers.FirstOrDefaultAsync(x => x.CustomerCodeSys == sys);
+                if (cust == null)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return (false, $"{ErrCode.Mst_Customer_CheckDB_CustomerNotFound}: Không tìm thấy đối tác '{sys}'.", []);
+                }
 
-            if (!saveRes.ok && saveRes.msg.Contains(ErrCode.Contract_ContractParty_CheckDB_OrganExist))
-            {
-                saveRes = await SaveContractPartyAsync(new ContractPartyW5Input
+                var partyCode = i == 0 ? basePartyCode : $"{basePartyCode}_{i + 1}";
+                var email = !string.IsNullOrWhiteSpace(cust.ContactEmail) ? cust.ContactEmail : cust.CustomerEmail;
+                var signerName = !string.IsNullOrWhiteSpace(cust.RepresentName) ? cust.RepresentName : cust.CustomerName;
+
+                var saveRes = await SaveContractPartyAsync(new ContractPartyW5Input
                 {
                     ContractCode = cc,
                     PartyCode = partyCode,
+                    PartyName = ctLevel == 2 ? "Bên B" : ctLevel == 3 ? "Bên C" : "Bên D",
+                    Role = "B",
+                    SignOrder = ctLevel + i,
                     CustomerCodeSys = cust.CustomerCodeSys,
                     CustomerCode = cust.CustomerCode,
                     CustomerName = cust.CustomerName,
@@ -991,6 +1097,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
                     CustomerEmail = email,
                     CustomerPhoneNo = cust.CustomerPhoneNo,
                     CustomerMobilePhone = cust.CustomerMobilePhone,
+                    CustomerWebsite = cust.Facebook,
                     ZaloUserID = cust.ZaloUserID,
                     BankCode = cust.BankCode,
                     BankName = cust.BankName,
@@ -1000,47 +1107,91 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
                     UserNameSign = signerName,
                     UserCodeSign = email,
                     EmailSend = email,
+                    FlagOrgCreate = false,
+                    FlagCheckPageSign = true,
+                    FlagActive = true,
                     Actor = actor
-                }, partial: true);
-            }
+                }, partial: false);
 
-            if (saveRes.data != null)
-                assigned.Add(saveRes.data);
-
-            var userSys = $"USR-{cust.CustomerCodeSys}";
-            var partyUser = await db.ContractPartyUsers.FirstOrDefaultAsync(x =>
-                x.ContractCode == cc && x.PartyCode == partyCode && x.UserCodeSysSign == userSys);
-            if (partyUser == null)
-            {
-                db.ContractPartyUsers.Add(new ContractPartyUser
+                if (!saveRes.ok && saveRes.msg.Contains(ErrCode.Contract_ContractParty_CheckDB_OrganExist))
                 {
-                    ContractCode = cc,
-                    PartyCode = partyCode,
-                    UserCodeSysSign = userSys,
-                    Idx = 1,
-                    UserCodeSign = cust.CustomerCode,
-                    UserNameSign = signerName ?? cust.CustomerName,
-                    UserEmail = email,
-                    UserPhone = cust.CustomerPhoneNo ?? cust.CustomerMobilePhone,
-                    UserZalo = cust.ZaloUserID,
-                    UserSignSatus = "PENDING",
-                    LogLUDTimeUTC = now,
-                    LogLUBy = actor
-                });
-            }
-            else
-            {
-                partyUser.UserNameSign = signerName ?? cust.CustomerName;
-                partyUser.UserEmail = email;
-                partyUser.UserPhone = cust.CustomerPhoneNo ?? cust.CustomerMobilePhone;
-                partyUser.UserZalo = cust.ZaloUserID;
-                partyUser.LogLUDTimeUTC = now;
-                partyUser.LogLUBy = actor;
-            }
-        }
+                    saveRes = await SaveContractPartyAsync(new ContractPartyW5Input
+                    {
+                        ContractCode = cc,
+                        PartyCode = partyCode,
+                        CustomerCodeSys = cust.CustomerCodeSys,
+                        CustomerCode = cust.CustomerCode,
+                        CustomerName = cust.CustomerName,
+                        MST = cust.MST ?? cust.TaxCode,
+                        CustomerAddress = cust.CustomerAddress,
+                        CustomerEmail = email,
+                        CustomerPhoneNo = cust.CustomerPhoneNo,
+                        CustomerMobilePhone = cust.CustomerMobilePhone,
+                        ZaloUserID = cust.ZaloUserID,
+                        BankCode = cust.BankCode,
+                        BankName = cust.BankName,
+                        BankAccountNo = cust.BankAccountNo,
+                        RepresentName = cust.RepresentName,
+                        RepresentPosition = cust.RepresentPosition,
+                        UserNameSign = signerName,
+                        UserCodeSign = email,
+                        EmailSend = email,
+                        Actor = actor
+                    }, partial: true);
+                }
 
-        await db.SaveChangesAsync();
-        return (true, $"Đã gán {assigned.Count} đối tác vào hợp đồng '{cc}' (Cấp bên {ctLevel}).", assigned);
+                if (!saveRes.ok)
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return (false, saveRes.msg, []);
+                }
+
+                if (saveRes.data != null)
+                    assigned.Add(saveRes.data);
+
+                var userSys = $"USR-{cust.CustomerCodeSys}";
+                var partyUser = await db.ContractPartyUsers.FirstOrDefaultAsync(x =>
+                    x.ContractCode == cc && x.PartyCode == partyCode && x.UserCodeSysSign == userSys);
+                if (partyUser == null)
+                {
+                    db.ContractPartyUsers.Add(new ContractPartyUser
+                    {
+                        ContractCode = cc,
+                        PartyCode = partyCode,
+                        UserCodeSysSign = userSys,
+                        Idx = 1,
+                        UserCodeSign = cust.CustomerCode,
+                        UserNameSign = signerName ?? cust.CustomerName,
+                        UserEmail = email,
+                        UserPhone = cust.CustomerPhoneNo ?? cust.CustomerMobilePhone,
+                        UserZalo = cust.ZaloUserID,
+                        UserSignSatus = "PENDING",
+                        LogLUDTimeUTC = now,
+                        LogLUBy = actor
+                    });
+                }
+                else
+                {
+                    partyUser.UserNameSign = signerName ?? cust.CustomerName;
+                    partyUser.UserEmail = email;
+                    partyUser.UserPhone = cust.CustomerPhoneNo ?? cust.CustomerMobilePhone;
+                    partyUser.UserZalo = cust.ZaloUserID;
+                    partyUser.LogLUDTimeUTC = now;
+                    partyUser.LogLUBy = actor;
+                }
+            }
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return (true, $"Đã gán {assigned.Count} đối tác vào hợp đồng '{cc}' (Cấp bên {ctLevel}).", assigned);
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     // ── 4. Contract_Contract/Scripts_Pdf_Multi ──────────────────────────
@@ -1145,8 +1296,8 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         var actor = string.IsNullOrWhiteSpace(input.Actor) ? "system" : input.Actor.Trim();
         var now = DateTime.UtcNow;
 
-        // Cập nhật ContractTBodyRecord nếu có truyền file path / body
-        if (input.ContractFilePath != null || input.ContractFileName != null || input.TContractBody != null || input.FlagContractAvailable.HasValue)
+        // Cập nhật ContractTBodyRecord nếu có truyền file path / spec / body
+        if (input.ContractFilePath != null || input.ContractFileName != null || input.ContractFileSpec != null || input.FlagIsFilePath.HasValue || input.TContractBody != null || input.FlagContractAvailable.HasValue)
         {
             if (input.ContractFilePath != null && string.IsNullOrWhiteSpace(input.ContractFilePath) && (input.FlagContractAvailable ?? true))
                 return (false, $"{ErrCode.Contract_Contract_UpdateFilePath}: Đường dẫn file hợp đồng không được trống.", null);
@@ -1159,6 +1310,8 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             }
             if (input.ContractFileName != null) tbody.ContractFileName = input.ContractFileName.Trim();
             if (input.ContractFilePath != null) tbody.ContractFilePath = input.ContractFilePath.Trim();
+            if (input.ContractFileSpec != null) tbody.ContractFileSpec = input.ContractFileSpec;
+            if (input.FlagIsFilePath.HasValue) tbody.FlagIsFilePath = input.FlagIsFilePath.Value;
             if (input.TContractBody != null) tbody.TContractBody = input.TContractBody;
             if (input.FlagContractAvailable.HasValue) tbody.FlagContractAvailable = input.FlagContractAvailable.Value;
             tbody.LogLUDTimeUTC = now;
@@ -1218,6 +1371,8 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             return (false, $"{ErrCode.Contract_Contract_CheckDB_OrganNotFound}: Mã hợp đồng (ContractCode) là bắt buộc.", null);
         if (string.IsNullOrEmpty(eid))
             return (false, $"{ErrCode.Contract_ContractElementX_IsNullElementType}: ElementID không được trống.", null);
+        if (!await db.Contracts.AnyAsync(x => x.Code == cc))
+            return (false, $"{ErrCode.Contract_Contract_CheckDB_OrganNotFound}: Không tìm thấy hợp đồng '{cc}'.", null);
 
         var existing = await db.ContractElementPdfConfigs.FirstOrDefaultAsync(x => x.ContractCode == cc && x.ElementID == eid);
         if (existing == null && partial)
@@ -1254,6 +1409,13 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
                 FontSize1 = input.FontSize1 ?? 12,
                 FontSize2 = input.FontSize2 ?? 11,
                 SignFrom = string.IsNullOrWhiteSpace(input.SignFrom) ? "WEB" : input.SignFrom.Trim(),
+                ElementImageSpec = input.ElementImageSpec?.Trim(),
+                ElementImageName = input.ElementImageName?.Trim(),
+                FlagIsFilePath = input.FlagIsFilePath ?? false,
+                ElementOpSys = input.ElementOpSys?.Trim(),
+                ElementBrowser = input.ElementBrowser?.Trim(),
+                ElementIP = input.ElementIP?.Trim(),
+                InfoToken = input.InfoToken?.Trim(),
                 ElementJson = string.IsNullOrWhiteSpace(input.ElementJson)
                     ? JsonSerializer.Serialize(new { ElementID = eid, ElementType = input.ElementType.Trim().ToUpperInvariant(), input.ParamContractCode, input.PartyCode, PageIdx = 1, ElementX = 120, ElementY = 120, ElementWidth = 180, ElementHeight = 60 })
                     : input.ElementJson.Trim(),
@@ -1274,6 +1436,13 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             if (input.FontSize1.HasValue) existing.FontSize1 = input.FontSize1.Value;
             if (input.FontSize2.HasValue) existing.FontSize2 = input.FontSize2.Value;
             if (input.SignFrom != null) existing.SignFrom = input.SignFrom.Trim();
+            if (input.ElementImageSpec != null) existing.ElementImageSpec = input.ElementImageSpec.Trim();
+            if (input.ElementImageName != null) existing.ElementImageName = input.ElementImageName.Trim();
+            if (input.FlagIsFilePath.HasValue) existing.FlagIsFilePath = input.FlagIsFilePath.Value;
+            if (input.ElementOpSys != null) existing.ElementOpSys = input.ElementOpSys.Trim();
+            if (input.ElementBrowser != null) existing.ElementBrowser = input.ElementBrowser.Trim();
+            if (input.ElementIP != null) existing.ElementIP = input.ElementIP.Trim();
+            if (input.InfoToken != null) existing.InfoToken = input.InfoToken.Trim();
             if (input.ElementJson != null) existing.ElementJson = input.ElementJson.Trim();
             if (input.FlagActive.HasValue) existing.FlagActive = input.FlagActive.Value;
             existing.LogLUDTimeUTC = now;
