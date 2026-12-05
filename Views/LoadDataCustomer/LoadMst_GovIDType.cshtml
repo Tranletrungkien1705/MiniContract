@@ -1,0 +1,195 @@
+@model PagedResult<GovIdTypeMaster>
+@{
+    ViewData["Title"] = "Danh mục Loại giấy tờ (LoadMst_GovIDType)";
+    var govIDType = ViewBag.GovIDType as string ?? "";
+    var keyword = ViewBag.Keyword as string ?? "";
+    var flagActive = ViewBag.FlagActive as string ?? "";
+    int start = Model.TotalCount == 0 ? 0 : Model.Page * Model.PageSize + 1;
+    int end = Math.Min((Model.Page + 1) * Model.PageSize, Model.TotalCount);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Danh mục Loại giấy tờ tùy thân
+            <small class="text-muted fw-normal fs-6">(port 1:1 LoadMst_GovIDType.cshtml — Mst_GovIDType)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị @start-@end trong số @Model.TotalCount loại giấy tờ</div>
+    </div>
+    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createGovModal">
+        <i class="bi bi-plus-circle me-1"></i>Thêm Loại giấy tờ
+    </button>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/LoadDataCustomer/LoadMst_GovIDType" class="row g-2 align-items-center">
+            <div class="col-md-3">
+                <input type="text" name="keyword" value="@keyword" class="form-control form-control-sm" placeholder="Mã / Tên / Ghi chú..." />
+            </div>
+            <div class="col-md-2">
+                <select name="flagActive" class="form-select form-select-sm">
+                    <option value="">-- Trạng thái --</option>
+                    <option value="1" selected="@(flagActive == "1")">Active</option>
+                    <option value="0" selected="@(flagActive == "0")">Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select class="form-select form-select-sm" aria-label="Preview LoadMst_GovIDType">
+                    <option value="">-- Preview &lt;option&gt; LoadMst_GovIDType --</option>
+                    @foreach (var item in Model.Items)
+                    {
+                        <option value="@item.GovIDType" desc="@item.GovIDTypeName" selected="@(item.GovIDType == govIDType)">@item.GovIDTypeName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Tìm</button>
+                <a href="/LoadDataCustomer/LoadMst_GovIDType" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:105px" class="text-center">Thao tác</th>
+                        <th>Mã loại giấy tờ</th>
+                        <th>Tên loại giấy tờ</th>
+                        <th>Ghi chú</th>
+                        <th>NetworkID</th>
+                        <th class="text-center">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Không có dữ liệu loại giấy tờ.</td></tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-primary btn-edit-gov"
+                                                data-code="@item.GovIDType"
+                                                data-name="@item.GovIDTypeName"
+                                                data-remark="@(item.Remark ?? "")"
+                                                data-network="@(item.NetworkID ?? "")"
+                                                data-active="@(item.FlagActive ? "1" : "0")"
+                                                title="Sửa"><i class="bi bi-pencil"></i></button>
+                                        <button type="button" class="btn btn-outline-danger btn-del-gov"
+                                                data-code="@item.GovIDType"
+                                                data-name="@item.GovIDTypeName"
+                                                title="Xóa"><i class="bi bi-trash"></i></button>
+                                    </div>
+                                </td>
+                                <td class="fw-semibold font-monospace">@item.GovIDType</td>
+                                <td>@item.GovIDTypeName</td>
+                                <td class="text-muted small">@item.Remark</td>
+                                <td class="font-monospace small">@item.NetworkID</td>
+                                <td class="text-center">
+                                    @if (item.FlagActive) { <span class="badge bg-success">Active</span> }
+                                    else { <span class="badge bg-secondary">Inactive</span> }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="mt-3 d-flex justify-content-end">
+                <ul class="pagination pagination-sm mb-0">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="/LoadDataCustomer/LoadMst_GovIDType?keyword=@Uri.EscapeDataString(keyword)&flagActive=@Uri.EscapeDataString(flagActive)&govIDType=@Uri.EscapeDataString(govIDType)&page=@p&recordcount=@Model.PageSize">@(p + 1)</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="createGovModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="/LoadDataCustomer/GovIDTypeCreate" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header"><h5 class="modal-title">Thêm Loại giấy tờ</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="form-label small fw-semibold">Mã loại giấy tờ *</label><input name="GovIDType" class="form-control form-control-sm" required /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Tên loại giấy tờ *</label><input name="GovIDTypeName" class="form-control form-control-sm" required /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Ghi chú</label><input name="Remark" class="form-control form-control-sm" /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">NetworkID</label><input name="NetworkID" value="NET01" class="form-control form-control-sm" /></div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="FlagActive" id="createGovActive" value="true" checked />
+                    <input type="hidden" name="FlagActive" value="false" />
+                    <label class="form-check-label small" for="createGovActive">Hoạt động</label>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button><button type="submit" class="btn btn-sm btn-primary">Lưu</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="editGovModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="/LoadDataCustomer/GovIDTypeEdit" class="modal-content">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="govIDType" id="editGovCodeHidden" />
+            <div class="modal-header"><h5 class="modal-title">Cập nhật Loại giấy tờ</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-2"><label class="form-label small fw-semibold">Mã loại giấy tờ</label><input id="editGovCode" class="form-control form-control-sm" readonly /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Tên loại giấy tờ *</label><input name="GovIDTypeName" id="editGovName" class="form-control form-control-sm" required /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">Ghi chú</label><input name="Remark" id="editGovRemark" class="form-control form-control-sm" /></div>
+                <div class="mb-2"><label class="form-label small fw-semibold">NetworkID</label><input name="NetworkID" id="editGovNet" class="form-control form-control-sm" /></div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="FlagActive" id="editGovActive" value="true" />
+                    <input type="hidden" name="FlagActive" value="false" />
+                    <label class="form-check-label small" for="editGovActive">Hoạt động</label>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button><button type="submit" class="btn btn-sm btn-primary">Cập nhật</button></div>
+        </form>
+    </div>
+</div>
+
+<form id="delGovForm" method="post" action="/LoadDataCustomer/GovIDTypeDelete" class="d-none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="govIDType" id="delGovCode" />
+</form>
+
+@section Scripts {
+<script>
+document.querySelectorAll('.btn-edit-gov').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        document.getElementById('editGovCodeHidden').value = btn.dataset.code || '';
+        document.getElementById('editGovCode').value = btn.dataset.code || '';
+        document.getElementById('editGovName').value = btn.dataset.name || '';
+        document.getElementById('editGovRemark').value = btn.dataset.remark || '';
+        document.getElementById('editGovNet').value = btn.dataset.network || '';
+        document.getElementById('editGovActive').checked = btn.dataset.active === '1';
+        new bootstrap.Modal(document.getElementById('editGovModal')).show();
+    });
+});
+document.querySelectorAll('.btn-del-gov').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var code = btn.dataset.code || '';
+        var name = btn.dataset.name || '';
+        if (confirm('Xóa loại giấy tờ "' + code + ' - ' + name + '"?')) {
+            document.getElementById('delGovCode').value = code;
+            document.getElementById('delGovForm').submit();
+        }
+    });
+});
+</script>
+}

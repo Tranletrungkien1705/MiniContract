@@ -1,0 +1,323 @@
+@model CustomerWave4Vm
+@{
+    ViewData["Title"] = "Thông tin bổ sung Khách hàng (AdditionalInformation)";
+    var c = Model.Customer;
+    var ext = Model.Extended;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Thông tin bổ sung Khách hàng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_Customer/AdditionalInformation.cshtml — Mst_Customer)</small>
+        </h1>
+        <div class="small text-muted">Lưu độc lập giấy tờ, ngân hàng, hóa đơn, ZaloID &amp; trường động (chống wipe thông tin chính)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Mst_Customer/MainInformation?customerCodeSys=@Uri.EscapeDataString(c.CustomerCodeSys ?? "")" class="btn btn-sm btn-outline-primary">Thông tin chính</a>
+        <a href="/Mst_Customer/Modals" class="btn btn-sm btn-outline-secondary">Modals danh mục</a>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Mst_Customer/AdditionalInformation" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Chọn khách hàng</label>
+                <select name="customerCodeSys" class="form-select form-select-sm">
+                    @foreach (var item in Model.Customers)
+                    {
+                        <option value="@item.CustomerCodeSys" selected="@(item.CustomerCodeSys == c.CustomerCodeSys)">@item.CustomerCode — @item.CustomerName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Tải thông tin</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<form method="post" action="/Mst_Customer/AdditionalInformation" id="frmAdditionalInfo">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="CustomerCodeSys" value="@c.CustomerCodeSys" />
+    <input type="hidden" name="CustomerCode" value="@c.CustomerCode" />
+
+    <div class="card mb-3" id="cusct_additionalinfo">
+        <div class="card-header bg-white fw-semibold">Giấy tờ, Ngân hàng, Liên hệ &amp; ZaloID</div>
+        <div class="card-body row g-3">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Người đại diện</label>
+                <input type="text" name="RepresentName" value="@c.RepresentName" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Chức vụ</label>
+                <input type="text" name="RepresentPosition" value="@c.RepresentPosition" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Số giấy tờ (GovIDCardNo)</label>
+                <input type="text" name="GovIDCardNo" value="@c.GovIDCardNo" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Loại giấy tờ (GovIDType)</label>
+                <select name="GovIDType" class="form-select form-select-sm">
+                    <option value="">-- Chọn loại --</option>
+                    @foreach (var g in Model.GovIdTypes)
+                    {
+                        <option value="@g.GovIDType" selected="@(c.GovIDType == g.GovIDType)">@g.GovIDTypeName</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ngày cấp giấy tờ</label>
+                <input type="text" name="GovIDCardDate" value="@ext.GovIDCardDate" class="form-control form-control-sm" placeholder="yyyy-MM-dd" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Nơi cấp giấy tờ</label>
+                <input type="text" name="GovIDCardPlace" value="@ext.GovIDCardPlace" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Số tài khoản</label>
+                <input type="text" name="BankAccountNo" value="@c.BankAccountNo" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Tên ngân hàng</label>
+                <input type="text" name="BankName" value="@c.BankName" class="form-control form-control-sm" />
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Người liên hệ</label>
+                <input type="text" name="ContactName" value="@c.ContactName" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">ĐT liên hệ</label>
+                <input type="text" name="ContactPhone" value="@c.ContactPhone" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Email liên hệ</label>
+                <input type="email" name="ContactEmail" value="@c.ContactEmail" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Fax</label>
+                <input type="text" name="Fax" value="@c.Fax" class="form-control form-control-sm" />
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Ngày sinh / Ngày thành lập</label>
+                <input type="date" name="CustomerDateOfBirth" value="@(c.CustomerDateOfBirth?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">ZaloID / Facebook</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" id="Facebook" name="Facebook" value="@(c.Facebook ?? c.ZaloUserID)" class="form-control" />
+                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ShowPopupZaloCustomer">Chọn</button>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">GLN</label>
+                <input type="text" name="GLN" value="@ext.GLN" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Tọa độ (Coordinates)</label>
+                <input type="text" name="Coordinates" value="@ext.Coordinates" class="form-control form-control-sm" />
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3" id="cusct_additionalinvoiceinfo">
+        <div class="card-header bg-white fw-semibold">Thông tin xuất hóa đơn</div>
+        <div class="card-body row g-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Người mua hàng</label>
+                <input type="text" name="InvoiceCustomerName" value="@c.InvoiceCustomerName" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Tên đơn vị</label>
+                <input type="text" name="InvoiceOrgName" value="@c.InvoiceOrgName" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">MST</label>
+                <input type="text" name="MST" value="@c.MST" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Địa chỉ nhận HĐ</label>
+                <input type="text" name="InvoiceCustomerAddress" value="@c.InvoiceCustomerAddress" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Email nhận HĐ</label>
+                <input type="email" name="InvoiceEmailSend" value="@c.InvoiceEmailSend" class="form-control form-control-sm" />
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3" id="cusct_additional-info">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">Thông tin bổ sung (Customer_DynamicField)</span>
+            <button type="button" id="btnAddDynamicRow" class="btn btn-sm btn-outline-primary" data-fields="@System.Text.Json.JsonSerializer.Serialize(Model.DynamicFields.Select(f => new { code = f.Code, title = f.Title }))">Thêm dòng thông tin</button>
+        </div>
+        <div class="card-body">
+            <table class="table table-sm table-bordered mb-0" id="tblDynamicCustomer">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:45%">Trường thông tin</th>
+                        <th style="width:45%">Giá trị</th>
+                        <th style="width:10%">Xóa</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-information">
+                    @foreach (var kv in Model.CustomDataDict)
+                    {
+                        <tr>
+                            <td>
+                                <select name="dynCodes" class="form-select form-select-sm">
+                                    <option value="">-- Lựa chọn --</option>
+                                    @foreach (var f in Model.DynamicFields)
+                                    {
+                                        <option value="@f.Code" selected="@(f.Code == kv.Key)">@f.Title (@f.Code)</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <input type="text" name="dynVals" value="@kv.Value" class="form-control form-control-sm" />
+                            </td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-del-dyn">Xóa</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-sm">
+        <i class="bi bi-save me-1"></i>Lưu thông tin bổ sung
+    </button>
+</form>
+
+<div class="modal fade" id="ShowPopupZaloCustomer" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Tìm Zalo khách hàng</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group input-group-sm mb-2">
+                    <input type="text" id="zaloKeywordFilter" class="form-control" placeholder="Tìm theo tên hoặc Zalo user_id..." />
+                </div>
+                <table class="table table-sm table-bordered align-middle mb-0" id="tblZaloPick">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Chọn</th>
+                            <th>Zalo user_id</th>
+                            <th>Tên hiển thị</th>
+                            <th>SĐT</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var z in Model.ZaloCustomers)
+                        {
+                            <tr data-zalo-row="@z.user_id @z.display_name @z.PhoneNo">
+                                <td class="text-center"><input type="radio" name="ckb-zaloidcus" value="@z.user_id" /></td>
+                                <td class="font-monospace small">@z.user_id</td>
+                                <td class="small">@z.display_name</td>
+                                <td class="small">@z.PhoneNo</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btnChooseZaloId" class="btn btn-sm btn-primary" data-bs-dismiss="modal">Chọn ZaloID</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (function () {
+        var btnAdd = document.getElementById('btnAddDynamicRow');
+        var fieldOptions = [];
+        if (btnAdd) {
+            try {
+                fieldOptions = JSON.parse(btnAdd.getAttribute('data-fields') || '[]');
+            } catch (e) {
+                fieldOptions = [];
+            }
+        }
+
+        var tbody = document.getElementById('tbody-information');
+        if (btnAdd && tbody) {
+            btnAdd.addEventListener('click', function () {
+                var tr = document.createElement('tr');
+                var td1 = document.createElement('td');
+                var sel = document.createElement('select');
+                sel.name = 'dynCodes';
+                sel.className = 'form-select form-select-sm';
+                var opt0 = document.createElement('option');
+                opt0.value = '';
+                opt0.textContent = '-- Lựa chọn --';
+                sel.appendChild(opt0);
+                fieldOptions.forEach(function (f) {
+                    var opt = document.createElement('option');
+                    opt.value = f.code;
+                    opt.textContent = f.title + ' (' + f.code + ')';
+                    sel.appendChild(opt);
+                });
+                td1.appendChild(sel);
+
+                var td2 = document.createElement('td');
+                var inp = document.createElement('input');
+                inp.type = 'text';
+                inp.name = 'dynVals';
+                inp.className = 'form-control form-control-sm';
+                td2.appendChild(inp);
+
+                var td3 = document.createElement('td');
+                td3.className = 'text-center';
+                var btnDel = document.createElement('button');
+                btnDel.type = 'button';
+                btnDel.className = 'btn btn-sm btn-outline-danger btn-del-dyn';
+                btnDel.textContent = 'Xóa';
+                td3.appendChild(btnDel);
+
+                tr.appendChild(td1);
+                tr.appendChild(td2);
+                tr.appendChild(td3);
+                tbody.appendChild(tr);
+            });
+
+            tbody.addEventListener('click', function (ev) {
+                var t = ev.target;
+                if (t && t.classList && t.classList.contains('btn-del-dyn')) {
+                    var row = t.closest('tr');
+                    if (row) row.remove();
+                }
+            });
+        }
+
+        var btnChooseZalo = document.getElementById('btnChooseZaloId');
+        if (btnChooseZalo) {
+            btnChooseZalo.addEventListener('click', function () {
+                var checked = document.querySelector('input[name="ckb-zaloidcus"]:checked');
+                var fb = document.getElementById('Facebook');
+                if (checked && fb) fb.value = checked.value;
+            });
+        }
+
+        var filterInp = document.getElementById('zaloKeywordFilter');
+        if (filterInp) {
+            filterInp.addEventListener('input', function () {
+                var q = filterInp.value.toLowerCase();
+                document.querySelectorAll('#tblZaloPick tbody tr').forEach(function (tr) {
+                    var txt = (tr.getAttribute('data-zalo-row') || '').toLowerCase();
+                    tr.style.display = !q || txt.indexOf(q) >= 0 ? '' : 'none';
+                });
+            });
+        }
+    })();
+</script>
+}

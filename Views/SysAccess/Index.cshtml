@@ -1,0 +1,91 @@
+@model List<SysObject>
+@{
+    ViewData["Title"] = "Danh sách Menu & Gán FUNC";
+    var keyword = ViewBag.Keyword as string ?? "";
+    var selectedMenu = ViewBag.SelectedMenu as string ?? "";
+    var accesses = ViewBag.Accesses as List<SysAccess> ?? [];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Quản lý Menu &amp; Phân quyền Sys_Access
+            <small class="text-muted fw-normal fs-6">(port 1:1 Sys_Access/Index.cshtml — Sys_Object)</small>
+        </h1>
+        <div class="small text-muted">Chọn Menu để xem nhóm người dùng được cấp quyền hoặc gán FUNC vào Menu</div>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Sys_Access" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <input type="text" name="keyword" value="@keyword" class="form-control form-control-sm" placeholder="Tìm Object Code / Object Name..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Tìm</button>
+                <a href="/Sys_Access" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header bg-light fw-semibold small">Danh sách Menu (@Model.Count)</div>
+            <div class="card-body p-0">
+                <table class="table table-hover table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:110px" class="text-center">Thao tác</th>
+                            <th>Object Code</th>
+                            <th>Object Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model)
+                        {
+                            <tr class="@(m.ObjectCode == selectedMenu ? "table-primary" : "")">
+                                <td class="text-center">
+                                    <a href="/Sys_Access/GetFunction?objectcode=@Uri.EscapeDataString(m.ObjectCode)" class="btn btn-sm btn-outline-primary" title="Gán FUNC vào Menu">
+                                        <i class="bi bi-grid-3x3-gap me-1"></i>FUNC
+                                    </a>
+                                </td>
+                                <td class="fw-semibold">
+                                    <a href="/Sys_Access?keyword=@Uri.EscapeDataString(keyword)&selectedMenu=@Uri.EscapeDataString(m.ObjectCode)" class="text-decoration-none">@m.ObjectCode</a>
+                                </td>
+                                <td>@m.ObjectName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-light fw-semibold small">Nhóm người dùng có quyền Menu: <code>@selectedMenu</code></div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Group Code</th><th>Object Code</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (accesses.Count == 0)
+                        {
+                            <tr><td colspan="2" class="text-center text-muted py-3">Chưa gán cho nhóm nào</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var a in accesses)
+                            {
+                                <tr><td class="fw-semibold">@a.GroupCode</td><td>@a.ObjectCode</td></tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

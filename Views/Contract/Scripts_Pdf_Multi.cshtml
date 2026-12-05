@@ -1,0 +1,175 @@
+@model PdfMultiPageVm
+@{
+    ViewData["Title"] = "Bind tham số PDF hàng loạt (Scripts_Pdf_Multi)";
+    var totalRows = Model.BatchRows.Count;
+    var activeRow = totalRows > 0 ? Model.BatchRows[Model.CurrentPdfDataIdx] : null;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Bind tham số &amp; Điều hướng PDF hàng loạt
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Scripts_Pdf_Multi.cshtml — Contract_ContractTBody + Mst_ParamContractElement)</small>
+        </h1>
+        <div class="small text-muted">Điều hướng dữ liệu hợp đồng/tài liệu lô <code>@Model.BatchGuid</code> · Trạng thái: <span class="badge bg-secondary">@Model.ContractStatus</span></div>
+    </div>
+    <a href="/Contract/CreateMulti" class="btn btn-sm btn-outline-secondary">Tạo nhiều HĐ</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Contract_Contract/Scripts_Pdf_Multi" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Hợp đồng</label>
+                <select name="contractCode" class="form-select form-select-sm">
+                    @foreach (var c in Model.Contracts)
+                    {
+                        <option value="@c.Code" selected="@(c.Code == Model.ContractCode)">@c.Code — @c.Title</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Mã lô (BatchGuid)</label>
+                <input type="text" name="batchGuid" value="@Model.BatchGuid" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Vị trí (Idx)</label>
+                <input type="number" name="currentPdfDataIdx" value="@Model.CurrentPdfDataIdx" class="form-control form-control-sm" min="0" />
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-sm btn-primary">Tải cấu hình PDF Multi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Thêm dòng dữ liệu lô PDF &amp; TBody</div>
+            <div class="card-body">
+                <form method="post" action="/Contract_Contract/Scripts_Pdf_Multi/SaveRow" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
+                    <input type="hidden" name="BatchGuid" value="@Model.BatchGuid" />
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mã KH hệ thống</label>
+                        <input type="text" name="CustomerCodeSys" class="form-control form-control-sm" placeholder="KH003" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Người ký (UserNameSign) *</label>
+                        <input type="text" name="UserNameSign" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Email người ký</label>
+                        <input type="email" name="UserEmail" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Tên file PDF (TBody)</label>
+                        <input type="text" name="ContractFileName" value="@Model.TBody?.ContractFileName" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Đường dẫn file PDF (ContractFilePath)</label>
+                        <input type="text" name="ContractFilePath" value="@Model.FileUrl" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">JSON tham số dòng (ParamsJson)</label>
+                        <textarea name="ParamsJson" rows="2" class="form-control form-control-sm font-monospace">[{"key":"CONTRACTNO","value":"HD-MULTI-NEW"},{"key":"2_NAME","value":"Đối tác mới"}]</textarea>
+                    </div>
+                    <div class="col-6">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="PdfFlagAvail" name="FlagContractAvailable" value="true" checked="@(Model.TBody?.FlagContractAvailable ?? true)" />
+                            <input type="hidden" name="FlagContractAvailable" value="false" />
+                            <label class="form-check-label small" for="PdfFlagAvail">Dùng file đính kèm</label>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="PdfFlagActive" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="PdfFlagActive">Hoạt động</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Lưu dòng PDF Multi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center pdf-container-head">
+                <span class="fw-semibold disp">HĐ/TL: @(totalRows == 0 ? 0 : Model.CurrentPdfDataIdx + 1)/@totalRows</span>
+                <div class="btn-group btn-group-sm">
+                    <a href="javascript:void(0)" class="btn btn-outline-secondary p-first">Đầu</a>
+                    <a href="javascript:void(0)" class="btn btn-outline-secondary p-back">Trước</a>
+                    <a href="javascript:void(0)" class="btn btn-outline-secondary p-next">Sau</a>
+                    <a href="javascript:void(0)" class="btn btn-outline-secondary p-last">Cuối</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="small mb-2">File PDF: <code>@Model.FileUrl</code> · Số ô cấu hình: <b>@Model.PdfElements.Count</b> · Tham số hệ thống: <b>@Model.ParamElements.Count</b></div>
+                <div id="pdfMultiPreviewBox" class="border rounded p-2 bg-light small font-monospace">
+                    @(activeRow?.ParamsJson ?? "[]")
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Các dòng dữ liệu trong lô (@totalRows)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr><th>Idx</th><th>Party</th><th>Người ký</th><th>Email</th><th>ParamsJson</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.BatchRows)
+                        {
+                            <tr class="@(r.RowIdx == Model.CurrentPdfDataIdx ? "table-info" : "")">
+                                <td class="small">@r.RowIdx</td>
+                                <td class="small">@r.PartyCode</td>
+                                <td class="small fw-semibold">@r.UserNameSign</td>
+                                <td class="small">@r.UserEmail</td>
+                                <td class="small font-monospace">@r.ParamsJson</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    window.idnPdfSettings = @Html.Raw(Model.PdfSettingsJson);
+    window.sysUserSigList = @Html.Raw(Model.SysUserSigListJson);
+    window.currentPdfDataIdx = @Model.CurrentPdfDataIdx;
+    var batchRows = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.BatchRows.Select(r => new { r.RowIdx, r.UserNameSign, r.ParamsJson })));
+
+    function renderIdx() {
+        var count = batchRows.length;
+        var disp = document.querySelector('.pdf-container-head span.disp');
+        if (disp) disp.textContent = 'HĐ/TL: ' + (count === 0 ? 0 : window.currentPdfDataIdx + 1) + '/' + count;
+        var box = document.getElementById('pdfMultiPreviewBox');
+        if (box && count > 0) {
+            var cur = batchRows[window.currentPdfDataIdx] || batchRows[0];
+            box.textContent = (cur.UserNameSign || '') + ' -> ' + (cur.ParamsJson || '[]');
+        }
+    }
+
+    var bindNav = function (selector, handler) {
+        var el = document.querySelector(selector);
+        if (el) el.addEventListener('click', function (e) { e.preventDefault(); handler(); });
+    };
+    bindNav('.pdf-container-head .p-first', function () { window.currentPdfDataIdx = 0; renderIdx(); });
+    bindNav('.pdf-container-head .p-back', function () { if (window.currentPdfDataIdx > 0) window.currentPdfDataIdx--; renderIdx(); });
+    bindNav('.pdf-container-head .p-next', function () { if (window.currentPdfDataIdx < batchRows.length - 1) window.currentPdfDataIdx++; renderIdx(); });
+    bindNav('.pdf-container-head .p-last', function () { if (batchRows.length > 0) window.currentPdfDataIdx = batchRows.length - 1; renderIdx(); });
+    renderIdx();
+})();
+</script>
+}

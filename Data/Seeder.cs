@@ -190,6 +190,14 @@ public static class Seeder
         ("GLN", "TEXT", "text"),
     ];
 
+    private static readonly (string Name, string SqliteType, string PgType)[] ParamContractElementCols =
+    [
+        ("LUBy", "TEXT", "text"),
+        ("UpdatedAt", "TEXT", "timestamp"),
+        ("LogLUDTimeUTC", "TEXT", "timestamp"),
+        ("LogLUBy", "TEXT", "text"),
+    ];
+
     private static readonly (string Name, string SqliteType, string PgType)[] SignatureCols =
     [
         ("ElementType", "TEXT", "text"),
@@ -213,6 +221,11 @@ public static class Seeder
         await db.Database.EnsureCreatedAsync();
         await MigrateSqliteAsync(db);
         await MigratePostgresAsync(db);
+        await TurboBSeeder.MigrateAsync(db);
+        await TurboBWave2Seeder.MigrateAsync(db);
+        await TurboBWave3Seeder.MigrateAsync(db);
+        await TurboBWave4Seeder.MigrateAsync(db);
+        await TurboBWave5Seeder.MigrateAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
@@ -444,6 +457,11 @@ public static class Seeder
         await SeedWave5Async(db);
         await SeedWave6Async(db);
         await SeedWave7Async(db);
+        await TurboBSeeder.SeedAsync(db);
+        await TurboBWave2Seeder.SeedAsync(db);
+        await TurboBWave3Seeder.SeedAsync(db);
+        await TurboBWave4Seeder.SeedAsync(db);
+        await TurboBWave5Seeder.SeedAsync(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -646,10 +664,10 @@ public static class Seeder
         if (!await db.FinishedContractReasons.AnyAsync())
         {
             db.FinishedContractReasons.AddRange(
-                new FinishedContractReason { ContractFinishReasonCode = "F01", ContractFinishReasonName = "Hoàn thành nghĩa vụ hợp đồng", FinishType = "NORMAL", FinishDescription = "Các bên đã hoàn tất nghiệm thu và thanh toán.", FlagActive = true },
-                new FinishedContractReason { ContractFinishReasonCode = "F02", ContractFinishReasonName = "Thỏa thuận chấm dứt trước hạn", FinishType = "MUTUAL", FinishDescription = "Hai bên thống nhất lập biên bản thanh lý trước hạn.", FlagActive = true },
-                new FinishedContractReason { ContractFinishReasonCode = "F03", ContractFinishReasonName = "Hết thời hạn hiệu lực", FinishType = "EXPIRED", FinishDescription = "Hợp đồng tự động hết hiệu lực theo điều khoản thời gian.", FlagActive = true },
-                new FinishedContractReason { ContractFinishReasonCode = "F04", ContractFinishReasonName = "Đơn phương chấm dứt do vi phạm", FinishType = "BREACH", FinishDescription = "Một bên vi phạm nghĩa vụ cơ bản của hợp đồng.", FlagActive = true });
+                new FinishedContractReason { ContractFinishReasonCode = "F01", ContractFinishReasonName = "Hoàn thành nghĩa vụ hợp đồng", FinishType = "FINISHED", FinishDescription = "Các bên đã hoàn tất nghiệm thu và thanh toán.", FlagActive = true },
+                new FinishedContractReason { ContractFinishReasonCode = "F02", ContractFinishReasonName = "Thỏa thuận chấm dứt trước hạn", FinishType = "STOPPED", FinishDescription = "Hai bên thống nhất lập biên bản thanh lý trước hạn.", FlagActive = true },
+                new FinishedContractReason { ContractFinishReasonCode = "F03", ContractFinishReasonName = "Hết thời hạn hiệu lực", FinishType = "FINISHED", FinishDescription = "Hợp đồng tự động hết hiệu lực theo điều khoản thời gian.", FlagActive = true },
+                new FinishedContractReason { ContractFinishReasonCode = "F04", ContractFinishReasonName = "Đơn phương chấm dứt do vi phạm", FinishType = "STOPPED", FinishDescription = "Một bên vi phạm nghĩa vụ cơ bản của hợp đồng.", FlagActive = true });
             await db.SaveChangesAsync();
         }
 
@@ -1807,7 +1825,9 @@ public static class Seeder
                 "ParamContractDes" TEXT NULL,
                 "FlagActive" INTEGER NOT NULL DEFAULT 1,
                 "LUBy" TEXT NULL,
-                "UpdatedAt" TEXT NULL
+                "UpdatedAt" TEXT NULL,
+                "LogLUDTimeUTC" TEXT NULL,
+                "LogLUBy" TEXT NULL
             );
             """,
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON \"ParamContractElements\" (\"OrgId\", \"ParamContractCode\");",
@@ -1854,6 +1874,7 @@ public static class Seeder
         await EnsureSqliteColumnsAsync(conn, "ContractSendHists", SendHistCols);
         await EnsureSqliteColumnsAsync(conn, "Signatures", SignatureCols);
         await EnsureSqliteColumnsAsync(conn, "Customers", CustomerCols);
+        await EnsureSqliteColumnsAsync(conn, "ParamContractElements", ParamContractElementCols);
     }
 
     private static async Task EnsureSqliteColumnsAsync(
@@ -1938,7 +1959,7 @@ public static class Seeder
             "CREATE TABLE IF NOT EXISTS minicontract.\"TempContractFiles\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempContractId\" integer NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"Idx\" integer NOT NULL DEFAULT 0, \"ContractFileName\" text NOT NULL DEFAULT '', \"ContractFilePath\" text NULL, \"ContractFileDesc\" text NULL, \"RefDocType\" text NULL, \"FlagPublic\" boolean NOT NULL DEFAULT true, \"FlagActive\" boolean NOT NULL DEFAULT true)",
             "CREATE TABLE IF NOT EXISTS minicontract.\"ProductBoms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParentProductId\" integer NOT NULL, \"ProductCodeParent\" text NOT NULL DEFAULT '', \"ComponentProductId\" integer NOT NULL, \"ProductCode\" text NOT NULL DEFAULT '', \"ProductCodeUser\" text NULL, \"ProductName\" text NULL, \"UnitCode\" text NULL, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UPBuy\" numeric(18,2) NOT NULL DEFAULT 0, \"UPSell\" numeric(18,2) NOT NULL DEFAULT 0, \"FlagActive\" boolean NOT NULL DEFAULT true, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON minicontract.\"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\")",
-            "CREATE TABLE IF NOT EXISTS minicontract.\"ParamContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParamContractCode\" text NOT NULL DEFAULT '', \"ParamContractName\" text NOT NULL DEFAULT '', \"ParamContractType\" text NULL, \"ParamContractDes\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ParamContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParamContractCode\" text NOT NULL DEFAULT '', \"ParamContractName\" text NOT NULL DEFAULT '', \"ParamContractType\" text NULL, \"ParamContractDes\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL, \"LogLUDTimeUTC\" timestamp NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON minicontract.\"ParamContractElements\" (\"OrgId\", \"ParamContractCode\")",
             "CREATE TABLE IF NOT EXISTS minicontract.\"ContractBatchResults\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"BatchGuid\" text NOT NULL DEFAULT '', \"ActionType\" text NOT NULL DEFAULT 'SAVEDRAFT', \"ContractId\" integer NULL, \"ContractCode\" text NULL, \"ContractNo\" text NULL, \"ApprDTimeUTC\" timestamp NULL, \"CustomerCode\" text NULL, \"CustomerMST\" text NULL, \"CustomerName\" text NULL, \"CustomerEmail\" text NULL, \"CustomerPhoneNo\" text NULL, \"PartyCode\" text NULL, \"UserNameSign\" text NULL, \"UserEmail\" text NULL, \"UserPhone\" text NULL, \"UserToken\" text NULL, \"ChannelType\" text NULL, \"Message\" text NOT NULL DEFAULT 'OK', \"Detail\" text NULL, \"FlagResult\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
             "CREATE INDEX IF NOT EXISTS \"IX_ContractBatchResults_OrgId_BatchGuid\" ON minicontract.\"ContractBatchResults\" (\"OrgId\", \"BatchGuid\")"
@@ -1959,6 +1980,8 @@ public static class Seeder
             sql.Add($"ALTER TABLE minicontract.\"Signatures\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var (name, _, pgType) in CustomerCols)
             sql.Add($"ALTER TABLE minicontract.\"Customers\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
+        foreach (var (name, _, pgType) in ParamContractElementCols)
+            sql.Add($"ALTER TABLE minicontract.\"ParamContractElements\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var s in sql)
             try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
     }

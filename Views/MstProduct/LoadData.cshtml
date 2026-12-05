@@ -1,0 +1,235 @@
+@model ProductLoadDataVm
+@{
+    ViewData["Title"] = "Biến thể & Đơn vị quy đổi (Mst_Product/LoadData)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Biến thể &amp; Đơn vị quy đổi hàng hóa
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_Product/LoadData.cshtml — Mst_Product)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị hàng cơ bản (<code>BASEPRD</code>) &amp; đơn vị quy đổi cấp 2 (<code>L2PRD</code>), chuyển đổi đơn vị <code>ChangUnit</code></div>
+    </div>
+    <a href="/Product" class="btn btn-sm btn-outline-secondary">Danh sách hàng hóa</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Mst_Product/LoadData" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold mb-1">Hàng hóa gốc (ProductCodeRoot)</label>
+                <select name="prroot" class="form-select form-select-sm">
+                    @foreach (var r in Model.RootProducts)
+                    {
+                        <option value="@r.ProductCode" selected="@(r.ProductCode == Model.SelectedRootCode)">@r.ProductCodeUser — @r.ProductName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Chỉ số (Idx)</label>
+                <input type="text" name="idx" value="@Model.Idx" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-sm btn-primary">Tải biến thể LoadData</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Thêm / Cập nhật biến thể (BASEPRD / L2PRD)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Product/LoadData/SaveVariant" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ProductCodeRoot" value="@Model.SelectedRootCode" />
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Cấp hệ thống</label>
+                        <select name="ProductLevelSys" class="form-select form-select-sm">
+                            <option value="L2PRD">L2PRD (Đơn vị quy đổi)</option>
+                            <option value="BASEPRD">BASEPRD (Hàng cơ bản)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mã hàng (ProductCode)</label>
+                        <input type="text" name="ProductCode" class="form-control form-control-sm" placeholder="Để trống tự sinh" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mã hiển thị (User)</label>
+                        <input type="text" name="ProductCodeUser" class="form-control form-control-sm" placeholder="VD: SP-HOP" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Đơn vị tính *</label>
+                        <input type="text" name="UnitCode" value="Thùng" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Tên biến thể (ProductName) *</label>
+                        <input type="text" name="ProductName" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">SL quy đổi</label>
+                        <input type="number" step="0.01" name="ValConvert" value="1" class="form-control form-control-sm text-end" />
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Giá mua</label>
+                        <input type="number" step="100" name="UPBuy" value="0" class="form-control form-control-sm text-end" />
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Giá bán</label>
+                        <input type="number" step="100" name="UPSell" value="0" class="form-control form-control-sm text-end" />
+                    </div>
+                    <div class="col-4">
+                        <div class="form-check mt-1">
+                            <input type="checkbox" class="form-check-input" id="LdFlagBuy" name="FlagBuy" value="true" checked />
+                            <input type="hidden" name="FlagBuy" value="false" />
+                            <label class="form-check-label small" for="LdFlagBuy">Được mua</label>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="form-check mt-1">
+                            <input type="checkbox" class="form-check-input" id="LdFlagSell" name="FlagSell" value="true" checked />
+                            <input type="hidden" name="FlagSell" value="false" />
+                            <label class="form-check-label small" for="LdFlagSell">Được bán</label>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="form-check mt-1">
+                            <input type="checkbox" class="form-check-input" id="LdFlagActive" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="LdFlagActive">Kinh doanh</label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Lưu biến thể LoadData</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Danh sách dòng biến thể (Base + L2PRD)</span>
+                <span class="small text-muted">Root: <code>@Model.SelectedRootCode</code></span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Chọn</th>
+                                <th>Mã hàng (User)</th>
+                                <th>Tên hàng hóa</th>
+                                <th>Loại / Nhóm</th>
+                                <th>ĐVT (ChangUnit)</th>
+                                <th class="text-center">Mua</th>
+                                <th class="text-center">Bán</th>
+                                <th class="text-end">Giá mua</th>
+                                <th class="text-end">Giá bán</th>
+                                <th class="text-center">Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.BaseItems.Count == 0)
+                            {
+                                <tr><td colspan="10" class="text-center text-muted py-4">Chưa có dữ liệu biến thể BASEPRD / L2PRD cho mã hàng này.</td></tr>
+                            }
+                            else
+                            {
+                                var i = 0;
+                                foreach (var item in Model.BaseItems)
+                                {
+                                    var p = item.Product;
+                                    <tr class="data-item trdata child-show" id="unit_@p.ProductCode" data-idx="@($"{Model.Idx}.{i}")" data-deltype="@item.Extension.ClientDelType">
+                                        <td class="text-center">
+                                            <input type="checkbox" id="chk_@($"{Model.Idx}.{i}")" class="form-check-input idn-checkbox-cell" />
+                                        </td>
+                                        <td class="font-monospace small">@p.ProductCodeUser</td>
+                                        <td class="small fw-semibold">@p.ProductName</td>
+                                        <td class="small">@(p.ProductTypeName ?? p.ProductType) / @(p.ProductGrpName ?? p.ProductGrpCode)</td>
+                                        <td>
+                                            @if (item.Level2Units.Count > 0)
+                                            {
+                                                <select class="form-select form-select-sm listproductbase" data-base-code="@p.ProductCode">
+                                                    <option value="@p.ProductCode">@p.UnitCode</option>
+                                                    @foreach (var u in item.Level2Units)
+                                                    {
+                                                        <option value="@u.Product.ProductCode">@u.Product.UnitCode (x@(u.Product.ValConvert.ToString("G29")))</option>
+                                                    }
+                                                </select>
+                                            }
+                                            else
+                                            {
+                                                <span class="small">@p.UnitCode</span>
+                                            }
+                                        </td>
+                                        <td class="text-center" id="FlagBuy_@p.ProductCode">
+                                            <span class="badge @(p.FlagBuy ? "bg-success" : "bg-secondary")">@(p.FlagBuy ? "Có" : "Không")</span>
+                                        </td>
+                                        <td class="text-center" id="FlagSell_@p.ProductCode">
+                                            <span class="badge @(p.FlagSell ? "bg-success" : "bg-secondary")">@(p.FlagSell ? "Có" : "Không")</span>
+                                        </td>
+                                        <td class="text-end small" id="UPBuy_@p.ProductCode">@p.UPBuy.ToString("N0")</td>
+                                        <td class="text-end small" id="UPSell_@p.ProductCode">@p.UPSell.ToString("N0")</td>
+                                        <td class="text-center">
+                                            <span class="badge @(p.FlagActive ? "bg-success" : "bg-danger")">@(p.FlagActive ? "Đang kinh doanh" : "Ngừng kinh doanh")</span>
+                                        </td>
+                                    </tr>
+                                    @foreach (var l2 in item.Level2Units)
+                                    {
+                                        var lp = l2.Product;
+                                        <tr class="table-light data-item trdata" id="unit_@lp.ProductCode">
+                                            <td class="text-center small text-muted">L2</td>
+                                            <td class="font-monospace small ps-3">↳ @lp.ProductCodeUser</td>
+                                            <td class="small">@lp.ProductName</td>
+                                            <td class="small text-muted">@lp.ProductDelType</td>
+                                            <td class="small fw-semibold">@lp.UnitCode</td>
+                                            <td class="text-center"><span class="badge @(lp.FlagBuy ? "bg-success" : "bg-secondary")">@(lp.FlagBuy ? "Có" : "Không")</span></td>
+                                            <td class="text-center"><span class="badge @(lp.FlagSell ? "bg-success" : "bg-secondary")">@(lp.FlagSell ? "Có" : "Không")</span></td>
+                                            <td class="text-end small">@lp.UPBuy.ToString("N0")</td>
+                                            <td class="text-end small">@lp.UPSell.ToString("N0")</td>
+                                            <td class="text-center"><span class="badge @(lp.FlagActive ? "bg-success" : "bg-danger")">@(lp.FlagActive ? "Đang KD" : "Ngừng KD")</span></td>
+                                        </tr>
+                                    }
+                                    i++;
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    function formatNumber(n) {
+        var num = Number(n || 0);
+        return num.toLocaleString('vi-VN');
+    }
+    document.querySelectorAll('select.listproductbase').forEach(function (sel) {
+        sel.addEventListener('change', async function () {
+            var baseCode = sel.getAttribute('data-base-code');
+            var targetCode = sel.value;
+            if (!baseCode || !targetCode) return;
+            try {
+                var resp = await fetch('/api/v1/mst-products/load-data/unit/' + encodeURIComponent(targetCode));
+                if (!resp.ok) return;
+                var data = await resp.json();
+                var buyEl = document.getElementById('UPBuy_' + baseCode);
+                var sellEl = document.getElementById('UPSell_' + baseCode);
+                if (buyEl) buyEl.textContent = formatNumber(data.upBuy);
+                if (sellEl) sellEl.textContent = formatNumber(data.upSell);
+            } catch (e) {
+                console.error(e);
+            }
+        });
+    });
+})();
+</script>
+}

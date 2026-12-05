@@ -1,0 +1,132 @@
+@model ChannelBundleVm
+@{
+    ViewData["Title"] = "Cấu hình kênh gửi";
+    var ch = Model.Channel;
+    var validChannels = new[] { "EMAIL", "SMS", "ZALO" };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Cấu hình kênh gửi (Zalo / Email / SMS)
+            <small class="text-muted fw-normal fs-6">(port 1:1 Mst_Channel/Index.cshtml — Mst_Channel)</small>
+        </h1>
+        <div class="small text-muted">Thiết lập kênh gửi hợp đồng/tài liệu mặc định, kênh gửi OTP và mẫu nội dung theo từng kênh</div>
+    </div>
+    <button type="submit" form="frmChannelSave" class="btn btn-sm btn-primary">
+        <i class="bi bi-save me-1"></i>Cập nhật cấu hình kênh
+    </button>
+</div>
+
+<form method="post" action="/Mst_Channel/Save" id="frmChannelSave">
+    @Html.AntiForgeryToken()
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Kênh gửi HĐ/TL mặc định</label>
+                    <select class="form-select form-select-sm" name="ChannelTypeContract">
+                        <option value="">--</option>
+                        @foreach (var item in validChannels)
+                        {
+                            <option value="@item" selected="@(ch.ChannelTypeContract == item)">@item</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Kênh gửi OTP mặc định</label>
+                    <select class="form-select form-select-sm" name="ChannelTypeOTP">
+                        <option value="">--</option>
+                        @foreach (var item in validChannels)
+                        {
+                            <option value="@item" selected="@(ch.ChannelTypeOTP == item)">@item</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Kênh gửi AccessKey mặc định</label>
+                    <select class="form-select form-select-sm" name="ChannelTypeAccessKey">
+                        <option value="">--</option>
+                        @foreach (var item in validChannels)
+                        {
+                            <option value="@item" selected="@(ch.ChannelTypeAccessKey == item)">@item</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-white">
+            <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#Tab_Zalo" role="tab">Zalo</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#Tab_Email" role="tab">Email</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#Tab_SMS" role="tab">SMS</a></li>
+            </ul>
+        </div>
+        <div class="card-body tab-content">
+            <div class="tab-pane fade show active" id="Tab_Zalo" role="tabpanel">
+                @await Html.PartialAsync("BindDataMst_ChannelZalo", Model)
+            </div>
+            <div class="tab-pane fade" id="Tab_Email" role="tabpanel">
+                @await Html.PartialAsync("BindDataMst_ChannelEmail", Model)
+            </div>
+            <div class="tab-pane fade" id="Tab_SMS" role="tabpanel">
+                @await Html.PartialAsync("BindDataMst_ChannelSMS", Model)
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Modal Preview mẫu Zalo -->
+<div class="modal fade" id="PreviewZaloModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Xem trước mẫu Zalo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="previewZaloBody">Đang tải...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Form phụ Kết nối / Ngắt kết nối Zalo OA -->
+<form method="post" action="/Mst_Channel/ZaloConnect" id="frmZaloConnect">@Html.AntiForgeryToken()</form>
+<form method="post" action="/Mst_Channel/ZaloDisconnect" id="frmZaloDisconnect">@Html.AntiForgeryToken()</form>
+
+@section Scripts {
+<script>
+    function previewZaloForm(selectName) {
+        const sel = document.querySelector('select[name="' + selectName + '"]');
+        const code = sel ? sel.value : '';
+        const body = document.getElementById('previewZaloBody');
+        if (!code) {
+            body.textContent = 'Chưa chọn mẫu nội dung.';
+            new bootstrap.Modal(document.getElementById('PreviewZaloModal')).show();
+            return;
+        }
+        fetch('/api/v1/submission-forms/' + encodeURIComponent(code))
+            .then(r => r.ok ? r.json() : Promise.reject('Không tải được mẫu'))
+            .then(d => {
+                const msg = d.message && d.message.message ? d.message.message : ('Mẫu ZNS ID: ' + (d.form.idznS || d.form.idzns || '(ZNS)'));
+                body.textContent = '';
+                const titleEl = document.createElement('div');
+                titleEl.className = 'fw-semibold mb-2';
+                titleEl.textContent = d.form.subFormName || code;
+                const msgEl = document.createElement('div');
+                msgEl.className = 'p-2 bg-light rounded border small';
+                msgEl.textContent = msg;
+                body.appendChild(titleEl);
+                body.appendChild(msgEl);
+                new bootstrap.Modal(document.getElementById('PreviewZaloModal')).show();
+            })
+            .catch(err => {
+                body.textContent = String(err);
+                new bootstrap.Modal(document.getElementById('PreviewZaloModal')).show();
+            });
+    }
+</script>
+}

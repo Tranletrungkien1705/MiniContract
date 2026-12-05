@@ -1,0 +1,124 @@
+@model ESignNotificationPageVm
+@{
+    ViewData["Title"] = "Thông báo phiên ký (ESign Notification)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Thông báo Kết quả Phiên ký ESign
+            <small class="text-muted fw-normal fs-6">(port 1:1 ESign/Notification.cshtml — ESignNotificationRecord)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị trạng thái phiên ký đối tác (ReturnResultPage / hết hạn / lỗi đối tác)</div>
+    </div>
+    <a href="/ESign/CustomerSign" class="btn btn-sm btn-outline-primary">Cổng ký Đối tác</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body text-center py-4">
+        @{
+            var alertClass = Model.Severity switch
+            {
+                "error" => "alert-danger",
+                "success" => "alert-success",
+                _ => "alert-warning"
+            };
+        }
+        <div class="alert @alertClass d-inline-block px-5 py-3 mb-2">
+            <div class="fs-5 fw-bold">@Model.MessageText</div>
+            @if (!string.IsNullOrWhiteSpace(Model.SubMessageText))
+            {
+                <div class="small mt-1">@Model.SubMessageText</div>
+            }
+            <div class="small text-muted mt-1">Mã thông báo: <code>@Model.MessageCode</code></div>
+        </div>
+        <div class="d-flex justify-content-center gap-2 mt-2">
+            <a href="/ESign/Notification?message=error-signer-not-valid" class="btn btn-sm btn-outline-danger">Xem lỗi đối tác</a>
+            <a href="/ESign/Notification?message=session-expired" class="btn btn-sm btn-outline-warning">Xem hết hạn phiên ký</a>
+            <a href="/ESign/Notification?message=success" class="btn btn-sm btn-outline-success">Xem thành công</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Ghi nhận thông báo mới</div>
+            <div class="card-body">
+                <form method="post" action="/ESign/Notification" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">MessageCode</label>
+                        <select name="MessageCode" class="form-select form-select-sm">
+                            <option value="error-signer-not-valid">error-signer-not-valid</option>
+                            <option value="session-expired">session-expired</option>
+                            <option value="success">success</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Mã HĐ</label>
+                        <input type="text" name="ContractCode" value="@Model.ContractCode" class="form-control form-control-sm" placeholder="VD: HD2612-0001" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">PartyCode</label>
+                        <input type="text" name="PartyCode" value="@Model.PartyCode" class="form-control form-control-sm" placeholder="PARTY_B" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">MessageText (tùy chỉnh)</label>
+                        <input type="text" name="MessageText" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">SubMessageText</label>
+                        <input type="text" name="SubMessageText" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Ghi nhận thông báo</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Danh sách thông báo phiên ký (@Model.Records.Count)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Code</th>
+                            <th>HĐ / Bên ký</th>
+                            <th>Nội dung</th>
+                            <th>Trạng thái</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.Records)
+                        {
+                            <tr>
+                                <td class="font-monospace small">@r.MessageCode</td>
+                                <td class="small">@r.ContractCode <span class="text-muted">@r.PartyCode</span></td>
+                                <td class="small">
+                                    <div class="fw-semibold">@r.MessageText</div>
+                                    <div class="text-muted">@r.SubMessageText</div>
+                                </td>
+                                <td><span class="badge @(r.IsResolved ? "bg-success" : "bg-warning text-dark")">@(r.IsResolved ? "Resolved" : "Open")</span></td>
+                                <td class="text-center">
+                                    @if (!r.IsResolved)
+                                    {
+                                        <form method="post" action="/ESign/Notification/Resolve" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@r.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success">Xử lý</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

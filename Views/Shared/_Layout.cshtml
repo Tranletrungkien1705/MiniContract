@@ -70,6 +70,61 @@
             <a class="nav-link @(Nav("Org","Update"))" href="/Org/Update"><i class="bi bi-shield-check"></i> Cấu hình CKS</a>
             <a class="nav-link @(Nav("User","Index"))" href="/User"><i class="bi bi-person-badge"></i> Người dùng</a>
             <a class="nav-link @(Nav("User","Create"))" href="/User/Create"><i class="bi bi-person-plus-fill"></i> Tạo người dùng</a>
+            <div class="nav-section">Kênh gửi &amp; Phân quyền</div>
+            <a class="nav-link @(Nav("MstChannel","Index"))" href="/Mst_Channel"><i class="bi bi-broadcast"></i> Cấu hình kênh gửi</a>
+            <a class="nav-link @(Nav("MstSubmissionForm","Index"))" href="/Mst_SubmissionForm"><i class="bi bi-envelope-paper"></i> Mẫu nội dung gửi</a>
+            <a class="nav-link @(Nav("MstColumnConfigGroup","Index"))" href="/Mst_ColumnConfigGroup"><i class="bi bi-123"></i> Cấu hình số thập phân</a>
+            <a class="nav-link @(Nav("MstFinishedContractReason","Index"))" href="/Mst_FinishedContractReason"><i class="bi bi-x-octagon"></i> Lý do kết thúc HĐ</a>
+            <a class="nav-link @(Nav("SysAccess","Index"))" href="/Sys_Access"><i class="bi bi-diagram-3"></i> Gán FUNC vào Menu</a>
+            <a class="nav-link @(Nav("SysAccessWave2","ShowDetailData"))" href="/Sys_Access/ShowDetailData"><i class="bi bi-shield-lock"></i> Chi tiết Sys_Access</a>
+            <a class="nav-link @(Nav("SysGroup","Index"))" href="/Sys_Group"><i class="bi bi-people-fill"></i> Nhóm quyền (Sys_Group)</a>
+            <a class="nav-link @(Nav("SysGroupWave2","GetSysUser"))" href="/Sys_Group/GetSysUser"><i class="bi bi-person-plus"></i> Gán User vào Nhóm</a>
+            <a class="nav-link @(Nav("MapUserInNotifyType","BindDataMap_UserInNotifyType"))" href="/Map_UserInNotifyType"><i class="bi bi-bell"></i> Phân quyền thông báo</a>
+            <div class="nav-section">Danh mục LoadData</div>
+            <a class="nav-link @(Nav("LoadDataWave2","LoadMst_ContractType"))" href="/LoadData/LoadMst_ContractType"><i class="bi bi-tags"></i> Loại hợp đồng</a>
+            <a class="nav-link @(Nav("LoadDataCustomerWave2","LoadMst_Province"))" href="/LoadDataCustomer/LoadMst_Province"><i class="bi bi-geo-alt"></i> Tỉnh / Thành phố</a>
+            <a class="nav-link @(Nav("LoadDataWave2","LoadMst_District"))" href="/LoadData/LoadMst_District"><i class="bi bi-pin-map"></i> Quận / Huyện</a>
+            <a class="nav-link @(Nav("LoadDataWave2","LoadMst_Ward"))" href="/LoadData/LoadMst_Ward"><i class="bi bi-signpost"></i> Phường / Xã</a>
+            <a class="nav-link @(Nav("LoadDataCustomerWave2","LoadMst_Area"))" href="/LoadDataCustomer/LoadMst_Area"><i class="bi bi-map"></i> Khu vực phân cấp</a>
+            <a class="nav-link @(Nav("LoadDataCustomerWave2","LoadMst_Customer"))" href="/LoadDataCustomer/LoadMst_Customer"><i class="bi bi-person-lines-fill"></i> Tra cứu KH (LoadData)</a>
+            <a class="nav-link @(Nav("LoadDataCustomerWave2","LoadMst_CustomerGroup"))" href="/LoadDataCustomer/LoadMst_CustomerGroup"><i class="bi bi-collection"></i> Nhóm khách hàng</a>
+            <a class="nav-link @(Nav("LoadDataCustomerWave2","LoadMst_CustomerSource"))" href="/LoadDataCustomer/LoadMst_CustomerSource"><i class="bi bi-share"></i> Nguồn khách hàng</a>
+            <a class="nav-link @(Nav("LoadDataCustomerWave2","LoadMst_GovIDType"))" href="/LoadDataCustomer/LoadMst_GovIDType"><i class="bi bi-card-heading"></i> Loại giấy tờ</a>
+            <div class="nav-section">Vận hành &amp; Ký số (W3)</div>
+            <a class="nav-link @(Nav("DashboardWave3","DashboardSummary"))" href="/Dashboard/DashboardSummary"><i class="bi bi-graph-up"></i> Dashboard Tổng hợp</a>
+            <a class="nav-link @(Nav("DashboardWave3","DashboardLicense"))" href="/Dashboard/DashboardLicense"><i class="bi bi-award"></i> Dashboard License</a>
+            <a class="nav-link @(Nav("SysUserWave3","ChangePassword"))" href="/Sys_User/ChangePassword"><i class="bi bi-key"></i> Đổi mật khẩu</a>
+            <a class="nav-link @(Nav("SysUserWave3","ShowPopupChangePasswordCheckOld"))" href="/Sys_User/ShowPopupChangePasswordCheckOld"><i class="bi bi-shield-key"></i> Đổi MK (MK cũ)</a>
+            <a class="nav-link @(Nav("SysUserWave3","StopService"))" href="/Sys_User/StopService"><i class="bi bi-slash-circle"></i> Ngừng dịch vụ</a>
+            <a class="nav-link @(Nav("NotificationWave3","Setting"))" href="/Notification/Setting"><i class="bi bi-sliders"></i> Cài đặt thông báo</a>
+            <a class="nav-link @(Nav("MstProductWave3","SearchProduct"))" href="/Mst_Product/SearchProduct"><i class="bi bi-search"></i> Tra cứu hàng hóa</a>
+            <a class="nav-link @(Nav("MstProductWave3","BindDataOrd_Ord_OrderPO"))" href="/Mst_Product/BindDataOrd_Ord_OrderPO"><i class="bi bi-receipt"></i> Đơn hàng PO</a>
+            <a class="nav-link @(Nav("MstCustomerWave3","BindDataZaloCustomerInfo"))" href="/Mst_Customer/BindDataZaloCustomerInfo"><i class="bi bi-chat-dots"></i> Zalo Khách hàng</a>
+            <a class="nav-link @(Nav("ESignWave3","CustomerSign"))" href="/ESign/CustomerSign"><i class="bi bi-pen"></i> Cổng ký Đối tác</a>
+            <a class="nav-link @(Nav("ESignWave3","ShowModalPopupPartySign_QRCode"))" href="/ESign/ShowModalPopupPartySign_QRCode"><i class="bi bi-qr-code"></i> OTP / QR Đối tác</a>
+            <div class="nav-section">Bổ sung Wave 4 (T4)</div>
+            <a class="nav-link @(Nav("HomeWave4","About"))" href="/Home/About"><i class="bi bi-info-circle"></i> Giới thiệu (About)</a>
+            <a class="nav-link @(Nav("HomeWave4","Contact"))" href="/Home/Contact"><i class="bi bi-envelope"></i> Liên hệ (Contact)</a>
+            <a class="nav-link @(Nav("MstCustomerWave4","MainInformation"))" href="/Mst_Customer/MainInformation"><i class="bi bi-person-vcard"></i> KH Thông tin chính</a>
+            <a class="nav-link @(Nav("MstCustomerWave4","AdditionalInformation"))" href="/Mst_Customer/AdditionalInformation"><i class="bi bi-file-earmark-plus"></i> KH Thông tin bổ sung</a>
+            <a class="nav-link @(Nav("MstCustomerWave4","Modals"))" href="/Mst_Customer/Modals"><i class="bi bi-window"></i> KH Modals &amp; Check</a>
+            <a class="nav-link @(Nav("MstProductWave4","GetBOM"))" href="/Mst_Product/GetBOM"><i class="bi bi-diagram-2"></i> Hàng hóa BOM</a>
+            <a class="nav-link @(Nav("MstProductWave4","ProductOtherInformation"))" href="/Mst_Product/ProductOtherInformation"><i class="bi bi-sliders2"></i> Hàng hóa TT khác</a>
+            <a class="nav-link @(Nav("MstChannelWave4","Mst_Channel_Info"))" href="/Mst_Channel/Mst_Channel_Info"><i class="bi bi-broadcast-pin"></i> Kênh gửi Info</a>
+            <a class="nav-link @(Nav("EmailContentWave4","GuiDoiTac"))" href="/EmailContent/GuiDoiTac"><i class="bi bi-envelope-at"></i> Email Gửi đối tác</a>
+            <a class="nav-link @(Nav("EmailContentWave4","GuiOTP"))" href="/EmailContent/GuiOTP"><i class="bi bi-key-fill"></i> Email Gửi OTP</a>
+            <a class="nav-link @(Nav("EmailContentWave4","KetThucHD"))" href="/EmailContent/KetThucHD"><i class="bi bi-envelope-x"></i> Email Kết thúc HĐ</a>
+            <a class="nav-link @(Nav("ESignWave4","Notification"))" href="/ESign/Notification"><i class="bi bi-bell-fill"></i> ESign Notification</a>
+            <div class="nav-section">Turbo-B Wave 5 (Final)</div>
+            <a class="nav-link @(Nav("MstProductWave5","LoadData"))" href="/Mst_Product/LoadData"><i class="bi bi-boxes"></i> HH Biến thể (LoadData)</a>
+            <a class="nav-link @(Nav("ContractWave5","LoadContract_ContractParty"))" href="/Contract_Contract/LoadContract_ContractParty"><i class="bi bi-person-check"></i> Các bên HĐ (Party)</a>
+            <a class="nav-link @(Nav("ContractWave5","Modal_Mst_Customer"))" href="/Contract_Contract/Modal_Mst_Customer"><i class="bi bi-person-plus-fill"></i> Modal Chọn KH</a>
+            <a class="nav-link @(Nav("ContractWave5","Scripts_Pdf_Multi"))" href="/Contract_Contract/Scripts_Pdf_Multi"><i class="bi bi-file-earmark-pdf"></i> PDF Multi Bind</a>
+            <a class="nav-link @(Nav("ContractWave5","Template"))" href="/Contract_Contract/Template"><i class="bi bi-ui-checks"></i> Template Ô ký &amp; Tham số</a>
+            <a class="nav-link @(Nav("IdealerWave5","IdealerDongAnhSurvey"))" href="/Idealer/IdealerDongAnhSurvey"><i class="bi bi-clipboard-check"></i> Idealer Đông Anh</a>
+            <a class="nav-link @(Nav("IdealerWave5","IdealerHaiPhongSurvey"))" href="/Idealer/IdealerHaiPhongSurvey"><i class="bi bi-clipboard-check"></i> Idealer Hải Phòng</a>
+            <a class="nav-link @(Nav("IdealerWave5","IdealerLamKinhSurvey"))" href="/Idealer/IdealerLamKinhSurvey"><i class="bi bi-clipboard-check"></i> Idealer Lam Kinh</a>
+            <a class="nav-link @(Nav("IdealerWave5","IdealerNinhBinhSurvey"))" href="/Idealer/IdealerNinhBinhSurvey"><i class="bi bi-clipboard-check"></i> Idealer Ninh Bình</a>
         </div>
         <div class="mt-auto p-3" style="color:#4b6360;font-size:11px">HĐĐT · ký số CKS/OTP · demo</div>
     </nav>

@@ -1,0 +1,121 @@
+@model PagedResult<SysGroup>
+@{
+    ViewData["Title"] = "Quản lý nhóm người dùng";
+    var groupname = ViewBag.GroupName as string ?? "";
+    int start = Model.TotalCount == 0 ? 0 : Model.Page * Model.PageSize + 1;
+    int end = Math.Min((Model.Page + 1) * Model.PageSize, Model.TotalCount);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Quản lý nhóm người dùng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Sys_Group/Index.cshtml — Sys_Group)</small>
+        </h1>
+        <div class="small text-muted">Hiển thị @start-@end trong số @Model.TotalCount nhóm</div>
+    </div>
+    <a href="/Sys_Group/Create" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i>Tạo mới</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Sys_Group" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <input type="text" name="groupname" value="@groupname" class="form-control form-control-sm" placeholder="Tên hoặc mã nhóm người dùng..." />
+            </div>
+            <div class="col-auto">
+                <select name="recordcount" class="form-select form-select-sm">
+                    @foreach (var ps in new[] { 10, 20, 50 })
+                    {
+                        <option value="@ps" selected="@(Model.PageSize == ps)">@ps dòng/trang</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+                <a href="/Sys_Group" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:170px" class="text-center">Thao tác</th>
+                        <th style="width:55px" class="text-center">STT</th>
+                        <th>Mã đơn vị (MST)</th>
+                        <th>Mã nhóm</th>
+                        <th>Tên nhóm</th>
+                        <th class="text-center">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">Dữ liệu không tồn tại!</td></tr>
+                    }
+                    else
+                    {
+                        int stt = start;
+                        foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="/Sys_Group/Detail?groupcode=@Uri.EscapeDataString(item.GroupCode)" class="btn btn-outline-secondary" title="Chi tiết"><i class="bi bi-eye"></i></a>
+                                        <a href="/Sys_Group/Update?groupcode=@Uri.EscapeDataString(item.GroupCode)" class="btn btn-outline-primary" title="Sửa"><i class="bi bi-pencil"></i></a>
+                                        <a href="/Sys_Group/GetSysObject?groupcode=@Uri.EscapeDataString(item.GroupCode)" class="btn btn-outline-info" title="Gán Menu - Button"><i class="bi bi-grid"></i></a>
+                                        <button type="button" class="btn btn-outline-danger" data-code="@item.GroupCode" data-name="@item.GroupName" onclick="confirmDeleteGroup(this.dataset.code, this.dataset.name)" title="Xóa"><i class="bi bi-trash"></i></button>
+                                    </div>
+                                </td>
+                                <td class="text-center">@stt</td>
+                                <td class="font-monospace">@item.MST</td>
+                                <td class="fw-semibold">@item.GroupCode</td>
+                                <td>@item.GroupName</td>
+                                <td class="text-center">
+                                    @if (item.FlagActive) { <span class="badge bg-success">Active</span> }
+                                    else { <span class="badge bg-secondary">Inactive</span> }
+                                </td>
+                            </tr>
+                            stt++;
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="mt-3 d-flex justify-content-between align-items-center">
+                <div class="small text-muted">Trang @(Model.Page + 1) / @Model.TotalPages</div>
+                <ul class="pagination pagination-sm mb-0">
+                    @for (int p = 0; p < Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="/Sys_Group?groupname=@Uri.EscapeDataString(groupname)&recordcount=@Model.PageSize&page=@p">@(p + 1)</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        }
+    </div>
+</div>
+
+<form method="post" action="/Sys_Group/Delete" id="frmDeleteGroup">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="groupcode" id="delGroupCode" />
+</form>
+
+@section Scripts {
+<script>
+    function confirmDeleteGroup(code, name) {
+        if (!confirm('Đồng ý xóa nhóm người dùng "' + name + '" (' + code + ')?')) return;
+        document.getElementById('delGroupCode').value = code;
+        document.getElementById('frmDeleteGroup').submit();
+    }
+</script>
+}

@@ -1,0 +1,119 @@
+@model ZaloCustomerPageVm
+@{
+    ViewData["Title"] = "Tra cứu Zalo Khách hàng (BindDataZaloCustomerInfo)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Tra cứu &amp; Gán ZaloUserID khách hàng
+            <small class="text-muted fw-normal fs-6">(port 1:1 BindDataZaloCustomerInfo.cshtml — ZL_User)</small>
+        </h1>
+        <div class="small text-muted">Zalo OA ID: <code>@Model.ZaloOAID</code> · Tìm thấy @Model.Users.Count tài khoản Zalo</div>
+    </div>
+    <a href="/Customer" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Về Mst_Customer</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Mst_Customer/BindDataZaloCustomerInfo" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <input type="text" name="txtSearch" value="@Model.TxtSearch" class="form-control form-control-sm" placeholder="Tìm Họ tên Zalo, SĐT hoặc ZaloUserID..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Tìm Zalo User</button>
+                <a href="/Mst_Customer/BindDataZaloCustomerInfo" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-7">
+        <form method="post" action="/Mst_Customer/BindZaloUserId" class="card">
+            @Html.AntiForgeryToken()
+            <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-semibold small">Danh sách người dùng Zalo OA</span>
+                <div class="d-flex align-items-center gap-2">
+                    <select name="customerCode" class="form-select form-select-sm" style="width:220px" required>
+                        <option value="">-- Chọn khách hàng gắn Zalo --</option>
+                        @foreach (var c in Model.Customers)
+                        {
+                            <option value="@c.CustomerCode">@c.CustomerCode — @c.CustomerName @(string.IsNullOrEmpty(c.ZaloUserID) ? "" : $"[{c.ZaloUserID}]")</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-primary">Chọn &amp; Gắn</button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <table id="dynamic-table-thead" class="table table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:45px" class="text-center">Chọn</th>
+                            <th>Họ Tên (display_name)</th>
+                            <th>Số điện thoại</th>
+                            <th>ZaloUserID (user_id)</th>
+                            <th>KH đã gán</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-tbodyID">
+                        @if (Model.Users.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Không tìm thấy kết quả!</td></tr>
+                        }
+                        else
+                        {
+                            int i = 1;
+                            foreach (var item in Model.Users)
+                            {
+                                <tr>
+                                    <td class="text-center">
+                                        <input type="radio" class="form-check-input" name="zaloUserId" id="ckb-zaloidcus_@i" value="@item.user_id" required />
+                                    </td>
+                                    <td class="fw-semibold">@item.display_name</td>
+                                    <td class="small">@item.PhoneNo</td>
+                                    <td class="font-monospace small">@item.user_id</td>
+                                    <td class="font-monospace small text-muted">@item.CustomerCodeSys</td>
+                                </tr>
+                                i++;
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header bg-light fw-semibold small">Thêm / Cập nhật Zalo User (ZL_User)</div>
+            <div class="card-body">
+                <form method="post" action="/Mst_Customer/UpsertZaloUser" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">ZaloUserID (user_id) *</label>
+                        <input type="text" name="user_id" class="form-control form-control-sm" required placeholder="zl_8490999888" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Họ tên hiển thị (display_name) *</label>
+                        <input type="text" name="display_name" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Số điện thoại</label>
+                        <input type="text" name="PhoneNo" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Giới tính</label>
+                        <select name="user_gender" class="form-select form-select-sm">
+                            <option value="1">Nam</option>
+                            <option value="2">Nữ</option>
+                        </select>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-save me-1"></i>Lưu ZL_User</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

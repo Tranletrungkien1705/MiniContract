@@ -299,7 +299,7 @@ public class Wave8FinalTests
 
             Assert.False(res.ok);
             Assert.Null(res.data);
-            Assert.Contains("ErridQContract.Mst_ContractType_CheckDB_OrganExist", res.msg);
+            Assert.Contains("ErridnQContract.Mst_ContractType_CheckDB_OrganExist", res.msg);
         }
     }
 
@@ -313,7 +313,7 @@ public class Wave8FinalTests
             var res = await ctSvc.DeleteAsync(inUseTypeId);
 
             Assert.False(res.ok);
-            Assert.Contains("ErridQContract.Mst_ContractType_Delete_ContractTypeUsed", res.msg);
+            Assert.Contains("ErridnQContract.Mst_ContractType_Delete_ContractTypeUsed", res.msg);
         }
     }
 }

@@ -1,0 +1,212 @@
+@model ContractTemplatePageVm
+@{
+    ViewData["Title"] = "Kho mẫu ô ký & tham số PDF (Contract_Contract/Template)";
+    var tmplSelected = "==selected==";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Kho mẫu chữ ký &amp; tham số PDF hợp đồng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Template.cshtml — UserSignatureTemplate + Mst_ParamContractElement)</small>
+        </h1>
+        <div class="small text-muted">Cung cấp 14 template DOM (<code>tmpl_pos_item</code>, <code>tmpl_sig_item</code>, <code>tmpl_pdf_pos_item_*</code>) và quản lý mẫu chữ ký cá nhân / tham số</div>
+    </div>
+    <a href="/Contract" class="btn btn-sm btn-outline-secondary">Danh sách HĐ</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Thêm / Cập nhật mẫu chữ ký cá nhân</div>
+            <div class="card-body">
+                <form method="post" action="/Contract_Contract/Template/SaveSignature" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mã mẫu (TemplateCode)</label>
+                        <input type="text" name="TemplateCode" class="form-control form-control-sm" placeholder="Để trống tự sinh" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Loại chữ ký</label>
+                        <select name="ElementType" class="form-select form-select-sm">
+                            <option value="ELECTRONIC">ELECTRONIC (Ký điện tử)</option>
+                            <option value="DIGITAL">DIGITAL (Ký số CKS)</option>
+                            <option value="SHORT">SHORT (Ký nháy)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Họ tên hiển thị *</label>
+                        <input type="text" name="FullName" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Chức vụ</label>
+                        <input type="text" name="Position" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Đơn vị công tác</label>
+                        <input type="text" name="WorkUnit" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Email</label>
+                        <input type="email" name="Email" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="TplFlagDefault" name="FlagDefault" value="true" />
+                            <input type="hidden" name="FlagDefault" value="false" />
+                            <label class="form-check-label small" for="TplFlagDefault">Mặc định</label>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="TplFlagActive" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="TplFlagActive">Hoạt động</label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Lưu mẫu chữ ký</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Thêm / Cập nhật tham số PDF (Mst_ParamContractElement)</div>
+            <div class="card-body">
+                <form method="post" action="/Contract_Contract/Template/SaveParam" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mã tham số *</label>
+                        <input type="text" name="ParamContractCode" class="form-control form-control-sm" required placeholder="VD: 2_ADDRESS" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Tên cột hệ thống *</label>
+                        <input type="text" name="ParamContractName" class="form-control form-control-sm" required placeholder="CustomerAddress" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Kiểu tham số</label>
+                        <select name="ParamContractType" class="form-select form-select-sm">
+                            <option value="TEXT">TEXT</option>
+                            <option value="DATE">DATE</option>
+                            <option value="NUMBER">NUMBER</option>
+                            <option value="CONTRACTNO">CONTRACTNO</option>
+                            <option value="CONTRACTDATE">CONTRACTDATE</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mô tả</label>
+                        <input type="text" name="ParamContractDes" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="ParamFlagActive" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="ParamFlagActive">Hoạt động</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-sm btn-outline-primary w-100">Lưu tham số PDF</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Danh sách mẫu chữ ký (@Model.SignatureTemplates.Count)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr><th>Mã mẫu</th><th>Loại</th><th>Họ tên / Chức vụ</th><th>Đơn vị / Email</th><th>Xóa</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model.SignatureTemplates)
+                        {
+                            <tr>
+                                <td class="font-monospace small">@s.TemplateCode</td>
+                                <td><span class="badge bg-info text-dark">@s.ElementType</span></td>
+                                <td class="small fw-semibold">@s.FullName<br /><span class="text-muted">@s.Position</span></td>
+                                <td class="small">@s.WorkUnit<br /><span class="text-muted">@s.Email</span></td>
+                                <td class="text-center">
+                                    <form method="post" action="/Contract_Contract/Template/DeleteSignature" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="templateCode" value="@s.TemplateCode" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Danh mục tham số ô PDF (@Model.ParamElements.Count)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr><th>Code</th><th>Name</th><th>Type</th><th>Mô tả</th><th>Active</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.ParamElements)
+                        {
+                            <tr>
+                                <td class="font-monospace small">@p.ParamContractCode</td>
+                                <td class="small">@p.ParamContractName</td>
+                                <td class="small">@p.ParamContractType</td>
+                                <td class="small">@p.ParamContractDes</td>
+                                <td><span class="badge @(p.FlagActive ? "bg-success" : "bg-secondary")">@(p.FlagActive ? "On" : "Off")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 14 Template HTML chuẩn V10 Contract_Contract/Template.cshtml (0 inline onclick) -->
+<script type="text/template" id="tmpl_pos_item">
+    <div class="pos-item"><strong class="page-num">Trang 1</strong><span class="tag sig-type-ui">Ký điện tử</span><a class="remove" href="javascript:void(0)">×</a></div>
+</script>
+<script type="text/template" id="tmpl_sig_item">
+    <div class="sig-item"><a class="remove" href="javascript:void(0)">×</a><div class="detail"></div></div>
+</script>
+<script type="text/template" id="tmpl_sig_html">
+    <table border="0" style="font-size:1em;width:100%;line-height:1.2em;"><tr><td class="td-img" width="40%"></td><td class="td-info" width="60%"><div class="info-sign"></div><div class="info-sign-fullname"></div><div class="info-sign-position"></div><div class="info-sign-workunit"></div><div class="info-sign-email"></div></td></tr></table>
+</script>
+<script type="text/template" id="tmpl_sig_item_info_SignByCode_option">
+    <option value="==UserCodeSysSign==" @tmplSelected partycode="==PartyCode==" role="==role==" email="==Email==" flaglpd="==FlagLPD==">==UserNameSign==</option>
+</script>
+<script type="text/template" id="tmpl_param_contract_code_item_info_options">
+    <option value="==ParamContractCode==" @tmplSelected paramtype="==ParamContractType==" paramname="==ParamContractName==">==ParamContractDes==</option>
+</script>
+<script type="text/template" id="tmpl_signature-item">
+    <div class="row signature-item"><div class="col-1"><input type="hidden" class="signature-item-id" /><input type="radio" name="signature" value="" /></div><div class="col-4 signature-main"></div><div class="col-5 signature-info"><div class="signature-info-fullname"></div><div class="signature-info-position"></div><div class="signature-info-workunit"></div><div class="signature-info-email"></div></div><div class="col-2"><button type="button" class="btn-edit-sig btn-sign-temp-update" data-action="edit-sig"></button></div></div>
+</script>
+<script type="text/template" id="tmpl_pdf_pos_item"><div class="sig-item" elementid="==ElementID=="><div class="detail"></div></div></script>
+<script type="text/template" id="tmpl_pdf_pos_item_signed"><div class="sig-item" elementid="==ElementID=="><div class="detail"></div></div></script>
+<script type="text/template" id="tmpl_pdf_pos_item_param"><div class="sig-item-detail-param"><p>==Text==</p></div></script>
+<script type="text/template" id="tmpl_pdf_pos_item_sig_signed"><div class="sig-item" elementid="==ElementID=="><div class="detail"></div></div></script>
+<script type="text/template" id="tmpl_pdf_pos_item_sig_signed_digital"><div class="sig-item" elementid="==ElementID=="><div class="detail"></div></div></script>
+<script type="text/template" id="tmpl_pdf_pos_item_sig_signed_short"><div class="sig-item" elementid="==ElementID=="><div class="detail"></div></div></script>
+<script type="text/template" id="tmpl_pdf_pos_item_sig_unsigned"><div class="sig-item-detail-unsigned"><div class="signer">==signer==</div><div class="desc">==sigType==</div></div></script>
+<script type="text/template" id="tmpl_pdf_pos_item_sig"><div class="td-text-content"><div class="info-sign-fullname"></div><div class="sign-by"></div></div></script>
+
+@section Scripts {
+<script>
+(function () {
+    document.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.btn-sign-temp-update') : null;
+        if (!btn) return;
+        ev.preventDefault();
+        if (typeof window.OpenFormEditSign === 'function') {
+            window.OpenFormEditSign(ev);
+        }
+    });
+})();
+</script>
+}

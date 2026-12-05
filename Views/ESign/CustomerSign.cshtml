@@ -1,0 +1,132 @@
+@model CustomerSigningVm
+@{
+    ViewData["Title"] = "Cổng ký hợp đồng đối tác (ESign/CustomerSign)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Cổng ký điện tử dành cho Đối tác
+            <small class="text-muted fw-normal fs-6">(port 1:1 CustomerSign.cshtml — SigningModel)</small>
+        </h1>
+        <div class="small text-muted">Hợp đồng: <strong>@Model.ContractTitle</strong> (<code>@Model.ContractCode</code>)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/ESign/ShowModalPopupPartySign_QRCode?contractcode=@Model.ContractCode" class="btn btn-sm btn-outline-primary">Xác thực OTP / QR</a>
+        <a href="/Contract" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Danh sách HĐ</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-md-7">
+            <div class="card mb-3">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold small">Thông tin hợp đồng &amp; vị trí ký (@Model.ContractElementList.Count)</span>
+                    <span class="badge @(Model.Status == Wave3SigningStatus.Pending ? "bg-warning text-dark" : Model.Status == Wave3SigningStatus.Signed || Model.Status == Wave3SigningStatus.Finished ? "bg-success" : "bg-secondary")">
+                        @Model.Status
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 small mb-3">
+                        <div class="col-md-6"><strong>Số HĐ:</strong> @Model.ContractNo</div>
+                        <div class="col-md-6"><strong>Mã HĐ:</strong> <code>@Model.ContractCode</code></div>
+                        <div class="col-md-6"><strong>Bên ký:</strong> @Model.UserNameSign (@Model.PartyCode)</div>
+                        <div class="col-md-6"><strong>Email / SĐT:</strong> @Model.UserEmailSign @Model.UserPhoneSign</div>
+                        <div class="col-md-6"><strong>Yêu cầu OTP:</strong> @(Model.CheckOTP ? "Có (ELECTRONIC)" : "Không")</div>
+                        <div class="col-md-6"><strong>File HĐ:</strong> <a href="@Model.FileUrl">Xem tài liệu</a></div>
+                    </div>
+
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ElementID</th>
+                                <th>PartyCode</th>
+                                <th>Loại ký</th>
+                                <th>Trang</th>
+                                <th>Trạng thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.ContractElementList.Count == 0)
+                            {
+                                <tr><td colspan="5" class="text-center text-muted py-3">Chưa thiết lập ô ký chi tiết; ký xác nhận toàn văn bản.</td></tr>
+                            }
+                            else
+                            {
+                                foreach (var el in Model.ContractElementList)
+                                {
+                                    <tr>
+                                        <td class="font-monospace small">@el.ElementId</td>
+                                        <td class="small">@el.PartyCode</td>
+                                        <td class="small">@el.ElementType</td>
+                                        <td class="text-center">@el.PageIdx</td>
+                                        <td><span class="badge @(el.ElementSignStatus == "CONFIRMED" ? "bg-success" : "bg-warning text-dark")">@el.ElementSignStatus</span></td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card">
+                <div class="card-header bg-light fw-semibold small">Thực hiện ký hợp đồng</div>
+                <div class="card-body">
+                    @if (Model.Status == Wave3SigningStatus.Pending)
+                    {
+                        <form method="post" action="/ESign/CustomerSign" class="row g-2 mb-3">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="UserToken" value="@Model.UserToken" />
+                            <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">Hình thức ký</label>
+                                <select name="SignType" class="form-select form-select-sm">
+                                    <option value="ELECTRONIC">Ký điện tử (OTP)</option>
+                                    <option value="USBTOKEN">Ký số USB Token</option>
+                                    <option value="SERVER">Ký số Server</option>
+                                </select>
+                            </div>
+                            @if (Model.CheckOTP)
+                            {
+                                <div class="col-12">
+                                    <label class="form-label small fw-semibold">Mã OTP xác thực <span class="text-danger">*</span></label>
+                                    <input type="text" name="OtpCode" class="form-control form-control-sm" placeholder="Nhập mã OTP (VD: @(Model.LatestOtp?.OtpCode ?? "A1B2C3"))" required />
+                                </div>
+                            }
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold">Lý do ký</label>
+                                <input type="text" name="SigningReason" class="form-control form-control-sm" value="Đồng ý nội dung hợp đồng" />
+                            </div>
+                            <div class="col-12 mt-2">
+                                <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-pen-fill me-1"></i>Hoàn thành ký hợp đồng</button>
+                            </div>
+                        </form>
+
+                        <form method="post" action="/ESign/ShowModalPopupPartySign_QRCode">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
+                            <input type="hidden" name="UserCodeSign" value="@Model.UserCodeSysSign" />
+                            <input type="hidden" name="PartyCode" value="@Model.PartyCode" />
+                            <input type="hidden" name="ChannelType" value="EMAIL" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Gửi lại mã OTP mới</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info mb-0 small">
+                            Trạng thái hiện tại: <strong>@Model.Status</strong>.
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}

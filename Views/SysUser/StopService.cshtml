@@ -1,0 +1,147 @@
+@model StopServicePageVm
+@{
+    ViewData["Title"] = "Ngừng sử dụng dịch vụ (StopService)";
+    var selectedReason = Model.CurrentDraft?.ServiceStopReason ?? "1";
+    var selectedDetails = Model.CurrentDraft?.ServiceStopDetails ?? "";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Ngừng sử dụng dịch vụ
+            <small class="text-muted fw-normal fs-6">(port 1:1 StopService.cshtml — Sys_User)</small>
+        </h1>
+        <div class="small text-muted">Lập và gửi yêu cầu ngừng dịch vụ cho tài khoản người dùng (bắt buộc nhập chi tiết khi chọn lý do 4)</div>
+    </div>
+    <a href="/User" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Về Sys_User</a>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-light fw-semibold small">Thông tin yêu cầu ngừng dịch vụ</div>
+            <div class="card-body">
+                <form method="post" id="frmStopService" action="/Sys_User/StopService/Submit">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="StopUserCode">Tài khoản người dùng <span class="text-danger">*</span></label>
+                        <select name="UserCode" id="StopUserCode" class="form-select form-select-sm" required>
+                            @foreach (var u in Model.Users)
+                            {
+                                <option value="@u.UserCode" selected="@(string.Equals(u.UserCode, Model.SelectedUserCode, StringComparison.OrdinalIgnoreCase))">
+                                    @u.UserCode — @u.UserName (@(u.FlagActive ? "Active" : "Stopped"))
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Lý do ngừng dịch vụ <span class="text-danger">*</span></label>
+                        @foreach (var kv in Model.ReasonCatalog)
+                        {
+                            <div class="form-check mb-1">
+                                <input class="form-check-input stop-reason-radio" type="radio" name="ServiceStopReason" id="reason_@kv.Key" value="@kv.Key" checked="@(selectedReason == kv.Key)" />
+                                <label class="form-check-label small" for="reason_@kv.Key"><strong>@kv.Key.</strong> @kv.Value</label>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="ServiceStopDetails">
+                            Chi tiết lý do <span id="reqDetailsBadge" class="text-danger @(selectedReason == "4" ? "" : "d-none")">* (bắt buộc với lý do 4)</span>
+                        </label>
+                        <textarea name="ServiceStopDetails" id="ServiceStopDetails" rows="3" class="form-control form-control-sm" placeholder="Nhập mô tả chi tiết lý do ngừng dịch vụ...">@selectedDetails</textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="StopRemark">Ghi chú bổ sung</label>
+                        <input type="text" name="Remark" id="StopRemark" value="@(Model.CurrentDraft?.Remark)" class="form-control form-control-sm" />
+                    </div>
+
+                    <div id="stopServiceErr" class="alert alert-danger py-2 small d-none"></div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" formaction="/Sys_User/StopService/SaveDraft" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-save me-1"></i>Lưu nháp
+                        </button>
+                        <button type="submit" formaction="/Sys_User/StopService/Submit" class="btn btn-sm btn-danger">
+                            <i class="bi bi-slash-circle me-1"></i>Ký &amp; Ngừng dịch vụ
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-light fw-semibold small">Lịch sử yêu cầu ngừng dịch vụ (@Model.Requests.Count)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>UserCode</th>
+                            <th>Lý do</th>
+                            <th>Chi tiết</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Requests.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-4">Chưa có yêu cầu ngừng dịch vụ.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var r in Model.Requests)
+                            {
+                                var label = Model.ReasonCatalog.TryGetValue(r.ServiceStopReason, out var txt) ? txt : r.ServiceStopReason;
+                                <tr>
+                                    <td class="font-monospace small">@r.UserCode</td>
+                                    <td class="small">[@r.ServiceStopReason] @label</td>
+                                    <td class="small">@r.ServiceStopDetails</td>
+                                    <td><span class="badge @(r.RequestStatus == "SUBMITTED" ? "bg-danger" : "bg-secondary")">@r.RequestStatus</span></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var frm = document.getElementById('frmStopService');
+    var err = document.getElementById('stopServiceErr');
+    var badge = document.getElementById('reqDetailsBadge');
+    var details = document.getElementById('ServiceStopDetails');
+
+    function currentReason() {
+        var checked = document.querySelector('.stop-reason-radio:checked');
+        return checked ? checked.value : '';
+    }
+
+    document.querySelectorAll('.stop-reason-radio').forEach(function (r) {
+        r.addEventListener('change', function () {
+            if (currentReason() === '4') badge.classList.remove('d-none');
+            else badge.classList.add('d-none');
+        });
+    });
+
+    if (frm) {
+        frm.addEventListener('submit', function (e) {
+            var r = currentReason();
+            var d = (details.value || '').trim();
+            if (r === '4' && !d) {
+                e.preventDefault();
+                err.textContent = 'Khi chọn lý do 4 (Lý do khác), bắt buộc nhập chi tiết lý do.';
+                err.classList.remove('d-none');
+            }
+        });
+    }
+})();
+</script>
+}

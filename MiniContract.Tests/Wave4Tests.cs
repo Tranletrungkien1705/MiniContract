@@ -347,7 +347,7 @@ public class Wave4Tests
             var inUseType = await db.ContractTypes.FirstAsync(t => db.Contracts.Any(c => c.TypeId == t.Id));
             var delInUse = await ctSvc.DeleteAsync(inUseType.Id);
             Assert.False(delInUse.ok);
-            Assert.Contains("ErridQContract.Mst_ContractType_Delete_ContractTypeUsed", delInUse.msg);
+            Assert.Contains("ErridnQContract.Mst_ContractType_Delete_ContractTypeUsed", delInUse.msg);
 
             // Case dương: Xóa loại HĐ chưa dùng → thành công
             var delOk = await ctSvc.DeleteAsync(cr.data.Id);

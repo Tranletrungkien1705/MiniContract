@@ -1,0 +1,122 @@
+@model SysAccessDetailVm
+@{
+    ViewData["Title"] = "Chi tiết Nhóm quyền theo Object (Sys_Access)";
+    var keyword = ViewBag.Keyword as string ?? "";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Chi tiết Nhóm người dùng theo Menu / Chức năng
+            <small class="text-muted fw-normal fs-6">(port 1:1 ShowDetailData.cshtml — Sys_Access)</small>
+        </h1>
+        <div class="small text-muted">
+            Đối tượng đang chọn: <code>@Model.ObjectCode</code>
+            @if (Model.SelectedObject != null) { <text>— @Model.SelectedObject.ObjectName (@Model.SelectedObject.ObjectType)</text> }
+        </div>
+    </div>
+    <a href="/Sys_Access" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Về Sys_Access</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Sys_Access/ShowDetailData" class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <select name="objectcode" class="form-select form-select-sm">
+                    @foreach (var obj in Model.AllObjects)
+                    {
+                        <option value="@obj.ObjectCode" selected="@(obj.ObjectCode == Model.ObjectCode)">[@obj.ObjectType] @obj.ObjectCode — @obj.ObjectName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <input type="text" name="keyword" value="@keyword" class="form-control form-control-sm" placeholder="Lọc theo mã nhóm..." />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Xem chi tiết</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-light fw-semibold small">Nhóm người dùng đang có quyền (@Model.Accesses.Count)</div>
+            <div class="card-body p-0">
+                <table id="dynamic-table1" class="table table-striped table-bordered table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mã nhóm người dùng (GroupCode)</th>
+                            <th>ObjectCode</th>
+                            <th>Cập nhật</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyDtlID">
+                        @if (Model.Accesses.Count == 0)
+                        {
+                            <tr><td colspan="3" class="text-center text-muted py-3">Chưa có nhóm nào được gán.</td></tr>
+                        }
+                        else
+                        {
+                            foreach (var item in Model.Accesses)
+                            {
+                                <tr>
+                                    <td class="fw-semibold font-monospace">@item.GroupCode</td>
+                                    <td class="font-monospace small">@item.ObjectCode</td>
+                                    <td class="small text-muted">@item.LogLUDTimeUTC?.ToString("dd/MM/yyyy HH:mm") (@item.LogLUBy)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <form method="post" action="/Sys_Access/SaveGroupsForObject" class="card">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="objectCode" value="@Model.ObjectCode" />
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">Gán / Bỏ gán nhóm cho <code>@Model.ObjectCode</code></span>
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu phân quyền</button>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:45px" class="text-center"><input type="checkbox" id="chkAllSysAccessGroups" class="form-check-input" /></th>
+                            <th>Mã nhóm</th>
+                            <th>Tên nhóm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in Model.AllGroups)
+                        {
+                            var isChecked = Model.AssignedGroupCodes.Contains(g.GroupCode);
+                            <tr>
+                                <td class="text-center">
+                                    <input type="hidden" name="visibleGroupCodes" value="@g.GroupCode" />
+                                    <input type="checkbox" name="groupCodes" value="@g.GroupCode" class="form-check-input chk-access-grp" checked="@isChecked" />
+                                </td>
+                                <td class="fw-semibold font-monospace">@g.GroupCode</td>
+                                <td>@g.GroupName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+var chkAll = document.getElementById('chkAllSysAccessGroups');
+if (chkAll) {
+    chkAll.addEventListener('change', function () {
+        document.querySelectorAll('.chk-access-grp').forEach(function (el) { el.checked = chkAll.checked; });
+    });
+}
+</script>
+}
