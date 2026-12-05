@@ -728,6 +728,7 @@ public class Customer : IOrgOwned
     public string? ContactEmail { get; set; }                   // Email liên hệ
     public string? Fax { get; set; }                            // Fax
     public string? Facebook { get; set; }                       // Facebook
+    public string? ZaloUserID { get; set; }                     // ZaloUserID liên kết (BindDataZaloCustomerInfo)
     public string? InvoiceCustomerName { get; set; }            // Người mua hàng
     public string? InvoiceCustomerAddress { get; set; }         // Địa chỉ nhận HĐ
     public string? InvoiceOrgName { get; set; }                 // Tên tổ chức nhận HĐ

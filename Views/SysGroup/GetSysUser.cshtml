@@ -69,6 +69,7 @@
                         var isChecked = Model.AssignedUserCodes.Contains(u.UserCode);
                         <tr>
                             <td class="text-center">
+                                <input type="hidden" name="visibleUserCodes" value="@u.UserCode" />
                                 <input type="checkbox" name="userCodes" value="@u.UserCode" class="form-check-input chk-user-in-grp" checked="@isChecked" />
                             </td>
                             <td class="fw-semibold font-monospace">@u.UserCode</td>

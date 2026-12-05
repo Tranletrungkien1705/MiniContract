@@ -118,6 +118,7 @@ public static class Seeder
         await MigratePostgresAsync(db);
         await TurboBSeeder.MigrateAsync(db);
         await TurboBWave2Seeder.MigrateAsync(db);
+        await TurboBWave3Seeder.MigrateAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
@@ -272,6 +273,7 @@ public static class Seeder
         await SeedWave3Async(db);
         await TurboBSeeder.SeedAsync(db);
         await TurboBWave2Seeder.SeedAsync(db);
+        await TurboBWave3Seeder.SeedAsync(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)

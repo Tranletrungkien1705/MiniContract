@@ -20,6 +20,7 @@
     <form method="post" action="/Mst_Channel/ZaloDisconnect" id="frmZaloDisconnect">@Html.AntiForgeryToken()</form>
     @Html.Raw("<form method=\"post\" action=\"/Mst_Channel/Save\">")
     @Html.AntiForgeryToken()
+    <input type="hidden" name="scope" value="ZALO" />
 }
 else
 {

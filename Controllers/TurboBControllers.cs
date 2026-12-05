@@ -37,12 +37,19 @@ public class MstChannelController(ITurboBService svc) : Controller
     }
 
     [HttpPost("/Mst_Channel/Save"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Save(ChannelSaveInput input)
+    public async Task<IActionResult> Save(ChannelSaveInput input, string? scope = null)
     {
         input.Actor = "web";
-        var (ok, msg, _) = await svc.SaveChannelsAsync(input, partial: false, validateSelectedForms: true);
+        var normScope = (scope ?? "").Trim().ToUpperInvariant();
+        var (ok, msg, _) = await svc.SaveChannelsAsync(input, partial: !string.IsNullOrEmpty(normScope), validateSelectedForms: true, scope: normScope);
         TempData[ok ? "Success" : "Error"] = msg;
-        return RedirectToAction(nameof(Index));
+        return normScope switch
+        {
+            "EMAIL" => RedirectToAction(nameof(BindDataMst_ChannelEmail)),
+            "SMS" => RedirectToAction(nameof(BindDataMst_ChannelSMS)),
+            "ZALO" => RedirectToAction(nameof(BindDataMst_ChannelZalo)),
+            _ => RedirectToAction(nameof(Index))
+        };
     }
 
     [HttpPost("/Mst_Channel/ZaloConnect"), ValidateAntiForgeryToken]

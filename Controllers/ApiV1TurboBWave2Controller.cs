@@ -15,6 +15,11 @@ namespace MiniContract.Controllers;
 [Produces("application/json")]
 public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBase
 {
+    private IActionResult FailNotFoundOrBadRequest(string msg)
+        => msg.StartsWith("Không tìm thấy", StringComparison.OrdinalIgnoreCase)
+            ? NotFound(new { error = msg })
+            : BadRequest(new { error = msg });
+
     // ── 1: LoadMst_ContractType ─────────────────────────────────────────
     [HttpGet("loaddata/contract-types")]
     public async Task<IActionResult> ListContractTypes([FromQuery] string? q, [FromQuery] bool? flagActive, [FromQuery] int page = 0, [FromQuery] int pageSize = 20)
@@ -44,14 +49,14 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateContractTypeAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectContractType(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectContractType(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("loaddata/contract-types/{code}")]
     public async Task<IActionResult> DeleteContractType(string code)
     {
         var (ok, msg) = await svc.DeleteContractTypeAsync(code);
-        return ok ? Ok(new { ok, msg }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 2: LoadMst_Province ─────────────────────────────────────────────
@@ -122,14 +127,14 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateDistrictAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectDistrict(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectDistrict(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("loaddata/districts/{code}")]
     public async Task<IActionResult> DeleteDistrict(string code)
     {
         var (ok, msg) = await svc.DeleteDistrictAsync(code);
-        return ok ? Ok(new { ok, msg }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 4: LoadMst_Ward ─────────────────────────────────────────────────
@@ -161,14 +166,14 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateWardAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectWard(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectWard(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("loaddata/wards/{code}")]
     public async Task<IActionResult> DeleteWard(string code)
     {
         var (ok, msg) = await svc.DeleteWardAsync(code);
-        return ok ? Ok(new { ok, msg }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 5: LoadMst_Area ─────────────────────────────────────────────────
@@ -200,14 +205,14 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateAreaAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectArea(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectArea(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("loaddata/areas/{code}")]
     public async Task<IActionResult> DeleteArea(string code)
     {
         var (ok, msg) = await svc.DeleteAreaAsync(code);
-        return ok ? Ok(new { ok, msg }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 6: LoadMst_Customer ─────────────────────────────────────────────
@@ -267,14 +272,14 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateCustomerGroupAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectCustomerGroup(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectCustomerGroup(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("loaddata/customer-groups/{code}")]
     public async Task<IActionResult> DeleteCustomerGroup(string code)
     {
         var (ok, msg) = await svc.DeleteCustomerGroupAsync(code);
-        return ok ? Ok(new { ok, msg }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 8: LoadMst_CustomerSource ───────────────────────────────────────
@@ -306,14 +311,14 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     {
         input.Actor ??= "api";
         var (ok, msg, data) = await svc.UpdateCustomerSourceAsync(code, input);
-        return ok ? Ok(new { ok, msg, data = ProjectCustomerSource(data!) }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg, data = ProjectCustomerSource(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
     [HttpDelete("loaddata/customer-sources/{code}")]
     public async Task<IActionResult> DeleteCustomerSource(string code)
     {
         var (ok, msg) = await svc.DeleteCustomerSourceAsync(code);
-        return ok ? Ok(new { ok, msg }) : NotFound(new { error = msg });
+        return ok ? Ok(new { ok, msg }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 9: LoadMst_GovIDType ────────────────────────────────────────────
@@ -384,8 +389,8 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     [HttpPut("sys-access/objects/{objectCode}/groups")]
     public async Task<IActionResult> SaveGroupsForObject(string objectCode, [FromBody] SaveGroupsForObjectRequest req)
     {
-        var (ok, msg, data) = await svc.SaveGroupsForObjectAsync(objectCode, req.GroupCodes ?? [], req.Actor ?? "api");
-        return ok ? Ok(new { ok, msg, assignedCount = data.Count, groupCodes = data.Select(x => x.GroupCode).ToList() }) : BadRequest(new { error = msg });
+        var (ok, msg, data) = await svc.SaveGroupsForObjectAsync(objectCode, req.GroupCodes ?? [], req.Actor ?? "api", req.VisibleGroupCodes);
+        return ok ? Ok(new { ok, msg, assignedCount = data.Count, groupCodes = data.Select(x => x.GroupCode).ToList() }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 11: Sys_Group/GetSysUser ────────────────────────────────────────
@@ -413,8 +418,8 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     [HttpPut("sys-groups/{code}/users")]
     public async Task<IActionResult> SaveGroupUsers(string code, [FromBody] SaveUsersInGroupRequest req)
     {
-        var (ok, msg, data) = await svc.SaveUserInGroupAsync(code, req.UserCodes ?? [], req.MST, req.Actor ?? "api");
-        return ok ? Ok(new { ok, msg, assignedCount = data.Count, userCodes = data.Select(x => x.UserCode).ToList() }) : BadRequest(new { error = msg });
+        var (ok, msg, data) = await svc.SaveUserInGroupAsync(code, req.UserCodes ?? [], req.MST, req.Actor ?? "api", req.VisibleUserCodes);
+        return ok ? Ok(new { ok, msg, assignedCount = data.Count, userCodes = data.Select(x => x.UserCode).ToList() }) : FailNotFoundOrBadRequest(msg);
     }
 
     // ── 12: Map_UserInNotifyType ────────────────────────────────────────
@@ -564,6 +569,6 @@ public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBas
     };
 }
 
-public record SaveGroupsForObjectRequest(List<string>? GroupCodes, string? Actor);
-public record SaveUsersInGroupRequest(List<string>? UserCodes, string? MST, string? Actor);
+public record SaveGroupsForObjectRequest(List<string>? GroupCodes, string? Actor, List<string>? VisibleGroupCodes = null);
+public record SaveUsersInGroupRequest(List<string>? UserCodes, string? MST, string? Actor, List<string>? VisibleUserCodes = null);
 public record SaveNotifyMatrixRequest(List<NotifyMapCellInput>? Cells, string? Actor);

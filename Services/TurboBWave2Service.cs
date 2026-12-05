@@ -273,11 +273,11 @@ public interface ITurboBWave2Service
 
     // 10. Sys_Access/ShowDetailData
     Task<SysAccessDetailVm> GetSysAccessDetailDataAsync(string? objectCode, string? keyword = null);
-    Task<(bool ok, string msg, List<SysAccess> data)> SaveGroupsForObjectAsync(string objectCode, List<string> groupCodes, string actor);
+    Task<(bool ok, string msg, List<SysAccess> data)> SaveGroupsForObjectAsync(string objectCode, List<string> groupCodes, string actor, List<string>? visibleGroupCodes = null);
 
     // 11. Sys_Group/GetSysUser
     Task<SysGroupUsersVm> GetSysGroupUsersAsync(string? groupCode, string? keyword = null);
-    Task<(bool ok, string msg, List<SysUserInGroup> data)> SaveUserInGroupAsync(string groupCode, List<string> userCodes, string? mst, string actor);
+    Task<(bool ok, string msg, List<SysUserInGroup> data)> SaveUserInGroupAsync(string groupCode, List<string> userCodes, string? mst, string actor, List<string>? visibleUserCodes = null);
 
     // 12. Map_UserInNotifyType/BindDataMap_UserInNotifyType
     Task<NotifyMatrixVm> GetNotifyMatrixAsync(string? keyword, string? mst);
@@ -368,6 +368,8 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         var k = NormCode(code);
         var row = await db.ContractTypes.FirstOrDefaultAsync(x => x.Code != null && x.Code == k);
         if (row == null) return (false, $"Không tìm thấy loại hợp đồng '{code}'.");
+        if (await db.Contracts.AnyAsync(c => c.TypeId == row.Id || (c.TContractCode != null && c.TContractCode == k)))
+            return (false, $"Mst_ContractType_Delete_ContractTypeUsed: Không thể xóa loại hợp đồng '{k}' vì đang được sử dụng trong hợp đồng.");
         db.ContractTypes.Remove(row);
         await db.SaveChangesAsync();
         return (true, $"Đã xóa loại hợp đồng '{k}'.");
@@ -476,6 +478,9 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             return (false, "Mã Quận/Huyện, Mã Tỉnh/TP và Tên Quận/Huyện là bắt buộc.", null);
         if (await db.DistrictMasters.AnyAsync(x => x.DistrictCode == code))
             return (false, $"Mã Quận/Huyện '{code}' đã tồn tại.", null);
+        var provRow = await db.ProvinceMasters.AsNoTracking().FirstOrDefaultAsync(x => x.ProvinceCode == prov && x.FlagActive);
+        if (provRow == null)
+            return (false, $"Mã Tỉnh/TP '{prov}' không tồn tại hoặc đang ngừng hoạt động.", null);
 
         var row = new DistrictMaster
         {
@@ -496,7 +501,14 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         var k = NormCode(code);
         var row = await db.DistrictMasters.FirstOrDefaultAsync(x => x.DistrictCode == k);
         if (row == null) return (false, $"Không tìm thấy Quận/Huyện '{code}'.", null);
-        if (input.ProvinceCode != null) row.ProvinceCode = NormCode(input.ProvinceCode);
+        if (input.ProvinceCode != null)
+        {
+            var prov = NormCode(input.ProvinceCode);
+            var provRow = await db.ProvinceMasters.AsNoTracking().FirstOrDefaultAsync(x => x.ProvinceCode == prov && x.FlagActive);
+            if (provRow == null)
+                return (false, $"Mã Tỉnh/TP '{prov}' không tồn tại hoặc đang ngừng hoạt động.", null);
+            row.ProvinceCode = prov;
+        }
         if (input.DistrictName != null) row.DistrictName = input.DistrictName.Trim();
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
         row.LogLUDTimeUTC = DateTime.UtcNow;
@@ -557,6 +569,11 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             return (false, "Mã Phường/Xã, Mã Tỉnh/TP, Mã Quận/Huyện và Tên Phường/Xã là bắt buộc.", null);
         if (await db.WardMasters.AnyAsync(x => x.WardCode == code))
             return (false, $"Mã Phường/Xã '{code}' đã tồn tại.", null);
+        if (!await db.ProvinceMasters.AsNoTracking().AnyAsync(x => x.ProvinceCode == prov && x.FlagActive))
+            return (false, $"Mã Tỉnh/TP '{prov}' không tồn tại hoặc đang ngừng hoạt động.", null);
+        var distRow = await db.DistrictMasters.AsNoTracking().FirstOrDefaultAsync(x => x.DistrictCode == dist && x.FlagActive);
+        if (distRow == null || !string.Equals(distRow.ProvinceCode, prov, StringComparison.OrdinalIgnoreCase))
+            return (false, $"Mã Quận/Huyện '{dist}' không tồn tại hoặc không thuộc Tỉnh/TP '{prov}'.", null);
 
         var row = new WardMaster
         {
@@ -579,8 +596,18 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         var k = NormCode(code);
         var row = await db.WardMasters.FirstOrDefaultAsync(x => x.WardCode == k);
         if (row == null) return (false, $"Không tìm thấy Phường/Xã '{code}'.", null);
-        if (input.ProvinceCode != null) row.ProvinceCode = NormCode(input.ProvinceCode);
-        if (input.DistrictCode != null) row.DistrictCode = NormCode(input.DistrictCode);
+        var targetProv = input.ProvinceCode != null ? NormCode(input.ProvinceCode) : row.ProvinceCode;
+        var targetDist = input.DistrictCode != null ? NormCode(input.DistrictCode) : row.DistrictCode;
+        if (input.ProvinceCode != null || input.DistrictCode != null)
+        {
+            if (!await db.ProvinceMasters.AsNoTracking().AnyAsync(x => x.ProvinceCode == targetProv && x.FlagActive))
+                return (false, $"Mã Tỉnh/TP '{targetProv}' không tồn tại hoặc đang ngừng hoạt động.", null);
+            var distRow = await db.DistrictMasters.AsNoTracking().FirstOrDefaultAsync(x => x.DistrictCode == targetDist && x.FlagActive);
+            if (distRow == null || !string.Equals(distRow.ProvinceCode, targetProv, StringComparison.OrdinalIgnoreCase))
+                return (false, $"Mã Quận/Huyện '{targetDist}' không tồn tại hoặc không thuộc Tỉnh/TP '{targetProv}'.", null);
+            row.ProvinceCode = targetProv;
+            row.DistrictCode = targetDist;
+        }
         if (input.WardName != null) row.WardName = input.WardName.Trim();
         if (input.NetworkID != null) row.NetworkID = input.NetworkID.Trim();
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
@@ -621,13 +648,12 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
 
     public async Task<List<CustomerInArea>> GetCustomerInAreasAsync(string? customerCodeSys)
     {
-        var q = db.CustomerInAreas.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(customerCodeSys))
-        {
-            var k = customerCodeSys.Trim();
-            q = q.Where(x => x.CustomerCodeSys == k);
-        }
-        return await q.OrderBy(x => x.AreaCode).ToListAsync();
+        if (string.IsNullOrWhiteSpace(customerCodeSys)) return [];
+        var k = customerCodeSys.Trim();
+        return await db.CustomerInAreas.AsNoTracking()
+            .Where(x => x.CustomerCodeSys == k)
+            .OrderBy(x => x.AreaCode)
+            .ToListAsync();
     }
 
     public async Task<AreaMaster?> GetAreaAsync(string code)
@@ -649,12 +675,13 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         string pattern = code;
         if (parentCode != null)
         {
+            if (string.Equals(parentCode, code, StringComparison.OrdinalIgnoreCase))
+                return (false, $"Khu vực cha '{parentCode}' không thể trùng với chính '{code}'.", null);
             var parent = await db.AreaMasters.AsNoTracking().FirstOrDefaultAsync(x => x.AreaCode == parentCode);
-            if (parent != null)
-            {
-                level = parent.AreaLevel + 1;
-                pattern = string.IsNullOrWhiteSpace(parent.AreaBUPattern) ? $"{parent.AreaCode}/{code}" : $"{parent.AreaBUPattern}/{code}";
-            }
+            if (parent == null)
+                return (false, $"Mã khu vực cha '{parentCode}' không tồn tại.", null);
+            level = parent.AreaLevel + 1;
+            pattern = string.IsNullOrWhiteSpace(parent.AreaBUPattern) ? $"{parent.AreaCode}/{code}" : $"{parent.AreaBUPattern}/{code}";
         }
 
         var row = new AreaMaster
@@ -689,13 +716,30 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         if (input.AreaCodeParent != null)
         {
             var pCode = string.IsNullOrWhiteSpace(input.AreaCodeParent) ? null : NormCode(input.AreaCodeParent);
-            row.AreaCodeParent = pCode;
-            if (pCode == null) { row.AreaLevel = 0; row.AreaBUPattern = row.AreaCode; }
+            if (pCode == null)
+            {
+                row.AreaCodeParent = null;
+                row.AreaLevel = 0;
+                row.AreaBUPattern = row.AreaCode;
+            }
             else
             {
-                var parent = await db.AreaMasters.AsNoTracking().FirstOrDefaultAsync(x => x.AreaCode == pCode);
-                row.AreaLevel = (parent?.AreaLevel ?? 0) + 1;
-                row.AreaBUPattern = string.IsNullOrWhiteSpace(parent?.AreaBUPattern) ? $"{pCode}/{row.AreaCode}" : $"{parent!.AreaBUPattern}/{row.AreaCode}";
+                if (string.Equals(pCode, k, StringComparison.OrdinalIgnoreCase))
+                    return (false, $"Khu vực cha '{pCode}' không thể trùng với chính '{k}'.", null);
+                var allAreas = await db.AreaMasters.AsNoTracking().ToDictionaryAsync(x => x.AreaCode, StringComparer.OrdinalIgnoreCase);
+                if (!allAreas.TryGetValue(pCode, out var parent))
+                    return (false, $"Mã khu vực cha '{pCode}' không tồn tại.", null);
+                var cur = pCode;
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { k };
+                while (!string.IsNullOrEmpty(cur))
+                {
+                    if (!seen.Add(cur))
+                        return (false, $"Phát hiện vòng lặp phân cấp khu vực khi chọn cha '{pCode}' cho '{k}'.", null);
+                    cur = allAreas.TryGetValue(cur, out var anc) ? anc.AreaCodeParent : null;
+                }
+                row.AreaCodeParent = pCode;
+                row.AreaLevel = parent.AreaLevel + 1;
+                row.AreaBUPattern = string.IsNullOrWhiteSpace(parent.AreaBUPattern) ? $"{pCode}/{row.AreaCode}" : $"{parent.AreaBUPattern}/{row.AreaCode}";
             }
         }
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
@@ -779,12 +823,13 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         string pattern = code;
         if (parentCode != null)
         {
+            if (string.Equals(parentCode, code, StringComparison.OrdinalIgnoreCase))
+                return (false, $"Nhóm khách hàng cha '{parentCode}' không thể trùng với chính '{code}'.", null);
             var parent = await db.CustomerGroups.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerGrpCode == parentCode);
-            if (parent != null)
-            {
-                level = parent.CustomerGrpLevel + 1;
-                pattern = string.IsNullOrWhiteSpace(parent.CustomerGrpBUPattern) ? $"{parent.CustomerGrpCode}/{code}" : $"{parent.CustomerGrpBUPattern}/{code}";
-            }
+            if (parent == null)
+                return (false, $"Mã nhóm khách hàng cha '{parentCode}' không tồn tại.", null);
+            level = parent.CustomerGrpLevel + 1;
+            pattern = string.IsNullOrWhiteSpace(parent.CustomerGrpBUPattern) ? $"{parent.CustomerGrpCode}/{code}" : $"{parent.CustomerGrpBUPattern}/{code}";
         }
 
         var row = new CustomerGroup
@@ -820,13 +865,30 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         if (input.CustomerGrpCodeParent != null)
         {
             var pCode = string.IsNullOrWhiteSpace(input.CustomerGrpCodeParent) ? null : NormCode(input.CustomerGrpCodeParent);
-            row.CustomerGrpCodeParent = pCode;
-            if (pCode == null) { row.CustomerGrpLevel = 0; row.CustomerGrpBUPattern = row.CustomerGrpCode; }
+            if (pCode == null)
+            {
+                row.CustomerGrpCodeParent = null;
+                row.CustomerGrpLevel = 0;
+                row.CustomerGrpBUPattern = row.CustomerGrpCode;
+            }
             else
             {
-                var parent = await db.CustomerGroups.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerGrpCode == pCode);
-                row.CustomerGrpLevel = (parent?.CustomerGrpLevel ?? 0) + 1;
-                row.CustomerGrpBUPattern = string.IsNullOrWhiteSpace(parent?.CustomerGrpBUPattern) ? $"{pCode}/{row.CustomerGrpCode}" : $"{parent!.CustomerGrpBUPattern}/{row.CustomerGrpCode}";
+                if (string.Equals(pCode, k, StringComparison.OrdinalIgnoreCase))
+                    return (false, $"Nhóm khách hàng cha '{pCode}' không thể trùng với chính '{k}'.", null);
+                var allGroups = await db.CustomerGroups.AsNoTracking().ToDictionaryAsync(x => x.CustomerGrpCode, StringComparer.OrdinalIgnoreCase);
+                if (!allGroups.TryGetValue(pCode, out var parent))
+                    return (false, $"Mã nhóm khách hàng cha '{pCode}' không tồn tại.", null);
+                var cur = pCode;
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { k };
+                while (!string.IsNullOrEmpty(cur))
+                {
+                    if (!seen.Add(cur))
+                        return (false, $"Phát hiện vòng lặp phân cấp nhóm khách hàng khi chọn cha '{pCode}' cho '{k}'.", null);
+                    cur = allGroups.TryGetValue(cur, out var anc) ? anc.CustomerGrpCodeParent : null;
+                }
+                row.CustomerGrpCodeParent = pCode;
+                row.CustomerGrpLevel = parent.CustomerGrpLevel + 1;
+                row.CustomerGrpBUPattern = string.IsNullOrWhiteSpace(parent.CustomerGrpBUPattern) ? $"{pCode}/{row.CustomerGrpCode}" : $"{parent.CustomerGrpBUPattern}/{row.CustomerGrpCode}";
             }
         }
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
@@ -884,12 +946,13 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         string pattern = code;
         if (parentCode != null)
         {
+            if (string.Equals(parentCode, code, StringComparison.OrdinalIgnoreCase))
+                return (false, $"Nguồn khách hàng cha '{parentCode}' không thể trùng với chính '{code}'.", null);
             var parent = await db.CustomerSources.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerSourceCode == parentCode);
-            if (parent != null)
-            {
-                level = parent.CustomerSourceLevel + 1;
-                pattern = string.IsNullOrWhiteSpace(parent.CustomerSourceBUPattern) ? $"{parent.CustomerSourceCode}/{code}" : $"{parent.CustomerSourceBUPattern}/{code}";
-            }
+            if (parent == null)
+                return (false, $"Mã nguồn khách hàng cha '{parentCode}' không tồn tại.", null);
+            level = parent.CustomerSourceLevel + 1;
+            pattern = string.IsNullOrWhiteSpace(parent.CustomerSourceBUPattern) ? $"{parent.CustomerSourceCode}/{code}" : $"{parent.CustomerSourceBUPattern}/{code}";
         }
 
         var row = new CustomerSource
@@ -924,13 +987,30 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         if (input.CustomerSourceCodeParent != null)
         {
             var pCode = string.IsNullOrWhiteSpace(input.CustomerSourceCodeParent) ? null : NormCode(input.CustomerSourceCodeParent);
-            row.CustomerSourceCodeParent = pCode;
-            if (pCode == null) { row.CustomerSourceLevel = 0; row.CustomerSourceBUPattern = row.CustomerSourceCode; }
+            if (pCode == null)
+            {
+                row.CustomerSourceCodeParent = null;
+                row.CustomerSourceLevel = 0;
+                row.CustomerSourceBUPattern = row.CustomerSourceCode;
+            }
             else
             {
-                var parent = await db.CustomerSources.AsNoTracking().FirstOrDefaultAsync(x => x.CustomerSourceCode == pCode);
-                row.CustomerSourceLevel = (parent?.CustomerSourceLevel ?? 0) + 1;
-                row.CustomerSourceBUPattern = string.IsNullOrWhiteSpace(parent?.CustomerSourceBUPattern) ? $"{pCode}/{row.CustomerSourceCode}" : $"{parent!.CustomerSourceBUPattern}/{row.CustomerSourceCode}";
+                if (string.Equals(pCode, k, StringComparison.OrdinalIgnoreCase))
+                    return (false, $"Nguồn khách hàng cha '{pCode}' không thể trùng với chính '{k}'.", null);
+                var allSources = await db.CustomerSources.AsNoTracking().ToDictionaryAsync(x => x.CustomerSourceCode, StringComparer.OrdinalIgnoreCase);
+                if (!allSources.TryGetValue(pCode, out var parent))
+                    return (false, $"Mã nguồn khách hàng cha '{pCode}' không tồn tại.", null);
+                var cur = pCode;
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { k };
+                while (!string.IsNullOrEmpty(cur))
+                {
+                    if (!seen.Add(cur))
+                        return (false, $"Phát hiện vòng lặp phân cấp nguồn khách hàng khi chọn cha '{pCode}' cho '{k}'.", null);
+                    cur = allSources.TryGetValue(cur, out var anc) ? anc.CustomerSourceCodeParent : null;
+                }
+                row.CustomerSourceCodeParent = pCode;
+                row.CustomerSourceLevel = parent.CustomerSourceLevel + 1;
+                row.CustomerSourceBUPattern = string.IsNullOrWhiteSpace(parent.CustomerSourceBUPattern) ? $"{pCode}/{row.CustomerSourceCode}" : $"{parent.CustomerSourceBUPattern}/{row.CustomerSourceCode}";
             }
         }
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
@@ -1032,6 +1112,11 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             : NormCode(objectCode);
 
         var selectedObj = allObjects.FirstOrDefault(x => x.ObjectCode == code);
+        // Lấy toàn bộ nhóm đang được gán TRƯỚC khi lọc keyword để không bỏ tick nhóm ẩn gây wipe quyền khi Lưu
+        var allAssignedGroupCodes = await db.SysAccesses.AsNoTracking()
+            .Where(x => x.ObjectCode == code)
+            .Select(x => x.GroupCode)
+            .ToListAsync();
         var q = db.SysAccesses.AsNoTracking().Where(x => x.ObjectCode == code);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -1048,23 +1133,48 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             AllObjects = allObjects,
             Accesses = accesses,
             AllGroups = allGroups,
-            AssignedGroupCodes = accesses.Select(x => x.GroupCode).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            AssignedGroupCodes = allAssignedGroupCodes.ToHashSet(StringComparer.OrdinalIgnoreCase)
         };
     }
 
-    public async Task<(bool ok, string msg, List<SysAccess> data)> SaveGroupsForObjectAsync(string objectCode, List<string> groupCodes, string actor)
+    public async Task<(bool ok, string msg, List<SysAccess> data)> SaveGroupsForObjectAsync(
+        string objectCode, List<string> groupCodes, string actor, List<string>? visibleGroupCodes = null)
     {
         var objCode = NormCode(objectCode);
         var obj = await db.SysObjects.AsNoTracking().FirstOrDefaultAsync(x => x.ObjectCode == objCode);
         if (obj == null) return (false, $"Không tìm thấy đối tượng '{objectCode}'.", []);
 
         var normalizedGroups = groupCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Select(NormCode).Distinct().ToList();
+        if (normalizedGroups.Count > 0)
+        {
+            var validGroups = await db.SysGroups.AsNoTracking()
+                .Where(x => normalizedGroups.Contains(x.GroupCode))
+                .Select(x => x.GroupCode)
+                .ToListAsync();
+            var validSet = validGroups.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missing = normalizedGroups.FirstOrDefault(g => !validSet.Contains(g));
+            if (missing != null)
+                return (false, $"Nhóm quyền '{missing}' không tồn tại trong hệ thống.", []);
+        }
+
+        var scopeSet = visibleGroupCodes != null && visibleGroupCodes.Count > 0
+            ? visibleGroupCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Select(NormCode).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+
         var existing = await db.SysAccesses.Where(x => x.ObjectCode == objCode).ToListAsync();
-        db.SysAccesses.RemoveRange(existing);
+        var existingGroups = existing.Select(x => x.GroupCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var toRemove = scopeSet == null
+            ? existing
+            : existing.Where(x => scopeSet.Contains(x.GroupCode)).ToList();
+        db.SysAccesses.RemoveRange(toRemove);
+
+        var groupsToInsert = scopeSet == null
+            ? normalizedGroups
+            : normalizedGroups.Where(g => scopeSet.Contains(g) || !existingGroups.Contains(g)).ToList();
 
         var now = DateTime.UtcNow;
-        var added = new List<SysAccess>();
-        foreach (var gc in normalizedGroups)
+        foreach (var gc in groupsToInsert)
         {
             var item = new SysAccess
             {
@@ -1080,10 +1190,64 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
                 so_FlagActive = obj.FlagActive
             };
             db.SysAccesses.Add(item);
-            added.Add(item);
         }
         await db.SaveChangesAsync();
-        return (true, $"Đã cập nhật {added.Count} nhóm quyền cho '{objCode}'.", added);
+
+        // Khi gán/bỏ gán MENU cho nhóm -> recompute FUNC union theo SysObjectFunctions cho mọi nhóm bị ảnh hưởng (thêm/gỡ)
+        if (string.Equals(obj.ObjectType, "MENU", StringComparison.OrdinalIgnoreCase))
+        {
+            var affectedGroups = toRemove.Select(x => x.GroupCode)
+                .Concat(groupsToInsert)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (affectedGroups.Count > 0)
+            {
+                var allObjsByCode = await db.SysObjects.AsNoTracking().ToDictionaryAsync(x => x.ObjectCode);
+                var allMenuFuncs = await db.SysObjectFunctions.AsNoTracking().ToListAsync();
+                foreach (var gc in affectedGroups)
+                {
+                    var currentAccesses = await db.SysAccesses.Where(x => x.GroupCode == gc).ToListAsync();
+                    var baseCodes = currentAccesses
+                        .Where(x => allObjsByCode.TryGetValue(x.ObjectCode, out var o) && o.ObjectType != "FUNC")
+                        .Select(x => x.ObjectCode)
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    var menuCodesOfGroup = baseCodes
+                        .Where(c => allObjsByCode.TryGetValue(c, out var o) && o.ObjectType == "MENU")
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                    var desired = new HashSet<string>(baseCodes, StringComparer.OrdinalIgnoreCase);
+                    foreach (var mf in allMenuFuncs.Where(mf => menuCodesOfGroup.Contains(mf.MenuObjectCode)))
+                        desired.Add(mf.FunctionObjectCode);
+
+                    var fnToRemove = currentAccesses.Where(x => !desired.Contains(x.ObjectCode)).ToList();
+                    if (fnToRemove.Count > 0) db.SysAccesses.RemoveRange(fnToRemove);
+
+                    var currentSet = currentAccesses.Select(x => x.ObjectCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    foreach (var oc in desired.Where(c => !currentSet.Contains(c)))
+                    {
+                        if (!allObjsByCode.TryGetValue(oc, out var fObj)) continue;
+                        db.SysAccesses.Add(new SysAccess
+                        {
+                            GroupCode = gc,
+                            ObjectCode = oc,
+                            LogLUDTimeUTC = now,
+                            LogLUBy = actor,
+                            so_ObjectCode = fObj.ObjectCode,
+                            so_ObjectName = fObj.ObjectName,
+                            so_ServiceCode = fObj.ServiceCode,
+                            so_ObjectType = fObj.ObjectType,
+                            so_FlagExecModal = fObj.FlagExecModal,
+                            so_FlagActive = fObj.FlagActive
+                        });
+                    }
+                }
+                await db.SaveChangesAsync();
+            }
+        }
+
+        var resultAccesses = await db.SysAccesses.AsNoTracking().Where(x => x.ObjectCode == objCode).OrderBy(x => x.GroupCode).ToListAsync();
+        return (true, $"Đã cập nhật {resultAccesses.Count} nhóm quyền cho '{objCode}'.", resultAccesses);
     }
 
     // ── 11. Sys_Group / GetSysUser ──────────────────────────────────────
@@ -1115,21 +1279,43 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         };
     }
 
-    public async Task<(bool ok, string msg, List<SysUserInGroup> data)> SaveUserInGroupAsync(string groupCode, List<string> userCodes, string? mst, string actor)
+    public async Task<(bool ok, string msg, List<SysUserInGroup> data)> SaveUserInGroupAsync(
+        string groupCode, List<string> userCodes, string? mst, string actor, List<string>? visibleUserCodes = null)
     {
         var code = NormCode(groupCode);
         var grp = await db.SysGroups.AsNoTracking().FirstOrDefaultAsync(x => x.GroupCode == code);
         if (grp == null) return (false, $"Không tìm thấy nhóm quyền '{groupCode}'.", []);
 
         var normalizedUsers = userCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (normalizedUsers.Count > 0)
+        {
+            var allUsersLower = (await db.SysUsers.AsNoTracking().Select(u => u.UserCode).ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missingUser = normalizedUsers.FirstOrDefault(u => !allUsersLower.Contains(u));
+            if (missingUser != null)
+                return (false, $"Mã người dùng '{missingUser}' không tồn tại trong hệ thống.", []);
+        }
+
+        var visibleSet = visibleUserCodes != null && visibleUserCodes.Count > 0
+            ? visibleUserCodes.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
+
         var existing = await db.SysUserInGroups.Where(x => x.GroupCode == code).ToListAsync();
-        db.SysUserInGroups.RemoveRange(existing);
+        var toRemove = visibleSet == null
+            ? existing
+            : existing.Where(x => visibleSet.Contains(x.UserCode)).ToList();
+        db.SysUserInGroups.RemoveRange(toRemove);
+
+        var preservedSet = existing
+            .Where(x => visibleSet != null && !visibleSet.Contains(x.UserCode))
+            .Select(x => x.UserCode)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var now = DateTime.UtcNow;
         var effectiveMst = string.IsNullOrWhiteSpace(mst) ? grp.MST : mst.Trim();
-        var added = new List<SysUserInGroup>();
         foreach (var uc in normalizedUsers)
         {
+            if (preservedSet.Contains(uc)) continue;
             var row = new SysUserInGroup
             {
                 GroupCode = code,
@@ -1139,16 +1325,25 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
                 LogLUBy = actor
             };
             db.SysUserInGroups.Add(row);
-            added.Add(row);
         }
         await db.SaveChangesAsync();
-        return (true, $"Đã gán {added.Count} người dùng vào nhóm '{code}'.", added);
+        var finalRows = await db.SysUserInGroups.AsNoTracking().Where(x => x.GroupCode == code).OrderBy(x => x.UserCode).ToListAsync();
+        return (true, $"Đã gán {finalRows.Count} người dùng vào nhóm '{code}'.", finalRows);
     }
 
     // ── 12. Map_UserInNotifyType / BindDataMap_UserInNotifyType ─────────
     public async Task<NotifyMatrixVm> GetNotifyMatrixAsync(string? keyword, string? mst)
     {
         var uq = db.ManageNotifies.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(mst))
+        {
+            var m = mst.Trim();
+            var userCodesInMst = await db.SysUsers.AsNoTracking()
+                .Where(u => u.MST != null && u.MST == m)
+                .Select(u => u.UserCode)
+                .ToListAsync();
+            uq = uq.Where(x => userCodesInMst.Contains(x.UserCode));
+        }
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var p = $"%{EscapeLike(keyword.Trim())}%";
@@ -1170,13 +1365,18 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
 
     public async Task<(bool ok, string msg, int count)> SaveNotifyMatrixAsync(List<NotifyMapCellInput> cells, string actor)
     {
+        var validCells = (cells ?? [])
+            .Where(c => !string.IsNullOrWhiteSpace(c.UserCode) && !string.IsNullOrWhiteSpace(c.NotifyType))
+            .ToList();
+        if (validCells.Count == 0)
+            return (false, "ErridQContract.Map_UserInNotifyType_SaveX_Input_InvoiceTblInvalid: Danh sách phân quyền nhận thông báo không được trống.", 0);
+
         var now = DateTime.UtcNow;
         int updated = 0;
-        foreach (var cell in cells)
+        foreach (var cell in validCells)
         {
-            var uc = (cell.UserCode ?? "").Trim();
+            var uc = cell.UserCode.Trim();
             var nt = NormCode(cell.NotifyType);
-            if (string.IsNullOrWhiteSpace(uc) || string.IsNullOrWhiteSpace(nt)) continue;
             var flag = cell.FlagNotify == "1" || cell.FlagNotify.Equals("true", StringComparison.OrdinalIgnoreCase) ? "1" : "0";
 
             var existing = await db.UserInNotifyTypes.FirstOrDefaultAsync(x => x.UserCode == uc && x.NotifyType == nt);

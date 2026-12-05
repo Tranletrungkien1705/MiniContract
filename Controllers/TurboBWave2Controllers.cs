@@ -336,9 +336,9 @@ public class SysAccessWave2Controller(ITurboBWave2Service svc) : Controller
     }
 
     [HttpPost("/Sys_Access/SaveGroupsForObject"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveGroupsForObject(string objectCode, List<string>? groupCodes)
+    public async Task<IActionResult> SaveGroupsForObject(string objectCode, List<string>? groupCodes, List<string>? visibleGroupCodes)
     {
-        var (ok, msg, _) = await svc.SaveGroupsForObjectAsync(objectCode, groupCodes ?? [], "web");
+        var (ok, msg, _) = await svc.SaveGroupsForObjectAsync(objectCode, groupCodes ?? [], "web", visibleGroupCodes);
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(ShowDetailData), new { objectcode = objectCode });
     }
@@ -357,9 +357,9 @@ public class SysGroupWave2Controller(ITurboBWave2Service svc) : Controller
     }
 
     [HttpPost("/Sys_Group/SaveUserInGroup"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveUserInGroup(string groupCode, List<string>? userCodes, string? mst)
+    public async Task<IActionResult> SaveUserInGroup(string groupCode, List<string>? userCodes, string? mst, List<string>? visibleUserCodes)
     {
-        var (ok, msg, _) = await svc.SaveUserInGroupAsync(groupCode, userCodes ?? [], mst, "web");
+        var (ok, msg, _) = await svc.SaveUserInGroupAsync(groupCode, userCodes ?? [], mst, "web", visibleUserCodes);
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(GetSysUser), new { groupcode = groupCode });
     }

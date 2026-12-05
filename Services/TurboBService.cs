@@ -243,7 +243,7 @@ public interface ITurboBService
 {
     // 1-3: Mst_Channel (Email, SMS, Zalo)
     Task<ChannelBundleVm> GetChannelBundleAsync();
-    Task<(bool ok, string msg, ChannelBundleVm data)> SaveChannelsAsync(ChannelSaveInput input, bool partial = true, bool validateSelectedForms = false);
+    Task<(bool ok, string msg, ChannelBundleVm data)> SaveChannelsAsync(ChannelSaveInput input, bool partial = true, bool validateSelectedForms = false, string? scope = null);
     Task<(bool ok, string msg, ChannelZaloConfig data)> ConnectZaloOaAsync(ZaloConnectInput input);
     Task<(bool ok, string msg)> DisconnectZaloOaAsync(string actor = "web");
 
@@ -327,7 +327,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
     }
 
     public async Task<(bool ok, string msg, ChannelBundleVm data)> SaveChannelsAsync(
-        ChannelSaveInput input, bool partial = true, bool validateSelectedForms = false)
+        ChannelSaveInput input, bool partial = true, bool validateSelectedForms = false, string? scope = null)
     {
         var actor = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
         var now = DateTime.UtcNow;
@@ -405,46 +405,60 @@ public class TurboBService(AppDbContext db) : ITurboBService
             }
         }
 
-        // Email (partial-safe)
-        if (!partial || input.SubFormCodeEmailContract != null) em.SubFormCodeEmailContract = input.SubFormCodeEmailContract?.Trim();
-        if (!partial || input.SubFormCodeEmailOTP != null) em.SubFormCodeEmailOTP = input.SubFormCodeEmailOTP?.Trim();
-        if (input.SubFormCodeEmailAccessKey != null) em.SubFormCodeEmailAccessKey = input.SubFormCodeEmailAccessKey.Trim();
-        if (input.MailFrom != null) em.MailFrom = input.MailFrom.Trim();
-        if (input.DisplayNameMailFrom != null) em.DisplayNameMailFrom = input.DisplayNameMailFrom.Trim();
-        if (input.APIsSendMail != null) em.APIsSendMail = input.APIsSendMail.Trim();
-        if (input.ApiKeySendMail != null) em.ApiKeySendMail = input.ApiKeySendMail.Trim();
-        if (input.SolutionCodeSendMail != null) em.SolutionCodeSendMail = input.SolutionCodeSendMail.Trim();
-        em.LogLUDTimeUTC = now;
-        em.LogLUBy = actor;
+        var normScope = string.IsNullOrWhiteSpace(scope) ? null : scope.Trim().ToUpperInvariant();
+        bool saveEmail = normScope == null || normScope == "EMAIL";
+        bool saveSms = normScope == null || normScope == "SMS";
+        bool saveZalo = normScope == null || normScope == "ZALO";
 
-        // SMS (partial-safe)
-        if (!partial || input.SubFormCodeContractSMS != null) sm.SubFormCodeContractSMS = input.SubFormCodeContractSMS?.Trim();
-        if (!partial || input.SubFormCodeSMSOTP != null) sm.SubFormCodeSMSOTP = input.SubFormCodeSMSOTP?.Trim();
-        if (input.SubFormCodeSMSAccessKey != null) sm.SubFormCodeSMSAccessKey = input.SubFormCodeSMSAccessKey.Trim();
-        if (input.SMSBrandName != null) sm.SMSBrandName = input.SMSBrandName.Trim();
-        sm.LogLUDTimeUTC = now;
-        sm.LogLUBy = actor;
+        // Email (partial-safe & scope-safe: lưu standalone Email không wipe SMS/Zalo)
+        if (saveEmail)
+        {
+            if (!partial || normScope == "EMAIL" || input.SubFormCodeEmailContract != null) em.SubFormCodeEmailContract = input.SubFormCodeEmailContract?.Trim();
+            if (!partial || normScope == "EMAIL" || input.SubFormCodeEmailOTP != null) em.SubFormCodeEmailOTP = input.SubFormCodeEmailOTP?.Trim();
+            if (normScope == "EMAIL" || input.SubFormCodeEmailAccessKey != null) em.SubFormCodeEmailAccessKey = input.SubFormCodeEmailAccessKey?.Trim();
+            if (input.MailFrom != null) em.MailFrom = input.MailFrom.Trim();
+            if (input.DisplayNameMailFrom != null) em.DisplayNameMailFrom = input.DisplayNameMailFrom.Trim();
+            if (input.APIsSendMail != null) em.APIsSendMail = input.APIsSendMail.Trim();
+            if (input.ApiKeySendMail != null) em.ApiKeySendMail = input.ApiKeySendMail.Trim();
+            if (input.SolutionCodeSendMail != null) em.SolutionCodeSendMail = input.SolutionCodeSendMail.Trim();
+            em.LogLUDTimeUTC = now;
+            em.LogLUBy = actor;
+        }
 
-        // Zalo (partial-safe)
-        if (!partial || input.SubFormCodeContractZaloUserId != null) za.SubFormCodeContractZaloUserId = input.SubFormCodeContractZaloUserId?.Trim();
-        if (!partial || input.SubFormCodeContractPhone != null) za.SubFormCodeContractPhone = input.SubFormCodeContractPhone?.Trim();
-        if (!partial || input.SubFormCodeOTP != null) za.SubFormCodeOTP = input.SubFormCodeOTP?.Trim();
-        if (input.SubFormCodeAccessKeyZaloUserId != null) za.SubFormCodeAccessKeyZaloUserId = input.SubFormCodeAccessKeyZaloUserId.Trim();
-        if (input.SubFormCodeAccessKeyPhone != null) za.SubFormCodeAccessKeyPhone = input.SubFormCodeAccessKeyPhone.Trim();
-        if (input.AppID != null) za.AppID = input.AppID.Trim();
-        if (input.ZaloOAID != null) za.ZaloOAID = input.ZaloOAID.Trim();
-        if (input.FlagIsCustomApp.HasValue) za.FlagIsCustomApp = input.FlagIsCustomApp.Value;
-        if (input.FlagIsConnect.HasValue) za.FlagIsConnect = input.FlagIsConnect.Value;
-        if (input.AccessCode != null) za.AccessCode = input.AccessCode.Trim();
-        if (input.AppSecret != null) za.AppSecret = input.AppSecret.Trim();
-        if (input.AccessCodeVerify != null) za.AccessCodeVerify = input.AccessCodeVerify.Trim();
-        if (input.AccessToken != null) za.AccessToken = input.AccessToken.Trim();
-        if (input.RefreshToken != null) za.RefreshToken = input.RefreshToken.Trim();
-        if (input.moa_OAID != null) za.moa_OAID = input.moa_OAID.Trim();
-        if (input.moa_OAName != null) za.moa_OAName = input.moa_OAName.Trim();
-        if (input.moa_OAAvatar != null) za.moa_OAAvatar = input.moa_OAAvatar.Trim();
-        za.LogLUDTimeUTC = now;
-        za.LogLUBy = actor;
+        // SMS (partial-safe & scope-safe)
+        if (saveSms)
+        {
+            if (!partial || normScope == "SMS" || input.SubFormCodeContractSMS != null) sm.SubFormCodeContractSMS = input.SubFormCodeContractSMS?.Trim();
+            if (!partial || normScope == "SMS" || input.SubFormCodeSMSOTP != null) sm.SubFormCodeSMSOTP = input.SubFormCodeSMSOTP?.Trim();
+            if (normScope == "SMS" || input.SubFormCodeSMSAccessKey != null) sm.SubFormCodeSMSAccessKey = input.SubFormCodeSMSAccessKey?.Trim();
+            if (input.SMSBrandName != null) sm.SMSBrandName = input.SMSBrandName.Trim();
+            sm.LogLUDTimeUTC = now;
+            sm.LogLUBy = actor;
+        }
+
+        // Zalo (partial-safe & scope-safe)
+        if (saveZalo)
+        {
+            if (!partial || normScope == "ZALO" || input.SubFormCodeContractZaloUserId != null) za.SubFormCodeContractZaloUserId = input.SubFormCodeContractZaloUserId?.Trim();
+            if (!partial || normScope == "ZALO" || input.SubFormCodeContractPhone != null) za.SubFormCodeContractPhone = input.SubFormCodeContractPhone?.Trim();
+            if (!partial || normScope == "ZALO" || input.SubFormCodeOTP != null) za.SubFormCodeOTP = input.SubFormCodeOTP?.Trim();
+            if (normScope == "ZALO" || input.SubFormCodeAccessKeyZaloUserId != null) za.SubFormCodeAccessKeyZaloUserId = input.SubFormCodeAccessKeyZaloUserId?.Trim();
+            if (normScope == "ZALO" || input.SubFormCodeAccessKeyPhone != null) za.SubFormCodeAccessKeyPhone = input.SubFormCodeAccessKeyPhone?.Trim();
+            if (input.AppID != null) za.AppID = input.AppID.Trim();
+            if (input.ZaloOAID != null) za.ZaloOAID = input.ZaloOAID.Trim();
+            if (input.FlagIsCustomApp.HasValue) za.FlagIsCustomApp = input.FlagIsCustomApp.Value;
+            if (input.FlagIsConnect.HasValue) za.FlagIsConnect = input.FlagIsConnect.Value;
+            if (input.AccessCode != null) za.AccessCode = input.AccessCode.Trim();
+            if (input.AppSecret != null) za.AppSecret = input.AppSecret.Trim();
+            if (input.AccessCodeVerify != null) za.AccessCodeVerify = input.AccessCodeVerify.Trim();
+            if (input.AccessToken != null) za.AccessToken = input.AccessToken.Trim();
+            if (input.RefreshToken != null) za.RefreshToken = input.RefreshToken.Trim();
+            if (input.moa_OAID != null) za.moa_OAID = input.moa_OAID.Trim();
+            if (input.moa_OAName != null) za.moa_OAName = input.moa_OAName.Trim();
+            if (input.moa_OAAvatar != null) za.moa_OAAvatar = input.moa_OAAvatar.Trim();
+            za.LogLUDTimeUTC = now;
+            za.LogLUBy = actor;
+        }
 
         if (validateSelectedForms)
         {

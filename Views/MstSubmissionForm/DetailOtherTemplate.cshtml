@@ -61,7 +61,7 @@ else
                 </div>
                 <textarea name="Message" id="txtMessageContent" rows="12" class="form-control form-control-sm font-monospace">@Model.Message.Message</textarea>
                 <div class="form-text small">(Lưu ý: Khi sử dụng tham số thì số lượng ký tự thực tế sẽ khác số lượng ký tự được đếm tại đây)</div>
-                @if (standalone)
+                @if (standalone && !string.IsNullOrWhiteSpace(Model.Form.SubFormCode))
                 {
                     <div class="mt-3">
                         <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu nội dung mẫu</button>

@@ -1,0 +1,111 @@
+@model DashboardWave3Vm
+@{
+    ViewData["Title"] = "Tổng hợp Dashboard hợp đồng (DashboardSummary)";
+    var lic = Model.Licenses.FirstOrDefault() ?? new InvoiceLicense { MST = Model.MST };
+    var qtyRemain = Math.Max(0m, lic.TotalQtyIssued - lic.TotalQtyUsed - lic.TotalQtyCancel);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Tổng hợp tình hình hợp đồng
+            <small class="text-muted fw-normal fs-6">(port 1:1 DashboardSummary.cshtml — Rpt_ContractForDashboard)</small>
+        </h1>
+        <div class="small text-muted">MST: <code>@Model.MST</code> · Ngày: @Model.Today · SL còn lại = TotalQtyIssued - TotalQtyUsed - TotalQtyCancel</div>
+    </div>
+    <a href="/Dashboard/DashboardLicense?mst=@Model.MST" class="btn btn-sm btn-outline-primary">Dashboard License</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">HĐ tạo trong ngày</div>
+                <div class="stat-num text-primary">@Model.ContractCreateDate.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">HĐ chờ ký</div>
+                <div class="stat-num text-warning">@Model.ContractPending.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="small text-muted">Đang xử lý (ONPROCESS)</div>
+                <div class="stat-num text-info">@Model.ContractCreatePending.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card h-100 border-start border-4 border-success">
+            <div class="card-body">
+                <div class="small text-muted">License còn lại (QtyRemain)</div>
+                <div class="stat-num text-success">@qtyRemain.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header bg-light fw-semibold small">Số lượng &amp; Giá trị hợp đồng theo kỳ</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Kỳ báo cáo</th>
+                            <th class="text-end">Số lượng HĐ</th>
+                            <th class="text-end">Giá trị (VNĐ)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>HĐ trong ngày</td><td class="text-end fw-semibold">@Model.ContractDateInDay.ToString("N0")</td><td class="text-end">@Model.ValInDay.ToString("N0")</td></tr>
+                        <tr><td>HĐ trong tuần</td><td class="text-end fw-semibold">@Model.ContractDateInWeek.ToString("N0")</td><td class="text-end">@Model.ValInWeek.ToString("N0")</td></tr>
+                        <tr><td>HĐ trong tháng</td><td class="text-end fw-semibold">@Model.ContractDateInMonth.ToString("N0")</td><td class="text-end">@Model.ValInMonth.ToString("N0")</td></tr>
+                        <tr><td>HĐ trong năm</td><td class="text-end fw-semibold">@Model.ContractDateInYear.ToString("N0")</td><td class="text-end">@Model.ValInYear.ToString("N0")</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header bg-light fw-semibold small">Bảng Rpt_ContractForDashboard (8 cột nguồn)</div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ReportType</th>
+                            <th class="text-end">SL HĐ</th>
+                            <th class="text-end">Giá trị</th>
+                            <th class="text-end">Đã phát hành</th>
+                            <th class="text-end">Đã dùng</th>
+                            <th class="text-end">Đã hủy</th>
+                            <th class="text-end">Còn lại</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.SummaryRows)
+                        {
+                            <tr>
+                                <td class="font-monospace small">@r.ReportType</td>
+                                <td class="text-end">@r.TotalQtyContract.ToString("N0")</td>
+                                <td class="text-end">@r.TotalValExchange.ToString("N0")</td>
+                                <td class="text-end">@r.TotalQtyIssued.ToString("N0")</td>
+                                <td class="text-end">@r.TotalQtyUsed.ToString("N0")</td>
+                                <td class="text-end">@r.TotalQtyCancel.ToString("N0")</td>
+                                <td class="text-end fw-bold text-success">@r.QtyRemain.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

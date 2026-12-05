@@ -479,6 +479,9 @@ public static class TurboBWave2Seeder
             sql.Add($"ALTER TABLE minicontract.\"CustomerGroups\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var (name, _, pgType) in CustomerSourceW2Cols)
             sql.Add($"ALTER TABLE minicontract.\"CustomerSources\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
+        // Chuẩn hóa FinishType cũ (NORMAL/EXPIRED -> FINISHED, MUTUAL/BREACH -> STOPPED) nếu DB Postgres cũ còn lưu
+        sql.Add("UPDATE minicontract.\"FinishedContractReasons\" SET \"FinishType\" = 'FINISHED' WHERE \"FinishType\" IN ('NORMAL', 'EXPIRED')");
+        sql.Add("UPDATE minicontract.\"FinishedContractReasons\" SET \"FinishType\" = 'STOPPED' WHERE \"FinishType\" IN ('MUTUAL', 'BREACH')");
         foreach (var s in sql)
             try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
     }
