@@ -242,6 +242,13 @@ public class ContractParty : IOrgOwned
     public string? SignDetailJson { get; set; }                 // JSON chi tiết chữ ký (Contract_ContractUser.cs:25)
     public bool FlagCheckPageSign { get; set; }                 // 1=trang ký không cần TK đăng nhập (Contract_ContractParty.cs:76)
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động (Contract_ContractParty.cs:60)
+    public string? SignPosition { get; set; }                   // Chức vụ người ký (Contract_ContractParty.cs:35)
+    public string? EmailSend { get; set; }                      // Email nhận thông báo (:52)
+    public DateTime? SendEmailDTimeUTC { get; set; }            // Thời gian gửi email (:53)
+    public string? SendEmailBy { get; set; }                    // Người gửi email (:54)
+    public string? FinishedBy { get; set; }                     // Người kết thúc hợp đồng (:47)
+    public string? CancelBy { get; set; }                       // Người hủy hợp đồng (:49)
+    public string? InfoToken { get; set; }                      // Thông tin chứng thư/token của bên (:75)
 
     public Contract Contract { get; set; } = null!;
 }
@@ -271,6 +278,9 @@ public class ContractSignature : IOrgOwned
     public string? SignType { get; set; } = "USBTOKEN";         // USBTOKEN / SERVER / REMOTE (SignMulti:396)
     public string? SignFrom { get; set; } = "WEB";              // WEB / MOBILE / TOKEN (Contract_ContractElement:59)
     public string? BatchGuid { get; set; }                      // Mã lô khi ký nhiều (SignMulti:392)
+    public string? SupplierCode { get; set; }                   // Mã nhà cung cấp Remote Signing (VNPT-SMARTCA/EFYCA/...)
+    public string? RemoteSignAgreementUUID { get; set; }        // Mã thỏa thuận ký số từ xa (AgreementUUID)
+    public string? AuthenCode { get; set; }                     // Phương thức xác thực Remote Signing (EXPLICIT/PIN, OTP-SMS)
 }
 
 // ── Tài liệu tham chiếu đính kèm (port 1:1 Contract_ContractFiles.cs) ─
@@ -1013,4 +1023,35 @@ public class ProductBom : IOrgOwned
     public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật (:18)
 
     public Product ParentProduct { get; set; } = null!;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// WAVE 7 — KẾT QUẢ XỬ LÝ LÔ HỢP ĐỒNG (port 1:1 Contract_Result)
+// ═══════════════════════════════════════════════════════════════════════
+/// <summary>Kết quả kiểm tra, lưu nháp hoặc ký &amp; gửi lô hợp đồng (port 1:1 Contract_Result trong Contract_ContractPartyUI.cs:65-92).</summary>
+public class ContractBatchResult : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string BatchGuid { get; set; } = "";                 // Mã định danh lô xử lý
+    public string ActionType { get; set; } = "SAVEDRAFT";       // SAVEDRAFT | SAVEANDSEND | SIGNMULTIANDSENDMESSAGE | SENDMULTI
+    public int? ContractId { get; set; }                        // ID hợp đồng nội bộ (nếu đã tạo/tồn tại)
+    public string? ContractCode { get; set; }                   // Mã tra cứu hợp đồng (ContractCode)
+    public string? ContractNo { get; set; }                     // Số hợp đồng (ContractNo)
+    public DateTime? ApprDTimeUTC { get; set; }                 // Thời gian duyệt/ký
+    public string? CustomerCode { get; set; }                   // Mã khách hàng
+    public string? CustomerMST { get; set; }                    // MST đối tác
+    public string? CustomerName { get; set; }                   // Tên đối tác
+    public string? CustomerEmail { get; set; }                  // Email đối tác
+    public string? CustomerPhoneNo { get; set; }                // SĐT đối tác
+    public string? PartyCode { get; set; }                      // Mã bên tham gia
+    public string? UserNameSign { get; set; }                   // Tên người ký
+    public string? UserEmail { get; set; }                      // Email người ký
+    public string? UserPhone { get; set; }                      // SĐT người ký
+    public string? UserToken { get; set; }                      // Token người ký
+    public string? ChannelType { get; set; }                    // Kênh gửi (EMAIL/SMS/ZALO)
+    public string Message { get; set; } = "OK";                 // OK | NG (BindData_SaveDraft_MultiContract_Result)
+    public string? Detail { get; set; }                         // Mã lỗi V10 hoặc mô tả chi tiết
+    public string FlagResult { get; set; } = "1";               // 0=lỗi tính toán, 1=thành công, 2=lỗi nghiệp vụ
+    public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian ghi nhận kết quả
 }

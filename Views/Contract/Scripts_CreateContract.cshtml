@@ -1,6 +1,7 @@
 @{
     ViewData["Title"] = "Tiến trình & Kết quả tạo hợp đồng";
     var types = ViewBag.Types as List<ContractType> ?? [];
+    var templates = ViewBag.TempContracts as List<TempContract> ?? [];
     var batchGuid = ViewBag.BatchGuid as string ?? Guid.NewGuid().ToString("N");
 }
 
@@ -27,6 +28,19 @@
                 <div class="mb-2">
                     <label class="form-label small fw-semibold">Tên hợp đồng chung <span class="text-danger">*</span></label>
                     <input type="text" id="inpScContractName" class="form-control form-control-sm" value="HĐ tạo theo lô Scripts_CreateContract" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Mẫu hợp đồng (TContractCode) <span class="text-danger">*</span></label>
+                    <select id="selScTContractCode" class="form-select form-select-sm">
+                        @foreach (var tpl in templates)
+                        {
+                            <option value="@tpl.TContractCode" data-name="@tpl.TContracName">@tpl.TContracName (@tpl.TContractCode)</option>
+                        }
+                        @if (templates.Count == 0)
+                        {
+                            <option value="MHD-MB-001" data-name="Mẫu HĐ mặc định">MHD-MB-001</option>
+                        }
+                    </select>
                 </div>
                 <div class="mb-2">
                     <label class="form-label small fw-semibold">Loại hợp đồng</label>
@@ -118,12 +132,17 @@ Công ty Beta|0108880002|beta@corp.vn</textarea>
                 document.getElementById('lblProgressDisp').textContent = '50%';
                 document.getElementById('barCreateProgress').style.width = '50%';
 
+                var tplSel = document.getElementById('selScTContractCode');
+                var tplOpt = tplSel && tplSel.selectedIndex >= 0 ? tplSel.options[tplSel.selectedIndex] : null;
                 fetch('/api/v1/contracts/create-multi', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         batchGuid: document.getElementById('inpScBatchGuid').value,
                         actionMode: mode,
+                        tContractCode: tplSel ? tplSel.value : 'MHD-MB-001',
+                        tContracName: tplOpt ? (tplOpt.dataset.name || '') : '',
+                        contractNoGenMode: 'NHAPEXCEL',
                         contractName: document.getElementById('inpScContractName').value,
                         typeId: parseInt(document.getElementById('selScTypeId').value || '0', 10) || null,
                         channelTypeContract: 'EMAIL',

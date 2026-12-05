@@ -57,6 +57,9 @@ public class AppDbContext : DbContext
     // Wave 6 — Danh mục tham số khung PDF (Mst_ParamContractElement)
     public DbSet<ParamContractElement> ParamContractElements => Set<ParamContractElement>();
 
+    // Wave 7 — Kết quả xử lý lô hợp đồng (Contract_Result)
+    public DbSet<ContractBatchResult> ContractBatchResults => Set<ContractBatchResult>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -221,6 +224,13 @@ public class AppDbContext : DbContext
         b.Entity<ParamContractElement>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.ParamContractCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        // Wave 7 — Kết quả xử lý lô hợp đồng (Contract_Result)
+        b.Entity<ContractBatchResult>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.BatchGuid });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }

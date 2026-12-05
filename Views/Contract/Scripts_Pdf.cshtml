@@ -91,7 +91,19 @@
                     {
                         var el = elements[i];
                         <tr>
-                            <td><input name="elements[@i].ElementId" value="@el.ElementId" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                            <td>
+                                <input type="hidden" name="elements[@i].PartyCode" value="@(el.PartyCode ?? "PARTY_A")" />
+                                <input type="hidden" name="elements[@i].UserCodeSysSign" value="@(el.UserCodeSysSign ?? el.PartyCode ?? "PARTY_A")" />
+                                <input type="hidden" name="elements[@i].DataType" value="@el.DataType" />
+                                <input type="hidden" name="elements[@i].ElementDes" value="@el.ElementDes" />
+                                <input type="hidden" name="elements[@i].PageWidth" value="@el.PageWidth" />
+                                <input type="hidden" name="elements[@i].PageHeight" value="@el.PageHeight" />
+                                <input type="hidden" name="elements[@i].FontSize1" value="@el.FontSize1" />
+                                <input type="hidden" name="elements[@i].FontSize2" value="@el.FontSize2" />
+                                <input type="hidden" name="elements[@i].ElementImageName" value="@el.ElementImageName" />
+                                <input type="hidden" name="elements[@i].FlagIsFilePath" value="@el.FlagIsFilePath" />
+                                <input name="elements[@i].ElementId" value="@el.ElementId" class="form-control form-control-sm" readonly="@(!isEditable)" />
+                            </td>
                             <td>
                                 <select name="elements[@i].ElementType" class="form-select form-select-sm" disabled="@(!isEditable)">
                                     @foreach (var et in new[] { "DIGITAL", "ELECTRONIC", "SHORT", "CONTRACTNO", "CONTRACTDATE", "TEXT", "DATE", "NUMBER" })
@@ -167,8 +179,12 @@
                 var i = tb.querySelectorAll('tr').length;
                 var tr = document.createElement('tr');
                 tr.innerHTML =
-                    '<td><input name="elements[' + i + '].ElementId" value="EL-NEW-' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
-                    '<td><select name="elements[' + i + '].ElementType" class="form-select form-select-sm"><option value="DIGITAL">DIGITAL</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>' +
+                    '<td><input type="hidden" name="elements[' + i + '].PartyCode" value="PARTY_A" />' +
+                    '<input type="hidden" name="elements[' + i + '].UserCodeSysSign" value="PARTY_A" />' +
+                    '<input type="hidden" name="elements[' + i + '].PageWidth" value="595" />' +
+                    '<input type="hidden" name="elements[' + i + '].PageHeight" value="842" />' +
+                    '<input name="elements[' + i + '].ElementId" value="EL-NEW-' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
+                    '<td><select name="elements[' + i + '].ElementType" class="form-select form-select-sm"><option value="DIGITAL">DIGITAL</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="CONTRACTNO">CONTRACTNO</option><option value="CONTRACTDATE">CONTRACTDATE</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>' +
                     '<td><input name="elements[' + i + '].ParamContractCode" value="INPUT" class="form-control form-control-sm" /></td>' +
                     '<td><input name="elements[' + i + '].ElementCode" value="PARAM_' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
                     '<td><input name="elements[' + i + '].ElementName" value="Ô mới ' + (i + 1) + '" class="form-control form-control-sm" /></td>' +

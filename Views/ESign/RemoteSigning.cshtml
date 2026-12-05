@@ -1,0 +1,191 @@
+@model Contract?
+@{
+    ViewData["Title"] = "Đối tác ký số từ xa (RemoteSigning)";
+    var allContracts = ViewBag.AllContracts as List<Contract> ?? [];
+    var party = ViewBag.TargetParty as ContractParty;
+    var remoteCfg = ViewBag.RemoteConfig as OrgSignConfig;
+    var errCode = ViewBag.ErrorCode as string;
+    var errMsg = ViewBag.ErrorMessage as string;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Cổng ký số đối tác từ xa (Remote Signing)
+            <small class="text-muted fw-normal fs-6">(port 1:1 ESign/RemoteSigning.cshtml — Contract_ContractParty)</small>
+        </h1>
+        <div class="small text-muted">
+            @if (Model != null)
+            {
+                <span>HĐ: <strong>@Model.DisplayNo</strong> (<code>@Model.Code</code>) · Phiên bản file: <code>@Model.ContractFileVersion</code></span>
+            }
+        </div>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <form method="get" action="/ESign/RemoteSigning" class="d-flex gap-2">
+            <select name="id" id="selRemoteSigningContract" class="form-select form-select-sm">
+                @foreach (var item in allContracts)
+                {
+                    <option value="@item.Id" selected="@(Model?.Id == item.Id)">@item.DisplayNo — @item.Title</option>
+                }
+            </select>
+        </form>
+        @if (Model != null)
+        {
+            <a href="/Contract/Pdf/@Model.Id" target="_blank" class="btn btn-sm btn-outline-secondary">Xem PDF</a>
+        }
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(errMsg))
+{
+    <div class="alert alert-danger">
+        <strong>@errCode</strong>: @errMsg
+    </div>
+}
+
+@if (Model == null)
+{
+    <div class="alert alert-info">Chưa có hợp đồng để ký từ xa.</div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header bg-white fw-bold">Thông tin xác thực &amp; Ký Remote Signing (PartySign)</div>
+                <div class="card-body">
+                    <form asp-controller="ESign" asp-action="PartySign" method="post" id="frmMain">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="ContractId" value="@Model.Id" />
+                        <input type="hidden" name="ContractCode" value="@Model.Code" />
+                        <input type="hidden" name="ExpectedFileVersion" value="@Model.ContractFileVersion" />
+                        <input type="hidden" name="ElementOpSys" id="inpPartyOpSys" value="Windows" />
+                        <input type="hidden" name="ElementBrowser" id="inpPartyBrowser" value="WebClient" />
+                        <input type="hidden" name="SignFrom" value="ESign/RemoteSigning" />
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Chọn đối tác / UserToken <span class="text-danger">*</span></label>
+                                <select name="UserToken" id="selPartyUserToken" class="form-select form-select-sm" required>
+                                    @foreach (var p in Model.Parties.OrderBy(x => x.SignOrder))
+                                    {
+                                        <option value="@p.UserToken" selected="@(party?.Id == p.Id)">
+                                            @p.Name (@p.PartyCode · @(p.HasSigned ? "Đã ký" : "Chờ ký") · @p.UserToken)
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">AccessKey (nếu HĐ yêu cầu)</label>
+                                <input type="text" name="AccessKey" class="form-control form-control-sm" value="@party?.AccessKey" placeholder="Nhập AccessKey nếu có" />
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Nhà cung cấp CTS (SupplierCode)</label>
+                                <select name="SupplierCode" class="form-select form-select-sm">
+                                    <option value="VNPT-SMARTCA" selected="@(remoteCfg?.SupplierCode == "VNPT-SMARTCA")">VNPT-SMARTCA</option>
+                                    <option value="VIETTEL-MY-SIGN" selected="@(remoteCfg?.SupplierCode == "VIETTEL-MY-SIGN")">VIETTEL-MY-SIGN</option>
+                                    <option value="EFYCA" selected="@(remoteCfg?.SupplierCode == "EFYCA")">EFYCA</option>
+                                    <option value="MISA-ESIGN" selected="@(remoteCfg?.SupplierCode == "MISA-ESIGN")">MISA-ESIGN</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Agreement UUID</label>
+                                <input type="text" name="RemoteSignAgreementUUID" class="form-control form-control-sm" value="@(remoteCfg?.RemoteSignAgreementUUID ?? "agr-party-remote-2026")" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">AuthenCode</label>
+                                <select name="AuthenCode" class="form-select form-select-sm">
+                                    <option value="EXPLICIT/PIN" selected="@(remoteCfg?.AuthenCode == "EXPLICIT/PIN")">EXPLICIT/PIN</option>
+                                    <option value="OTP-SMS" selected="@(remoteCfg?.AuthenCode == "OTP-SMS")">OTP-SMS</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Loại ô ký</label>
+                                <select name="ElementType" class="form-select form-select-sm">
+                                    <option value="DIGITAL">DIGITAL</option>
+                                    <option value="ELECTRONIC">ELECTRONIC</option>
+                                    <option value="SHORT">SHORT</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Mã OTP @(Model.FlagCheckOTP ? "(Bắt buộc)" : "(Tùy chọn)")</label>
+                                <input type="text" name="OtpCode" class="form-control form-control-sm" placeholder="6 chữ số OTP" />
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <div class="form-check small mb-1">
+                                    <input type="checkbox" class="form-check-input" id="chkPartyFlagEl" name="FlagElement" value="true" checked="@Model.FlagElement" />
+                                    <input type="hidden" name="FlagElement" value="false" />
+                                    <label class="form-check-label" for="chkPartyFlagEl">Gắn vị trí ô ký</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Lý do ký</label>
+                            <input type="text" name="SigningReason" class="form-control form-control-sm" value="Đối tác đồng ý ký hợp đồng từ xa" />
+                        </div>
+
+                        <button type="submit" id="btnSignRemoteParty" class="btn btn-sm btn-primary btnSignRemote RemoteSign">
+                            <i class="bi bi-shield-check me-1"></i>Xác nhận ký số từ xa (PartySign)
+                        </button>
+                    </form>
+
+                    @if (party != null)
+                    {
+                        <form asp-controller="ESign" asp-action="SendOTP" method="post" class="mt-2">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="contractId" value="@Model.Id" />
+                            <input type="hidden" name="partyId" value="@party.Id" />
+                            <input type="hidden" name="contractCode" value="@Model.Code" />
+                            <input type="hidden" name="userToken" value="@party.UserToken" />
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Cấp mã OTP cho @party.Name</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header bg-white fw-bold">Trạng thái ký các bên (@Model.Parties.Count)</div>
+                <div class="card-body p-0">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light"><tr><th>Thứ tự</th><th>Bên ký</th><th>UserToken</th><th>Trạng thái</th></tr></thead>
+                        <tbody>
+                        @foreach (var p in Model.Parties.OrderBy(x => x.SignOrder))
+                        {
+                            <tr>
+                                <td>#@p.SignOrder</td>
+                                <td><b>@p.Name</b><div class="small text-muted">@p.Email</div></td>
+                                <td class="small"><code>@p.UserToken</code></td>
+                                <td><span class="badge bg-@(p.HasSigned ? "success" : "warning text-dark")">@(p.HasSigned ? "CONFIRMED" : p.UserSignStatus)</span></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    (function () {
+        var sel = document.getElementById('selRemoteSigningContract');
+        if (sel) sel.addEventListener('change', function () { sel.form.submit(); });
+        var ua = navigator.userAgent || 'Browser';
+        var osEl = document.getElementById('inpPartyOpSys');
+        var brEl = document.getElementById('inpPartyBrowser');
+        if (osEl) osEl.value = ua.indexOf('Windows') >= 0 ? 'Windows' : 'Other';
+        if (brEl) brEl.value = ua.slice(0, 60);
+    })();
+</script>
+}

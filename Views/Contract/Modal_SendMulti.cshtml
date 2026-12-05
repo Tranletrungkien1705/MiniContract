@@ -1,0 +1,195 @@
+@model List<Contract>
+@{
+    ViewData["Title"] = "Gửi hợp đồng hàng loạt (Modal_SendMulti)";
+    var q = ViewBag.Q as string ?? "";
+    var curStatus = (ContractStatus?)ViewBag.Status;
+    var summary = ViewBag.SendSummary as SendMultiSummaryVm;
+    var contracts = Model ?? [];
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Gửi hợp đồng/tài liệu hàng loạt tới các bên ký
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Modal_SendMulti.cshtml — Contract_SendHist)</small>
+        </h1>
+        <div class="small text-muted">Chọn chế độ gửi: Người ký chưa nhận (<code>NOTRECIEVEDONLY</code>) hoặc Gửi tất cả (<code>ALL</code>)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Contract" class="btn btn-sm btn-outline-secondary">Về danh sách HĐ</a>
+        <a href="/Contract/ShowPopup_Contract_SendHist" class="btn btn-sm btn-outline-primary">Lịch sử gửi</a>
+    </div>
+</div>
+
+@if (summary != null)
+{
+    <div class="card border-primary mb-3" id="modal_sendmulti_result">
+        <div class="card-body">
+            <h6 class="fw-bold mb-2">Kết quả gửi HĐ/TL (Chế độ: <code>@summary.SendType</code>)</h6>
+            <div class="mb-2">
+                Bạn đã gửi thành công <strong class="count1 text-success">@summary.TotalSentUsers</strong> người ký trên
+                <strong class="count2">@summary.TotalContracts</strong> HĐ/TL (chưa gửi: <strong>@summary.TotalUnsentUsers</strong>).
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light"><tr><th>Mã HĐ</th><th>Số HĐ</th><th>Trạng thái</th><th>Đã gửi</th><th>Chưa gửi</th><th>Chi tiết / Mã lỗi</th></tr></thead>
+                    <tbody>
+                    @foreach (var it in summary.Items)
+                    {
+                        <tr>
+                            <td><code>@it.ContractCode</code></td>
+                            <td>@it.ContractNo</td>
+                            <td><span class="badge bg-@(it.Ok ? "success" : "danger")">@(it.Ok ? "OK" : "NG")</span></td>
+                            <td>@it.Sent</td>
+                            <td>@it.Unsent</td>
+                            <td class="small">@it.Message @(string.IsNullOrEmpty(it.ErrorCode) ? "" : $"({it.ErrorCode})")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Contract/Modal_SendMulti" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Tìm kiếm hợp đồng</label>
+                <input type="text" name="q" value="@q" class="form-control form-control-sm" placeholder="Số HĐ, tên HĐ, mã tra cứu..." />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Trạng thái</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tất cả chưa hoàn tất</option>
+                    <option value="0" selected="@(curStatus == ContractStatus.Draft)">Bản nháp (PENDING)</option>
+                    <option value="1" selected="@(curStatus == ContractStatus.Sent)">Đã gửi (ONPROCESS)</option>
+                    <option value="2" selected="@(curStatus == ContractStatus.PartiallySigned)">Ký một phần</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1 justify-content-end">
+                <button type="submit" class="btn btn-sm btn-primary">Lọc</button>
+                <a href="/Contract/Modal_SendMulti" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<form asp-action="SendMulti" method="post" id="modal_sendmulti_init">
+    @Html.AntiForgeryToken()
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold">Chọn đối tượng gửi (sendMultiContractType)</label>
+                    <select name="sendType" id="selSendMultiContractType" class="form-select form-select-sm sendMultiContractType">
+                        <option value="NOTRECIEVEDONLY">Gửi người ký chưa nhận (NOTRECIEVEDONLY)</option>
+                        <option value="ALL">Gửi tất cả người ký đối tác (ALL)</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-center pt-3">
+                    <div class="form-check small mb-0">
+                        <input type="checkbox" class="form-check-input" id="chkSend2OrgCreate" name="send2OrgCreate" value="true" />
+                        <input type="hidden" name="send2OrgCreate" value="false" />
+                        <label class="form-check-label" for="chkSend2OrgCreate">Gửi kèm đơn vị tạo (FlagOrgCreate)</label>
+                    </div>
+                </div>
+                <div class="col-md-3 text-end">
+                    <div class="small text-muted mb-1">
+                        <span class="fw-bold qty-party-user" id="lblQtyPartyUser">0</span> người ký trong
+                        <span class="fw-bold qty-contract" id="lblQtyContract">0</span> HĐ/TL
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary w-100 btn-submit">
+                        <i class="bi bi-send me-1"></i>Gửi hàng loạt
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tblSendMultiContracts">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-center" style="width:42px">
+                                <input type="checkbox" class="form-check-input" id="chkAllSendMulti" />
+                            </th>
+                            <th>Số HĐ / Mã tra cứu</th>
+                            <th>Tên hợp đồng</th>
+                            <th>Kênh gửi</th>
+                            <th>Người ký đối tác (Chưa gửi / Tổng)</th>
+                            <th>Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-tbodyID">
+                    @foreach (var item in contracts)
+                    {
+                        var (st, css) = Ui.Status(item.Status);
+                        var partnerSigners = item.Parties.Where(p => !p.FlagOrgCreate).ToList();
+                        var unsentCount = partnerSigners.Count(p => !p.FlagSendUser);
+                        <tr class="trdata">
+                            <td class="text-center">
+                                <input type="checkbox"
+                                       class="form-check-input ace chk-sendmulti-row"
+                                       name="contractIds"
+                                       value="@item.Id"
+                                       data-total-signers="@partnerSigners.Count"
+                                       data-unsent-signers="@unsentCount" />
+                            </td>
+                            <td>
+                                <b>@item.DisplayNo</b> <span class="text-muted small">(<code>@item.Code</code>)</span>
+                            </td>
+                            <td>@item.Title</td>
+                            <td class="small"><code>@item.ChannelTypeContract</code></td>
+                            <td class="small">@unsentCount / @partnerSigners.Count người</td>
+                            <td><span class="badge bg-@css">@st</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    (function () {
+        function recalcSendCounts() {
+            var mode = (document.getElementById('selSendMultiContractType') || {}).value || 'NOTRECIEVEDONLY';
+            var checked = document.querySelectorAll('.chk-sendmulti-row:checked');
+            var cCount = 0;
+            var uCount = 0;
+            checked.forEach(function (chk) {
+                cCount += 1;
+                var totalS = parseInt(chk.getAttribute('data-total-signers') || '0', 10);
+                var unsentS = parseInt(chk.getAttribute('data-unsent-signers') || '0', 10);
+                uCount += (mode === 'ALL') ? totalS : unsentS;
+            });
+            var qc = document.getElementById('lblQtyContract');
+            var qp = document.getElementById('lblQtyPartyUser');
+            if (qc) qc.textContent = String(cCount);
+            if (qp) qp.textContent = String(uCount);
+        }
+
+        document.querySelectorAll('.chk-sendmulti-row').forEach(function (chk) {
+            chk.addEventListener('change', recalcSendCounts);
+        });
+        var selType = document.getElementById('selSendMultiContractType');
+        if (selType) selType.addEventListener('change', recalcSendCounts);
+
+        var chkAll = document.getElementById('chkAllSendMulti');
+        if (chkAll) {
+            chkAll.addEventListener('change', function () {
+                document.querySelectorAll('.chk-sendmulti-row').forEach(function (c) {
+                    c.checked = chkAll.checked;
+                });
+                recalcSendCounts();
+            });
+        }
+    })();
+</script>
+}

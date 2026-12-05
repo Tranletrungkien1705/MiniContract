@@ -1,0 +1,176 @@
+@model List<ContractPartyExcelColVm>
+@{
+    var isPartial = (ViewBag.IsPartial as bool?) ?? false;
+    if (isPartial) { Layout = null; }
+    else { ViewData["Title"] = "Lưới thông tin các bên tham gia (CreateMulti)"; }
+    var templates = ViewBag.Templates as List<TempContract> ?? [];
+    var selectedTpl = ViewBag.SelectedTemplate as TempContract;
+    var cols = Model ?? [];
+}
+<!-- port 1:1 Contract_Contract/BindData_Contract_Party_Info.cshtml — Contract_ContractParty -->
+@if (!isPartial)
+{
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h1 class="h4 fw-bold mb-1">
+                Lưới thông tin các bên tham gia hợp đồng theo lô
+                <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/BindData_Contract_Party_Info.cshtml — Contract_ContractParty)</small>
+            </h1>
+            <div class="small text-muted">
+                Mẫu: <code>@(selectedTpl?.TContractCode ?? "MẶC ĐỊNH")</code> · Số cột động: <strong id="dispColCount">@cols.Count</strong> · Tổng dòng: <strong id="disp_contract_party_rowcount">1</strong>
+            </div>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <form method="get" action="/Contract/BindData_Contract_Party_Info" class="d-flex gap-2">
+                <select name="tempContractId" id="selPartyInfoTemplate" class="form-select form-select-sm">
+                    @foreach (var tpl in templates)
+                    {
+                        <option value="@tpl.Id" selected="@(selectedTpl?.Id == tpl.Id)">@tpl.TContracName (@tpl.TContractCode)</option>
+                    }
+                </select>
+            </form>
+            <a href="/Contract/CreateMulti" class="btn btn-sm btn-outline-primary">Về CreateMulti</a>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-bold">Danh sách cột động theo mẫu (@(cols.Count == 3 ? "FIX" : "DYNAMIC"))</span>
+        <button type="button" id="btnAddPartyRow" class="btn btn-sm btn-outline-primary">+ Thêm dòng đối tác</button>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="ct-product-table table table-bordered table-sm align-middle mb-0" id="tblContractPartyDynamic">
+                <thead class="table-light thead_info">
+                    <tr class="theadtrdata theadtrdata-first">
+                        <th style="width:46px" class="text-center">#</th>
+                        @foreach (var col in cols)
+                        {
+                            var colType = cols.Count == 3 ? "FIX" : "DYNAMIC";
+                            <th class="tddata"
+                                column-type="@colType"
+                                coloumn-id="@col.Code"
+                                pr-ct-type="@col.TableName"
+                                pr-ct-code="@col.Value"
+                                pr-ct-name="@col.Name"
+                                partycode="@col.PartyCode"
+                                codesys="@col.CodeSys"
+                                cuscode="@col.CusCode"
+                                partylevel="@col.ContractPartyLevel">
+                                @col.ValueDesc
+                                @if (col.Required) { <span class="text-danger">*</span> }
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody id="list_contract_party" class="list_contract_party">
+                    <tr class="trdata data-item" data-idx="0">
+                        <td class="text-center">
+                            <button type="button" class="btn btn-sm btn-link text-danger p-0 btn-del-party-row" title="Xóa dòng"><i class="bi bi-trash"></i></button>
+                        </td>
+                        @foreach (var col in cols)
+                        {
+                            <td class="tddata"
+                                column-type="@(cols.Count == 3 ? "FIX" : "DYNAMIC")"
+                                coloumn-id="@col.Code"
+                                pr-ct-type="@col.TableName"
+                                pr-ct-code="@col.Value"
+                                pr-ct-name="@col.Name"
+                                partycode="@col.PartyCode"
+                                codesys="@col.CodeSys"
+                                cuscode="@col.CusCode"
+                                partylevel="@col.ContractPartyLevel">
+                                <input type="text"
+                                       name="Rows[0].@col.Code"
+                                       class="form-control form-control-sm @col.Code"
+                                       data-required="@(col.Required ? "true" : "false")"
+                                       placeholder="@col.ValueDesc" />
+                            </td>
+                        }
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="partyColsMeta">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(cols))</script>
+
+@if (!isPartial)
+{
+    @section Scripts {
+    <script>
+        (function () {
+            var sel = document.getElementById('selPartyInfoTemplate');
+            if (sel) sel.addEventListener('change', function () { sel.form.submit(); });
+
+            var colsMeta = [];
+            var raw = document.getElementById('partyColsMeta');
+            if (raw) {
+                try { colsMeta = JSON.parse(raw.textContent || '[]'); } catch (e) { colsMeta = []; }
+            }
+            window.ListContractParty_User_Excel = colsMeta;
+
+            function updateRowCount() {
+                var tbody = document.getElementById('list_contract_party');
+                var rows = tbody ? tbody.querySelectorAll('tr.trdata') : [];
+                var el = document.getElementById('disp_contract_party_rowcount');
+                if (el) el.textContent = String(rows.length);
+                rows.forEach(function (tr, idx) {
+                    tr.setAttribute('data-idx', String(idx));
+                    tr.querySelectorAll('input').forEach(function (inp) {
+                        if (inp.name) inp.name = inp.name.replace(/Rows\[\d+\]/, 'Rows[' + idx + ']');
+                    });
+                });
+            }
+
+            var btnAdd = document.getElementById('btnAddPartyRow');
+            if (btnAdd) {
+                btnAdd.addEventListener('click', function () {
+                    var tbody = document.getElementById('list_contract_party');
+                    if (!tbody) return;
+                    var idx = tbody.querySelectorAll('tr.trdata').length;
+                    var tr = document.createElement('tr');
+                    tr.className = 'trdata data-item';
+                    tr.setAttribute('data-idx', String(idx));
+                    var tdDel = document.createElement('td');
+                    tdDel.className = 'text-center';
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-sm btn-link text-danger p-0 btn-del-party-row';
+                    btn.innerHTML = '<i class="bi bi-trash"></i>';
+                    tdDel.appendChild(btn);
+                    tr.appendChild(tdDel);
+                    colsMeta.forEach(function (col) {
+                        var td = document.createElement('td');
+                        td.className = 'tddata';
+                        td.setAttribute('coloumn-id', col.Code || '');
+                        td.setAttribute('pr-ct-type', col.TableName || '');
+                        td.setAttribute('pr-ct-name', col.Name || '');
+                        td.setAttribute('partycode', col.PartyCode || '');
+                        var inp = document.createElement('input');
+                        inp.type = 'text';
+                        inp.name = 'Rows[' + idx + '].' + (col.Code || '');
+                        inp.className = 'form-control form-control-sm ' + (col.Code || '');
+                        inp.placeholder = col.ValueDesc || '';
+                        if (col.Required) inp.setAttribute('data-required', 'true');
+                        td.appendChild(inp);
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                    updateRowCount();
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('.btn-del-party-row');
+                if (!btn) return;
+                var tr = btn.closest('tr');
+                if (tr) tr.remove();
+                updateRowCount();
+            });
+        })();
+    </script>
+    }
+}

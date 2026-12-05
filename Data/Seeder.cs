@@ -108,6 +108,13 @@ public static class Seeder
         ("SignDetailJson", "TEXT", "text"),
         ("FlagCheckPageSign", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
         ("FlagActive", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
+        ("SignPosition", "TEXT", "text"),
+        ("EmailSend", "TEXT", "text"),
+        ("SendEmailDTimeUTC", "TEXT", "timestamp"),
+        ("SendEmailBy", "TEXT", "text"),
+        ("FinishedBy", "TEXT", "text"),
+        ("CancelBy", "TEXT", "text"),
+        ("InfoToken", "TEXT", "text"),
     ];
 
     private static readonly (string Name, string SqliteType, string PgType)[] ElementCols =
@@ -196,6 +203,9 @@ public static class Seeder
         ("SignType", "TEXT", "text"),
         ("SignFrom", "TEXT", "text"),
         ("BatchGuid", "TEXT", "text"),
+        ("SupplierCode", "TEXT", "text"),
+        ("RemoteSignAgreementUUID", "TEXT", "text"),
+        ("AuthenCode", "TEXT", "text"),
     ];
 
     public static async Task SeedAsync(AppDbContext db)
@@ -433,6 +443,7 @@ public static class Seeder
         await SeedWave3Async(db);
         await SeedWave5Async(db);
         await SeedWave6Async(db);
+        await SeedWave7Async(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -1799,7 +1810,35 @@ public static class Seeder
                 "UpdatedAt" TEXT NULL
             );
             """,
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON \"ParamContractElements\" (\"OrgId\", \"ParamContractCode\");"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON \"ParamContractElements\" (\"OrgId\", \"ParamContractCode\");",
+            """
+            CREATE TABLE IF NOT EXISTS "ContractBatchResults" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ContractBatchResults" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "BatchGuid" TEXT NOT NULL DEFAULT '',
+                "ActionType" TEXT NOT NULL DEFAULT 'SAVEDRAFT',
+                "ContractId" INTEGER NULL,
+                "ContractCode" TEXT NULL,
+                "ContractNo" TEXT NULL,
+                "ApprDTimeUTC" TEXT NULL,
+                "CustomerCode" TEXT NULL,
+                "CustomerMST" TEXT NULL,
+                "CustomerName" TEXT NULL,
+                "CustomerEmail" TEXT NULL,
+                "CustomerPhoneNo" TEXT NULL,
+                "PartyCode" TEXT NULL,
+                "UserNameSign" TEXT NULL,
+                "UserEmail" TEXT NULL,
+                "UserPhone" TEXT NULL,
+                "UserToken" TEXT NULL,
+                "ChannelType" TEXT NULL,
+                "Message" TEXT NOT NULL DEFAULT 'OK',
+                "Detail" TEXT NULL,
+                "FlagResult" TEXT NOT NULL DEFAULT '1',
+                "CreatedAt" TEXT NOT NULL DEFAULT ''
+            );
+            """,
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractBatchResults_OrgId_BatchGuid\" ON \"ContractBatchResults\" (\"OrgId\", \"BatchGuid\");"
         };
         foreach (var ddl in createTables)
         {
@@ -1853,7 +1892,7 @@ public static class Seeder
             "Products", "ProductImages", "ProductFiles", "ProductAttributeValues",
             "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers",
             "TempContracts", "TempContractParties", "TempContractUsers", "TempContractElements", "TempContractFiles", "ProductBoms",
-            "ParamContractElements"
+            "ParamContractElements", "ContractBatchResults"
         };
         var sql = new List<string>
         {
@@ -1900,7 +1939,9 @@ public static class Seeder
             "CREATE TABLE IF NOT EXISTS minicontract.\"ProductBoms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParentProductId\" integer NOT NULL, \"ProductCodeParent\" text NOT NULL DEFAULT '', \"ComponentProductId\" integer NOT NULL, \"ProductCode\" text NOT NULL DEFAULT '', \"ProductCodeUser\" text NULL, \"ProductName\" text NULL, \"UnitCode\" text NULL, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UPBuy\" numeric(18,2) NOT NULL DEFAULT 0, \"UPSell\" numeric(18,2) NOT NULL DEFAULT 0, \"FlagActive\" boolean NOT NULL DEFAULT true, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON minicontract.\"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\")",
             "CREATE TABLE IF NOT EXISTS minicontract.\"ParamContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParamContractCode\" text NOT NULL DEFAULT '', \"ParamContractName\" text NOT NULL DEFAULT '', \"ParamContractType\" text NULL, \"ParamContractDes\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON minicontract.\"ParamContractElements\" (\"OrgId\", \"ParamContractCode\")"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON minicontract.\"ParamContractElements\" (\"OrgId\", \"ParamContractCode\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractBatchResults\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"BatchGuid\" text NOT NULL DEFAULT '', \"ActionType\" text NOT NULL DEFAULT 'SAVEDRAFT', \"ContractId\" integer NULL, \"ContractCode\" text NULL, \"ContractNo\" text NULL, \"ApprDTimeUTC\" timestamp NULL, \"CustomerCode\" text NULL, \"CustomerMST\" text NULL, \"CustomerName\" text NULL, \"CustomerEmail\" text NULL, \"CustomerPhoneNo\" text NULL, \"PartyCode\" text NULL, \"UserNameSign\" text NULL, \"UserEmail\" text NULL, \"UserPhone\" text NULL, \"UserToken\" text NULL, \"ChannelType\" text NULL, \"Message\" text NOT NULL DEFAULT 'OK', \"Detail\" text NULL, \"FlagResult\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractBatchResults_OrgId_BatchGuid\" ON minicontract.\"ContractBatchResults\" (\"OrgId\", \"BatchGuid\")"
         };
         foreach (var t in tables)
             sql.Add($"ALTER TABLE minicontract.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");
@@ -1934,6 +1975,112 @@ public static class Seeder
                 new ParamContractElement { ParamContractCode = "PARTY_B_NAME", ParamContractName = "Tên đối tác Bên B", ParamContractType = "TEXT", ParamContractDes = "Tên đối tác ký kết", FlagActive = true, LUBy = "seed" },
                 new ParamContractElement { ParamContractCode = "PARTY_B_MST", ParamContractName = "MST đối tác Bên B", ParamContractType = "TEXT", ParamContractDes = "Mã số thuế / CCCD đối tác", FlagActive = true, LUBy = "seed" },
                 new ParamContractElement { ParamContractCode = "VAL_CONTRACT", ParamContractName = "Giá trị hợp đồng", ParamContractType = "NUMBER", ParamContractDes = "Tổng giá trị hợp đồng", FlagActive = true, LUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private static async Task SeedWave7Async(AppDbContext db)
+    {
+        // Đảm bảo có ít nhất 1 hợp đồng đã ký hoàn tất & đang thực hiện (CONFIRMED + PROCESSING) để BindDataContractRefNo lọc được ngay
+        if (!await db.Contracts.AnyAsync(c =>
+            c.Status == ContractStatus.Completed &&
+            c.EffStatus == EffStatus.Processing &&
+            !c.FlagContractAnnex))
+        {
+            var dlType = await db.ContractTypes.FirstOrDefaultAsync(t => t.Code == "DL")
+                ?? await db.ContractTypes.FirstOrDefaultAsync();
+            var refContract = new Contract
+            {
+                NetworkID = "NET01",
+                Code = "HD2605-REF1",
+                ContractNo = "DL-2026-REF01",
+                TContractCode = "MAU-DL-01",
+                TContracName = "Mẫu Hợp đồng đại lý",
+                Title = "Hợp đồng nguyên tắc đại lý phân phối 2026 (HĐ gốc)",
+                TypeId = dlType?.Id,
+                Body = "Hợp đồng nguyên tắc đang hiệu lực làm căn cứ ký phụ lục.",
+                Value = 500_000_000m,
+                CurrencyCode = "VND",
+                CurrencyName = "Việt Nam Đồng",
+                CurrencyRate = 1m,
+                ValExchange = 500_000_000m,
+                ValPaymented = 150_000_000m,
+                ValRemain = 350_000_000m,
+                Status = ContractStatus.Completed,
+                EffStatus = EffStatus.Processing,
+                ContractDate = DateTime.Now.Date.AddDays(-15),
+                EffDateStart = DateTime.Now.Date.AddDays(-15),
+                EffDateEnd = DateTime.Now.Date.AddYears(1),
+                SentAt = DateTime.Now.AddDays(-14),
+                ApprAt = DateTime.Now.AddDays(-13),
+                ApprBy = "Công ty HTC",
+                CompletedAt = DateTime.Now.AddDays(-13),
+                ConfirmBy = "Đại lý Thăng Long",
+                ContractFileName = "HD2605-REF1.pdf",
+                ContractFilePath = "/Contract/Pdf/5",
+                ContractFileVersion = "1.0",
+                FlagOrgCreate = true,
+                FlagElement = true,
+                FlagActive = true,
+                ChannelTypeContract = "EMAIL",
+                ChannelTypeOTP = "EMAIL",
+                SignType = "SERVER",
+                NNTFullName = "Công ty HTC",
+                ContactName = "Phòng Pháp chế",
+                UserNameCreate = "Quản trị viên",
+                PositionCreate = "Trưởng phòng",
+                PhoneNoCreate = "0901000001",
+                EMailCreate = "htc@corp.vn",
+                CreatedBy = "seed",
+                CreatedAt = DateTime.Now.AddDays(-15)
+            };
+            refContract.Parties.Add(new ContractParty
+            {
+                PartyCode = "PARTY_A",
+                Role = PartyRole.PartyA,
+                FlagOrgCreate = true,
+                Name = "Công ty HTC",
+                CustomerName = "Công ty HTC",
+                UserNameSign = "Công ty HTC",
+                SignPosition = "Giám đốc",
+                TaxCode = "0100112233",
+                Email = "htc@corp.vn",
+                UserEmail = "htc@corp.vn",
+                SignOrder = 1,
+                HasSigned = true,
+                SignedAt = DateTime.Now.AddDays(-13),
+                ContractPartyStatus = "CONFIRMED",
+                UserSignStatus = "CONFIRMED",
+                UserToken = "TK-REF1-PA",
+                ValContract = 500_000_000m,
+                ValPaymented = 150_000_000m,
+                ValRemain = 350_000_000m,
+                ValExchange = 500_000_000m
+            });
+            refContract.Parties.Add(new ContractParty
+            {
+                PartyCode = "PARTY_B1",
+                Role = PartyRole.PartyB,
+                FlagOrgCreate = false,
+                Name = "Đại lý Thăng Long",
+                CustomerName = "Công ty TNHH Đại lý Thăng Long",
+                UserNameSign = "Trần Minh Tuấn",
+                SignPosition = "Phó Giám đốc",
+                TaxCode = "0108899001",
+                Email = "thanglong@dl.vn",
+                UserEmail = "thanglong@dl.vn",
+                SignOrder = 2,
+                HasSigned = true,
+                SignedAt = DateTime.Now.AddDays(-13),
+                ContractPartyStatus = "CONFIRMED",
+                UserSignStatus = "CONFIRMED",
+                UserToken = "TK-REF1-PB1",
+                ValContract = 500_000_000m,
+                ValPaymented = 150_000_000m,
+                ValRemain = 350_000_000m,
+                ValExchange = 500_000_000m
+            });
+            db.Contracts.Add(refContract);
             await db.SaveChangesAsync();
         }
     }

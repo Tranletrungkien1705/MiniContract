@@ -55,6 +55,17 @@
     <input type="hidden" name="id" value="@Model.Id" />
     <input type="hidden" name="ActionMode" id="hdnInfoActionMode" value="save" />
     <input type="hidden" name="CurrencyName" value="@(Model.CurrencyName ?? "Việt Nam Đồng")" />
+    <input type="hidden" name="ValPaymented" value="@Model.ValPaymented" />
+    <input type="hidden" name="ContractCodeOS" value="@Model.ContractCodeOS" />
+    <input type="hidden" name="FlagIsOS" value="@Model.FlagIsOS.ToString().ToLowerInvariant()" />
+    <input type="hidden" name="SignType" value="@Model.SignType" />
+    <input type="hidden" name="SolutionCodeSignature" value="@Model.SolutionCodeSignature" />
+    <input type="hidden" name="NNTFullName" value="@Model.NNTFullName" />
+    <input type="hidden" name="ContactName" value="@Model.ContactName" />
+    <input type="hidden" name="UserNameCreate" value="@Model.UserNameCreate" />
+    <input type="hidden" name="PositionCreate" value="@Model.PositionCreate" />
+    <input type="hidden" name="PhoneNoCreate" value="@Model.PhoneNoCreate" />
+    <input type="hidden" name="EMailCreate" value="@Model.EMailCreate" />
 
     <div class="card">
         <div class="card-header bg-white pb-0 border-bottom-0">
@@ -232,7 +243,11 @@
                         {
                             var f = files[i];
                             <tr>
-                                <td><input name="Files[@i].ContractFileName" value="@f.ContractFileName" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td>
+                                    <input type="hidden" name="Files[@i].RefDocType" value="@f.RefDocType" />
+                                    <input type="hidden" name="Files[@i].FlagActive" value="@f.FlagActive.ToString().ToLowerInvariant()" />
+                                    <input name="Files[@i].ContractFileName" value="@f.ContractFileName" class="form-control form-control-sm" readonly="@(!isEditable)" />
+                                </td>
                                 <td><input name="Files[@i].ContractFilePath" value="@f.ContractFilePath" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
                                 <td><input name="Files[@i].ContractFileDesc" value="@f.ContractFileDesc" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
                                 <td class="text-center">
@@ -266,6 +281,11 @@
                             <input type="hidden" name="FlagCheckOTP" value="false" />
                             <label class="form-check-label fw-semibold" for="ck_flagCheckOTP">Xác thực OTP khi ký</label>
                         </div>
+                        <div class="form-check small">
+                            <input type="checkbox" class="form-check-input" id="ck_flagPartnerSignFirst" name="FlagCreatePartnerSignFirst" value="true" checked="@Model.FlagCreatePartnerSignFirst" />
+                            <input type="hidden" name="FlagCreatePartnerSignFirst" value="false" />
+                            <label class="form-check-label fw-semibold" for="ck_flagPartnerSignFirst">Đối tác ký trước</label>
+                        </div>
                     </div>
                     @if (isEditable)
                     {
@@ -292,7 +312,23 @@
                         {
                             var p = parties[i];
                             <tr>
-                                <td><input name="Parties[@i].PartyCode" value="@p.PartyCode" class="form-control form-control-sm" style="width:95px" readonly="@(!isEditable)" /></td>
+                                <td>
+                                    <input type="hidden" name="Parties[@i].CustomerCodeSys" value="@p.CustomerCodeSys" />
+                                    <input type="hidden" name="Parties[@i].CustomerCode" value="@p.CustomerCode" />
+                                    <input type="hidden" name="Parties[@i].CustomerAddress" value="@p.CustomerAddress" />
+                                    <input type="hidden" name="Parties[@i].CustomerWebsite" value="@p.CustomerWebsite" />
+                                    <input type="hidden" name="Parties[@i].ZaloUserID" value="@p.ZaloUserID" />
+                                    <input type="hidden" name="Parties[@i].BankCode" value="@p.BankCode" />
+                                    <input type="hidden" name="Parties[@i].BankName" value="@p.BankName" />
+                                    <input type="hidden" name="Parties[@i].BankAccountNo" value="@p.BankAccountNo" />
+                                    <input type="hidden" name="Parties[@i].RepresentName" value="@p.RepresentName" />
+                                    <input type="hidden" name="Parties[@i].RepresentPosition" value="@p.RepresentPosition" />
+                                    <input type="hidden" name="Parties[@i].ValContract" value="@p.ValContract" />
+                                    <input type="hidden" name="Parties[@i].ValPaymented" value="@p.ValPaymented" />
+                                    <input type="hidden" name="Parties[@i].Description" value="@p.Description" />
+                                    <input type="hidden" name="Parties[@i].Remark" value="@p.Remark" />
+                                    <input name="Parties[@i].PartyCode" value="@p.PartyCode" class="form-control form-control-sm" style="width:95px" readonly="@(!isEditable)" />
+                                </td>
                                 <td>
                                     <select name="Parties[@i].Role" class="form-select form-select-sm" disabled="@(!isEditable)">
                                         <option value="0" selected="@(p.Role == PartyRole.PartyA)">Bên A</option>
@@ -347,6 +383,17 @@
                             var el = elements[i];
                             <tr>
                                 <td>
+                                    <input type="hidden" name="Elements[@i].ElementId" value="@el.ElementId" />
+                                    <input type="hidden" name="Elements[@i].UserCodeSysSign" value="@el.UserCodeSysSign" />
+                                    <input type="hidden" name="Elements[@i].ParamContractCode" value="@el.ParamContractCode" />
+                                    <input type="hidden" name="Elements[@i].DataType" value="@el.DataType" />
+                                    <input type="hidden" name="Elements[@i].ElementDes" value="@el.ElementDes" />
+                                    <input type="hidden" name="Elements[@i].ElementWidth" value="@el.ElementWidth" />
+                                    <input type="hidden" name="Elements[@i].ElementHeight" value="@el.ElementHeight" />
+                                    <input type="hidden" name="Elements[@i].PageWidth" value="@el.PageWidth" />
+                                    <input type="hidden" name="Elements[@i].PageHeight" value="@el.PageHeight" />
+                                    <input type="hidden" name="Elements[@i].FontSize1" value="@el.FontSize1" />
+                                    <input type="hidden" name="Elements[@i].FontSize2" value="@el.FontSize2" />
                                     <select name="Elements[@i].ElementType" class="form-select form-select-sm" disabled="@(!isEditable)">
                                         @foreach (var et in new[] { "DIGITAL", "ELECTRONIC", "SHORT", "CONTRACTNO", "CONTRACTDATE", "TEXT", "DATE", "NUMBER" })
                                         {

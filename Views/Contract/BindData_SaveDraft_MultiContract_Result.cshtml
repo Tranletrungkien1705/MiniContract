@@ -1,0 +1,113 @@
+@model List<ContractBatchResult>
+@{
+    var isPartial = (ViewBag.IsPartial as bool?) ?? false;
+    if (isPartial) { Layout = null; }
+    else { ViewData["Title"] = "Kết quả kiểm tra & xử lý lô hợp đồng"; }
+    var items = Model ?? [];
+    var guid = ViewBag.Guid as string ?? "";
+    var actionType = ViewBag.ActionType as string ?? "SAVEDRAFT";
+    int totalContract = items.Count;
+    int successContract = items.Count(x => x.Message == "OK");
+    int failedContract = items.Count(x => x.Message == "NG");
+    bool flagAutoRedirect = string.Equals(actionType, "SIGNMULTIANDSENDMESSAGE", StringComparison.OrdinalIgnoreCase) && totalContract > 0;
+}
+<!-- port 1:1 Contract_Contract/BindData_SaveDraft_MultiContract_Result.cshtml — Contract_Contract -->
+@if (!isPartial)
+{
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h1 class="h4 fw-bold mb-1">
+                Kết quả kiểm tra &amp; lưu lô hợp đồng
+                <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/BindData_SaveDraft_MultiContract_Result.cshtml — Contract_Contract)</small>
+            </h1>
+            <div class="small text-muted">Mã lô (BatchGuid): <code>@(string.IsNullOrEmpty(guid) ? "—" : guid)</code> · Hành động: <code>@actionType</code></div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/Contract/Modal_Process_MultiContract?guid=@Uri.EscapeDataString(guid)" class="btn btn-sm btn-outline-primary">Mở điều phối lô</a>
+            <a href="/Contract/SignMulti" class="btn btn-sm btn-outline-success">Chuyển sang Ký nhiều</a>
+        </div>
+    </div>
+}
+
+<input type="hidden" name="ContractResultGuid" class="ContractResultGuid" id="hdnContractResultGuid" value="@guid" />
+<input type="hidden" id="hdnFlagAutoRedirect" value="@(flagAutoRedirect ? "1" : "0")" />
+
+<div id="body-SaveDraft-Result" class="card mx-auto mb-3" style="max-width:720px;">
+    <div class="card-header bg-light fw-semibold">Tiến trình xử lý nhiều hợp đồng</div>
+    <div class="card-body px-4">
+        <h6 class="fw-bold mb-3">Kết quả kiểm tra thông tin hợp đồng:</h6>
+        <div class="ms-3 mb-3">
+            <div class="mb-1">Tổng số lượng hợp đồng: <strong class="total-ctr">@totalContract</strong></div>
+            <div class="mb-1 text-primary">Kiểm tra thành công: <strong class="success-ctr">@successContract</strong></div>
+            <div class="text-danger">Hợp đồng lỗi, không hợp lệ: <strong class="failed-ctr">@failedContract</strong></div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap align-items-center mb-2">
+            @if (!string.IsNullOrEmpty(guid))
+            {
+                <a href="/Contract/ExportCreateMultiContractResult?guid=@Uri.EscapeDataString(guid)" class="btn btn-sm btn-outline-secondary" id="btnExportMultiResult">
+                    <i class="bi bi-download me-1"></i>Xuất CSV/Excel chi tiết kết quả
+                </a>
+            }
+            <a id="btnConinueSignAndSend" href="/Contract/SignMulti" class="btn btn-sm btn-primary">
+                Tiếp tục ký và gửi các hợp đồng hợp lệ
+            </a>
+        </div>
+        <div class="small text-muted fst-italic">Nhấn nút "Tiếp tục" để hệ thống thực hiện ký và gửi các hợp đồng hợp lệ.</div>
+    </div>
+</div>
+
+@if (items.Count > 0)
+{
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Số HĐ</th>
+                            <th>Mã tra cứu</th>
+                            <th>Đối tác</th>
+                            <th>MST</th>
+                            <th>Email</th>
+                            <th>Kết quả</th>
+                            <th>Chi tiết / Mã lỗi V10</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @for (int i = 0; i < items.Count; i++)
+                    {
+                        var r = items[i];
+                        <tr>
+                            <td>@(i + 1)</td>
+                            <td>@r.ContractNo</td>
+                            <td><code>@r.ContractCode</code></td>
+                            <td>@r.CustomerName</td>
+                            <td>@r.CustomerMST</td>
+                            <td>@r.CustomerEmail</td>
+                            <td><span class="badge bg-@(r.Message == "OK" ? "success" : "danger")">@r.Message</span></td>
+                            <td class="small"><code>@r.Detail</code></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@if (!isPartial)
+{
+    @section Scripts {
+    <script>
+        (function () {
+            var flagEl = document.getElementById('hdnFlagAutoRedirect');
+            if (flagEl && flagEl.value === '1') {
+                setTimeout(function () {
+                    window.location.href = '/Contract/SignMulti';
+                }, 2000);
+            }
+        })();
+    </script>
+    }
+}

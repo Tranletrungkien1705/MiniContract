@@ -754,6 +754,7 @@ public class ContractController(IContractService svc, ICustomerService customerS
     public async Task<IActionResult> Scripts_CreateContract()
     {
         ViewBag.Types = await svc.TypesAsync();
+        ViewBag.TempContracts = (await tempSvc.SearchAsync(new TempContractSearchFilter { FlagActive = true, PageSize = 50 })).Items;
         ViewBag.BatchGuid = Guid.NewGuid().ToString("N");
         return View("Scripts_CreateContract");
     }
@@ -805,5 +806,212 @@ public class ContractController(IContractService svc, ICustomerService customerS
         ViewBag.AllContracts = all;
         ViewBag.ParamElements = await svc.GetParamContractElementsAsync();
         return View("Scripts_Pdf_Detail", c);
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 7 — 10 MÀN CONTRACT_CONTRACT/* (Batch, RefNo, ESignServer/Remote, SendMulti)
+    // ═════════════════════════════════════════════════════════════════
+
+    // 1. port 1:1 Contract_Contract/BindData_Contract_Party_Info.cshtml
+    [HttpGet("/Contract/BindData_Contract_Party_Info/{tempContractId:int?}")]
+    [HttpGet("/Contract_Contract/BindData_Contract_Party_Info/{tempContractId:int?}")]
+    public async Task<IActionResult> BindData_Contract_Party_Info(int? tempContractId, bool partial = false)
+    {
+        var (tpl, cols) = await svc.BuildDynamicPartyColumnsAsync(tempContractId);
+        ViewBag.Templates = (await tempSvc.SearchAsync(new TempContractSearchFilter { FlagActive = true, PageSize = 50 })).Items;
+        ViewBag.SelectedTemplate = tpl;
+        ViewBag.Columns = cols;
+        ViewBag.IsPartial = partial;
+        return partial ? PartialView("BindData_Contract_Party_Info", cols) : View("BindData_Contract_Party_Info", cols);
+    }
+
+    // 2. port 1:1 Contract_Contract/BindData_Contract_SendHist.cshtml
+    [HttpGet("/Contract/BindData_Contract_SendHist/{id:int?}")]
+    [HttpGet("/Contract_Contract/BindData_Contract_SendHist/{id:int?}")]
+    public async Task<IActionResult> BindData_Contract_SendHist(int? id, string? bulletinType, bool canSend = true, bool partial = false)
+    {
+        var all = await svc.ListAsync(null, null);
+        var targetId = id ?? all.FirstOrDefault()?.Id ?? 0;
+        var (contract, items) = await svc.GetSendHistPopupAsync(targetId, bulletinType, canSend);
+        ViewBag.AllContracts = all;
+        ViewBag.ContractData = contract;
+        ViewBag.BulletinType = bulletinType ?? "";
+        ViewBag.CanSend = !string.Equals(bulletinType, "OTP", StringComparison.OrdinalIgnoreCase) && canSend;
+        ViewBag.IsPartial = partial;
+        return partial ? PartialView("BindData_Contract_SendHist", items) : View("BindData_Contract_SendHist", items);
+    }
+
+    [HttpPost("/Contract/BindData_Contract_SendHist/{id:int}")]
+    [HttpPost("/Contract_Contract/BindData_Contract_SendHist/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendFromBindHist(int id, List<ResendItemInput> items, string? bulletinType)
+    {
+        var selected = (items ?? []).Where(x => !string.IsNullOrWhiteSpace(x.InfoReceive) && !string.IsNullOrWhiteSpace(x.UserToken)).ToList();
+        var (ok, msg, _) = await svc.ResendContractAsync(id, selected);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(BindData_Contract_SendHist), new { id, bulletinType, canSend = true });
+    }
+
+    // 3. port 1:1 Contract_Contract/BindData_SaveDraft_MultiContract_Process.cshtml
+    [HttpGet("/Contract/BindData_SaveDraft_MultiContract_Process")]
+    [HttpGet("/Contract_Contract/BindData_SaveDraft_MultiContract_Process")]
+    public IActionResult BindData_SaveDraft_MultiContract_Process(int total = 10, int checkedCount = 0, bool partial = false)
+    {
+        ViewBag.TotalCtr = Math.Max(0, total);
+        ViewBag.CheckedCtr = Math.Clamp(checkedCount, 0, Math.Max(0, total));
+        ViewBag.IsPartial = partial;
+        return partial ? PartialView("BindData_SaveDraft_MultiContract_Process") : View("BindData_SaveDraft_MultiContract_Process");
+    }
+
+    // 4. port 1:1 Contract_Contract/BindData_SaveDraft_MultiContract_Result.cshtml
+    [HttpGet("/Contract/BindData_SaveDraft_MultiContract_Result")]
+    [HttpGet("/Contract_Contract/BindData_SaveDraft_MultiContract_Result")]
+    public async Task<IActionResult> BindData_SaveDraft_MultiContract_Result(string? guid, string? actionType, bool partial = false)
+    {
+        var items = string.IsNullOrWhiteSpace(guid) ? [] : await svc.GetBatchResultsAsync(guid);
+        ViewBag.Guid = guid ?? "";
+        ViewBag.ActionType = actionType ?? items.FirstOrDefault()?.ActionType ?? "SAVEDRAFT";
+        ViewBag.IsPartial = partial;
+        return partial
+            ? PartialView("BindData_SaveDraft_MultiContract_Result", items)
+            : View("BindData_SaveDraft_MultiContract_Result", items);
+    }
+
+    [HttpGet("/Contract/ExportCreateMultiContractResult")]
+    [HttpGet("/Contract_Contract/ExportCreateMultiContractResult")]
+    public async Task<IActionResult> ExportCreateMultiContractResult(string guid)
+        => File(await svc.ExportBatchResultsCsvAsync(guid), "text/csv; charset=utf-8", $"BatchResult-{guid}.csv");
+
+    // 5. port 1:1 Contract_Contract/BindData_SignAndSend_MultiContract_Process.cshtml
+    [HttpGet("/Contract/BindData_SignAndSend_MultiContract_Process")]
+    [HttpGet("/Contract_Contract/BindData_SignAndSend_MultiContract_Process")]
+    public async Task<IActionResult> BindData_SignAndSend_MultiContract_Process(string? guid, bool partial = false)
+    {
+        var items = string.IsNullOrWhiteSpace(guid) ? [] : await svc.GetBatchResultsAsync(guid);
+        ViewBag.SignAndSendMsgContractGuid = guid ?? "";
+        ViewBag.IsPartial = partial;
+        return partial
+            ? PartialView("BindData_SignAndSend_MultiContract_Process", items)
+            : View("BindData_SignAndSend_MultiContract_Process", items);
+    }
+
+    // 6. port 1:1 Contract_Contract/BindDataContractRefNo.cshtml
+    [HttpGet("/Contract/BindDataContractRefNo")]
+    [HttpGet("/Contract_Contract/BindDataContractRefNo")]
+    public async Task<IActionResult> BindDataContractRefNo(
+        string? contractNo, string? contractName, string? contractCode,
+        bool onlyProcessing = true, int page = 0, int pageSize = 10, bool partial = false)
+    {
+        var res = await svc.SearchContractRefNoPagedAsync(contractNo, contractName, contractCode, onlyProcessing, page, pageSize);
+        ViewBag.ContractNo = contractNo ?? "";
+        ViewBag.ContractName = contractName ?? "";
+        ViewBag.ContractCode = contractCode ?? "";
+        ViewBag.OnlyProcessing = onlyProcessing;
+        ViewBag.IsPartial = partial;
+        return partial ? PartialView("BindDataContractRefNo", res) : View("BindDataContractRefNo", res);
+    }
+
+    // 7. port 1:1 Contract_Contract/ESignRemote.cshtml
+    [HttpGet("/Contract/ESignRemote/{id:int?}")]
+    [HttpGet("/Contract_Contract/ESignRemote/{id:int?}")]
+    public async Task<IActionResult> ESignRemote(int? id)
+    {
+        var all = await svc.ListAsync(null, null);
+        var targetId = id ?? all.FirstOrDefault(x => x.Status is ContractStatus.Draft or ContractStatus.Sent or ContractStatus.PartiallySigned)?.Id
+            ?? all.FirstOrDefault()?.Id ?? 0;
+        var c = targetId > 0 ? await svc.GetAsync(targetId) : null;
+        if (c == null) return NotFound();
+        ViewBag.AllContracts = all;
+        ViewBag.FinishReasons = (await svc.GetModalDataAsync(c.Id)).FinishReasons;
+        return View("ESignRemote", c);
+    }
+
+    [HttpPost("/Contract/ESignRemote/{id:int}")]
+    [HttpPost("/Contract_Contract/ESignRemote/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ESignRemote(int id, ESignRequestInput input)
+    {
+        var (ok, msg, _, _) = await svc.ApprovedAndSignServerOrRemoteAsync(id, input, isRemote: true);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(ESignRemote), new { id });
+    }
+
+    // 8. port 1:1 Contract_Contract/ESignServer.cshtml
+    [HttpGet("/Contract/ESignServer/{id:int?}")]
+    [HttpGet("/Contract_Contract/ESignServer/{id:int?}")]
+    public async Task<IActionResult> ESignServer(int? id)
+    {
+        var all = await svc.ListAsync(null, null);
+        var targetId = id ?? all.FirstOrDefault(x => x.Status is ContractStatus.Draft or ContractStatus.Sent or ContractStatus.PartiallySigned)?.Id
+            ?? all.FirstOrDefault()?.Id ?? 0;
+        var c = targetId > 0 ? await svc.GetAsync(targetId) : null;
+        if (c == null) return NotFound();
+        ViewBag.AllContracts = all;
+        ViewBag.FinishReasons = (await svc.GetModalDataAsync(c.Id)).FinishReasons;
+        return View("ESignServer", c);
+    }
+
+    [HttpPost("/Contract/ESignServer/{id:int}")]
+    [HttpPost("/Contract_Contract/ESignServer/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ESignServer(int id, ESignRequestInput input)
+    {
+        var (ok, msg, _, _) = await svc.ApprovedAndSignServerOrRemoteAsync(id, input, isRemote: false);
+        TempData[ok ? "Success" : "Error"] = msg;
+        return RedirectToAction(nameof(ESignServer), new { id });
+    }
+
+    // 9. port 1:1 Contract_Contract/Modal_Process_MultiContract.cshtml
+    [HttpGet("/Contract/Modal_Process_MultiContract")]
+    [HttpGet("/Contract_Contract/Modal_Process_MultiContract")]
+    public async Task<IActionResult> Modal_Process_MultiContract(string? guid, string? actionType)
+    {
+        ViewBag.Types = await svc.TypesAsync();
+        ViewBag.TempContracts = (await tempSvc.SearchAsync(new TempContractSearchFilter { FlagActive = true, PageSize = 50 })).Items;
+        var results = string.IsNullOrWhiteSpace(guid) ? [] : await svc.GetBatchResultsAsync(guid);
+        ViewBag.Guid = guid ?? "";
+        ViewBag.ActionType = actionType ?? results.FirstOrDefault()?.ActionType ?? "SAVEDRAFT";
+        return View("Modal_Process_MultiContract", results);
+    }
+
+    [HttpPost("/Contract/Modal_Process_MultiContract")]
+    [HttpPost("/Contract_Contract/Modal_Process_MultiContract")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RunModalProcessMultiContract(CreateMultiInput input, string actionType = "SAVEDRAFT")
+    {
+        input.CreatedBy = "web";
+        var (batchGuid, act, results) = await svc.ProcessMultiBatchAsync(input, actionType);
+        TempData[results.All(x => x.Message == "OK") ? "Success" : "Error"] =
+            $"Lô {batchGuid[..Math.Min(8, batchGuid.Length)]}: thành công {results.Count(x => x.Message == "OK")}/{results.Count}, lỗi {results.Count(x => x.Message == "NG")}.";
+        return RedirectToAction(nameof(Modal_Process_MultiContract), new { guid = batchGuid, actionType = act });
+    }
+
+    // 10. port 1:1 Contract_Contract/Modal_SendMulti.cshtml
+    [HttpGet("/Contract/Modal_SendMulti")]
+    [HttpGet("/Contract_Contract/Modal_SendMulti")]
+    public async Task<IActionResult> Modal_SendMulti(string? q, ContractStatus? status)
+    {
+        var list = await svc.ListForSignMultiAsync(q, status);
+        ViewBag.Q = q ?? "";
+        ViewBag.Status = status;
+        return View("Modal_SendMulti", list);
+    }
+
+    [HttpPost("/Contract/SendMulti")]
+    [HttpPost("/Contract_Contract/SendMulti")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendMulti(List<int> contractIds, string sendType = "NOTRECIEVEDONLY", bool send2OrgCreate = false)
+    {
+        if (contractIds == null || contractIds.Count == 0)
+        {
+            TempData["Error"] = "Vui lòng chọn ít nhất 1 hợp đồng để gửi.";
+            return RedirectToAction(nameof(Modal_SendMulti));
+        }
+        var summary = await svc.SendMultiContractsAsync(contractIds, sendType, send2OrgCreate);
+        ViewBag.SendSummary = summary;
+        TempData[summary.Success ? "Success" : "Error"] =
+            $"Đã gửi {summary.TotalSentUsers} lượt người ký trên {summary.TotalContracts} HĐ/TL (chưa gửi: {summary.TotalUnsentUsers}).";
+        var list = await svc.ListForSignMultiAsync(null, null);
+        return View("Modal_SendMulti", list);
     }
 }

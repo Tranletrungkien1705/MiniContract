@@ -1035,7 +1035,7 @@ public class ApiV1Controller(
     public async Task<IActionResult> ParamElements()
         => Ok((await svc.GetParamContractElementsAsync()).Select(p => new
         {
-            p.Id, p.ParamContractCode, p.ParamContractName, p.ParamContractType, p.ParamContractDes, p.FlagActive
+            p.Id, p.ParamContractCode, p.ParamContractName, p.ParamContractType, p.ParamContractDes, p.FlagActive, p.LUBy, p.UpdatedAt
         }));
 
     [HttpGet("contracts/{id:int}/elements")]
@@ -1054,9 +1054,9 @@ public class ApiV1Controller(
                 e.Id, e.ElementId, e.PartyCode, e.UserCodeSysSign, e.ElementType, e.ParamContractCode, e.DataType,
                 e.ElementCode, e.ElementName, e.ElementDes, e.ElementTypeValue, e.PageIdx,
                 e.ElementX, e.ElementY, e.ElementWidth, e.ElementHeight, e.PageWidth, e.PageHeight,
-                e.FontSize1, e.FontSize2, e.ElementImageName, e.FlagIsFilePath,
+                e.FontSize1, e.FontSize2, e.ElementImageSpec, e.ElementImageName, e.ElementImageBGSpec, e.FlagIsFilePath,
                 e.ElementSignStatus, e.TimeOfSigning, e.ConfirmBy, e.SignTypeCTS, e.SerialNumberCA, e.SigningReason,
-                e.ElementOpSys, e.ElementBrowser, e.SignFrom, e.ElementIP, e.InfoToken, e.ConfirmDTimeUTC, e.ElementJson
+                e.ElementOpSys, e.ElementBrowser, e.SignFrom, e.ElementIP, e.InfoToken, e.ConfirmDTimeUTC, e.ElementJson, e.FlagActive
             })
         });
     }
@@ -1075,7 +1075,8 @@ public class ApiV1Controller(
                 e.Id, e.ElementId, e.PartyCode, e.UserCodeSysSign, e.ElementType, e.ParamContractCode, e.DataType,
                 e.ElementCode, e.ElementName, e.ElementDes, e.ElementTypeValue, e.PageIdx,
                 e.ElementX, e.ElementY, e.ElementWidth, e.ElementHeight, e.PageWidth, e.PageHeight,
-                e.FontSize1, e.FontSize2, e.ElementSignStatus
+                e.FontSize1, e.FontSize2, e.ElementImageSpec, e.ElementImageName, e.ElementImageBGSpec, e.FlagIsFilePath,
+                e.ElementSignStatus, e.FlagActive
             })
         });
     }
@@ -1096,7 +1097,7 @@ public class ApiV1Controller(
             {
                 h.Id, h.ContractId, h.ContractCode, h.PartyCode, h.PartyName, h.UserName,
                 h.UserToken, h.ChannelType, h.BulletinType, h.InfoReceive, h.DTimeSend,
-                h.FlagActive, h.Remark, h.RefCode00, h.RefCode01, h.RefCode02, h.RefCode03
+                h.FlagActive, h.Remark, h.RefCode00, h.RefCode01, h.RefCode02, h.RefCode03, h.LUBy, h.UpdatedAt
             })
         });
     }
@@ -1141,8 +1142,130 @@ public class ApiV1Controller(
     {
         var vm = await svc.ChangeContractTypeDefaultsAsync(typeId, contractType);
         return vm == null
-            ? NotFound(new { error = "Không tìm thấy loại hợp đồng.", errorCode = "ErridQContract.Mst_ContractType_NotFound" })
+            ? NotFound(new { error = "Không tìm thấy loại hợp đồng.", errorCode = "ErridnQContract.Mst_ContractType_CheckDB_OrganNotFound" })
             : Ok(vm);
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 7 API — 12 MÀN CONTRACT_CONTRACT/* + ESIGN/*
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpPut("contracts/{id:int}/parties/{partyId:int}")]
+    public async Task<IActionResult> PatchContractParty(int id, int partyId, [FromBody] ContractPartyPatchInput patch)
+    {
+        var (ok, msg, p) = await svc.PatchContractPartyAsync(id, partyId, patch);
+        if (!ok || p == null) return BadRequest(new { ok = false, error = msg });
+        return Ok(new
+        {
+            ok = true,
+            msg,
+            party = new
+            {
+                p.Id, p.PartyCode, p.CustomerCodeSys, p.CustomerCode, p.CustomerName,
+                p.Name, p.TaxCode, p.Email, p.Phone, p.CustomerAddress, p.CustomerWebsite, p.CustomerMobilePhone, p.ZaloUserID,
+                p.BankCode, p.BankName, p.BankAccountNo, p.RepresentName, p.RepresentPosition,
+                p.ValContract, p.ValPaymented, p.ValRemain, p.ValExchange,
+                p.Description, p.Remark, p.FlagOrgCreate, p.ContractPartyStatus, p.UserToken, p.AccessKey, p.UserSignStatus,
+                p.UserCodeSysSign, p.UserCodeSign, p.UserNameSign, p.UserEmail, p.UserPhone, p.UserZalo,
+                p.SendDateUTC, p.SendBy, p.FlagSendUser, p.ConfirmBy, p.SignDetailJson, p.FlagCheckPageSign, p.FlagActive,
+                p.SignPosition, p.EmailSend, p.SendEmailDTimeUTC, p.SendEmailBy, p.FinishedBy, p.CancelBy, p.InfoToken
+            }
+        });
+    }
+
+    [HttpGet("contracts/party-columns")]
+    public async Task<IActionResult> PartyColumns([FromQuery] int? tempContractId)
+    {
+        var (tpl, cols) = await svc.BuildDynamicPartyColumnsAsync(tempContractId);
+        return Ok(new { templateId = tpl?.Id, tContractCode = tpl?.TContractCode, tContracName = tpl?.TContracName, columns = cols });
+    }
+
+    [HttpGet("contracts/ref-no")]
+    public async Task<IActionResult> RefNoPaged(
+        [FromQuery] string? contractNo,
+        [FromQuery] string? contractName,
+        [FromQuery] string? contractCode,
+        [FromQuery] bool onlyProcessing = true,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 10)
+    {
+        var res = await svc.SearchContractRefNoPagedAsync(contractNo, contractName, contractCode, onlyProcessing, page, pageSize);
+        return Ok(new
+        {
+            res.Page,
+            res.PageSize,
+            res.TotalCount,
+            res.TotalPages,
+            res.TotalValContract,
+            res.TotalValPaymented,
+            items = res.Items.Select(ToListDto)
+        });
+    }
+
+    [HttpPost("contracts/batch-process")]
+    public async Task<IActionResult> BatchProcess([FromBody] CreateMultiInput input, [FromQuery] string actionType = "SAVEDRAFT")
+    {
+        var (batchGuid, act, results) = await svc.ProcessMultiBatchAsync(input, actionType);
+        return Ok(new
+        {
+            batchGuid,
+            actionType = act,
+            total = results.Count,
+            successCount = results.Count(x => x.Message == "OK"),
+            failedCount = results.Count(x => x.Message == "NG"),
+            items = results
+        });
+    }
+
+    [HttpGet("contracts/batch-process/{batchGuid}")]
+    public async Task<IActionResult> BatchProcessResult(string batchGuid)
+    {
+        var results = await svc.GetBatchResultsAsync(batchGuid);
+        return Ok(new
+        {
+            batchGuid,
+            total = results.Count,
+            successCount = results.Count(x => x.Message == "OK"),
+            failedCount = results.Count(x => x.Message == "NG"),
+            items = results
+        });
+    }
+
+    [HttpGet("contracts/batch-process/{batchGuid}/export")]
+    public async Task<IActionResult> ExportBatchProcess(string batchGuid)
+        => File(await svc.ExportBatchResultsCsvAsync(batchGuid), "text/csv; charset=utf-8", $"BatchResult-{batchGuid}.csv");
+
+    [HttpPost("contracts/send-multi")]
+    public async Task<IActionResult> SendMulti([FromBody] SendMultiApiReq req)
+    {
+        if (req.ContractIds == null || req.ContractIds.Count == 0)
+            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để gửi.", errorCode = "ErridQContract.Contract_Contract_SendContractToParty" });
+        var res = await svc.SendMultiContractsAsync(req.ContractIds, req.SendType ?? "NOTRECIEVEDONLY", req.Send2OrgCreate);
+        return Ok(res);
+    }
+
+    [HttpPost("contracts/{id:int}/esign-server")]
+    public async Task<IActionResult> ESignServer(int id, [FromBody] ESignRequestInput input)
+    {
+        var (ok, msg, errorCode, data) = await svc.ApprovedAndSignServerOrRemoteAsync(id, input, isRemote: false);
+        if (!ok || data == null) return BadRequest(new { ok = false, error = msg, errorCode });
+        return Ok(new { ok = true, msg, contract = ToDetailDto(data) });
+    }
+
+    [HttpPost("contracts/{id:int}/esign-remote")]
+    public async Task<IActionResult> ESignRemote(int id, [FromBody] ESignRequestInput input)
+    {
+        var (ok, msg, errorCode, data) = await svc.ApprovedAndSignServerOrRemoteAsync(id, input, isRemote: true);
+        if (!ok || data == null) return BadRequest(new { ok = false, error = msg, errorCode });
+        return Ok(new { ok = true, msg, contract = ToDetailDto(data) });
+    }
+
+    [HttpPost("esign/party-remote-sign")]
+    public async Task<IActionResult> PartyRemoteSign([FromBody] PartyRemoteSignInput input)
+    {
+        var res = await svc.PartyRemoteSignAsync(input);
+        if (!res.Ok) return BadRequest(res);
+        return Ok(res);
     }
 
     private static object ToTempContractDto(TempContract t) => new
@@ -1323,14 +1446,16 @@ public class ApiV1Controller(
             p.ValContract, p.ValPaymented, p.ValRemain, p.ValExchange,
             p.Description, p.Remark, p.FlagOrgCreate, p.ContractPartyStatus, p.UserToken, p.AccessKey, p.UserSignStatus,
             p.UserCodeSysSign, p.UserCodeSign, p.UserNameSign, p.UserEmail, p.UserPhone, p.UserZalo,
-            p.SendDateUTC, p.SendBy, p.FlagSendUser, p.ConfirmBy, p.FlagCheckPageSign, p.FlagActive,
+            p.SendDateUTC, p.SendBy, p.FlagSendUser, p.ConfirmBy, p.SignDetailJson, p.FlagCheckPageSign, p.FlagActive,
+            p.SignPosition, p.EmailSend, p.SendEmailDTimeUTC, p.SendEmailBy, p.FinishedBy, p.CancelBy, p.InfoToken,
             role = Ui.Role(p.Role), p.SignOrder, p.HasSigned, p.SignedAt
         }),
         signatures = c.Signatures.Select(s => new
         {
             s.Id, s.PartyId, s.SignerName, method = Ui.Method(s.Method), s.CertSubject, s.SignedAt,
             s.ElementType, s.PageIdx, s.SigningReason, s.SerialNumberCA, s.CertIssuer, s.CertTaxCode,
-            s.CertNotBefore, s.CertNotAfter, s.SignType, s.SignFrom, s.BatchGuid
+            s.CertNotBefore, s.CertNotAfter, s.SignType, s.SignFrom, s.BatchGuid,
+            s.SupplierCode, s.RemoteSignAgreementUUID, s.AuthenCode
         }),
         files = c.Files.OrderBy(f => f.Idx).Select(f => new
         {
@@ -1341,8 +1466,8 @@ public class ApiV1Controller(
             e.Id, e.PartyId, e.ElementId, e.PartyCode, e.UserCodeSysSign, e.ElementType, e.ParamContractCode, e.DataType,
             e.ElementCode, e.ElementName, e.ElementDes, e.PageIdx, e.ElementX, e.ElementY,
             e.ElementWidth, e.ElementHeight, e.PageWidth, e.PageHeight, e.ElementTypeValue,
-            e.ElementImageName, e.FlagIsFilePath, e.FontSize1, e.FontSize2,
-            e.ElementOpSys, e.ElementBrowser, e.SignFrom, e.ElementIP, e.InfoToken, e.ConfirmDTimeUTC, e.FlagActive,
+            e.ElementImageSpec, e.ElementImageName, e.ElementImageBGSpec, e.FlagIsFilePath, e.FontSize1, e.FontSize2,
+            e.ElementOpSys, e.ElementBrowser, e.SignFrom, e.ElementIP, e.InfoToken, e.ConfirmDTimeUTC, e.ElementJson, e.FlagActive,
             e.ElementSignStatus, e.TimeOfSigning, e.ConfirmBy, e.SignTypeCTS, e.SerialNumberCA, e.SigningReason
         })
     };
@@ -1430,3 +1555,4 @@ public class ActiveToggleReq { public bool Active { get; set; } }
 public class CheckCertReq { public string? MST { get; set; } public string? SignType { get; set; } public string? CANumber { get; set; } }
 public class ChangePasswordReq { public string? NewPassword { get; set; } public string? ConfirmPassword { get; set; } }
 public class ContractElementsSaveReq { public bool ReplaceAll { get; set; } = true; public List<ContractElementUpsertInput>? Elements { get; set; } }
+public class SendMultiApiReq { public List<int>? ContractIds { get; set; } public string? SendType { get; set; } = "NOTRECIEVEDONLY"; public bool Send2OrgCreate { get; set; } }
