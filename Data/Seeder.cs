@@ -63,6 +63,10 @@ public static class Seeder
         ("TypefixCode", "TEXT", "text"),
         ("TypefixInput", "TEXT", "text"),
         ("SeqNumberLength", "INTEGER", "integer"),
+        ("InfoToken", "TEXT", "text"),
+        ("FlagContractAvailable", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
+        ("LUBy", "TEXT", "text"),
+        ("UpdatedAt", "TEXT", "timestamp"),
     ];
 
     private static readonly (string Name, string SqliteType, string PgType)[] PartyCols =
@@ -91,6 +95,52 @@ public static class Seeder
         ("UserToken", "TEXT", "text"),
         ("AccessKey", "TEXT", "text"),
         ("UserSignStatus", "TEXT", "text"),
+        ("UserCodeSysSign", "TEXT", "text"),
+        ("UserCodeSign", "TEXT", "text"),
+        ("UserNameSign", "TEXT", "text"),
+        ("UserEmail", "TEXT", "text"),
+        ("UserPhone", "TEXT", "text"),
+        ("UserZalo", "TEXT", "text"),
+        ("SendDateUTC", "TEXT", "timestamp"),
+        ("SendBy", "TEXT", "text"),
+        ("FlagSendUser", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
+        ("ConfirmBy", "TEXT", "text"),
+        ("SignDetailJson", "TEXT", "text"),
+        ("FlagCheckPageSign", "INTEGER NOT NULL DEFAULT 0", "boolean NOT NULL DEFAULT false"),
+        ("FlagActive", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
+    ];
+
+    private static readonly (string Name, string SqliteType, string PgType)[] ElementCols =
+    [
+        ("UserCodeSysSign", "TEXT", "text"),
+        ("ParamContractCode", "TEXT", "text"),
+        ("DataType", "TEXT", "text"),
+        ("PageWidth", "TEXT NOT NULL DEFAULT '595'", "numeric(10,2) NOT NULL DEFAULT 595"),
+        ("PageHeight", "TEXT NOT NULL DEFAULT '842'", "numeric(10,2) NOT NULL DEFAULT 842"),
+        ("ElementImageSpec", "TEXT", "text"),
+        ("ElementImageName", "TEXT", "text"),
+        ("ElementImageBGSpec", "TEXT", "text"),
+        ("FlagIsFilePath", "TEXT", "text"),
+        ("FontSize1", "TEXT", "text"),
+        ("FontSize2", "TEXT", "text"),
+        ("ElementOpSys", "TEXT", "text"),
+        ("ElementBrowser", "TEXT", "text"),
+        ("SignFrom", "TEXT", "text"),
+        ("ElementIP", "TEXT", "text"),
+        ("InfoToken", "TEXT", "text"),
+        ("ConfirmDTimeUTC", "TEXT", "timestamp"),
+        ("ElementJson", "TEXT", "text"),
+        ("FlagActive", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
+    ];
+
+    private static readonly (string Name, string SqliteType, string PgType)[] SendHistCols =
+    [
+        ("RefCode00", "TEXT", "text"),
+        ("RefCode01", "TEXT", "text"),
+        ("RefCode02", "TEXT", "text"),
+        ("RefCode03", "TEXT", "text"),
+        ("LUBy", "TEXT", "text"),
+        ("UpdatedAt", "TEXT", "timestamp"),
     ];
 
     private static readonly (string Name, string SqliteType, string PgType)[] ContractTypeCols =
@@ -382,6 +432,7 @@ public static class Seeder
         await SeedWave2Async(db);
         await SeedWave3Async(db);
         await SeedWave5Async(db);
+        await SeedWave6Async(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -1734,7 +1785,21 @@ public static class Seeder
             );
             """,
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_TempContracts_OrgId_TContractCode\" ON \"TempContracts\" (\"OrgId\", \"TContractCode\");",
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON \"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\");"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON \"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\");",
+            """
+            CREATE TABLE IF NOT EXISTS "ParamContractElements" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ParamContractElements" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "ParamContractCode" TEXT NOT NULL DEFAULT '',
+                "ParamContractName" TEXT NOT NULL DEFAULT '',
+                "ParamContractType" TEXT NULL,
+                "ParamContractDes" TEXT NULL,
+                "FlagActive" INTEGER NOT NULL DEFAULT 1,
+                "LUBy" TEXT NULL,
+                "UpdatedAt" TEXT NULL
+            );
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON \"ParamContractElements\" (\"OrgId\", \"ParamContractCode\");"
         };
         foreach (var ddl in createTables)
         {
@@ -1746,6 +1811,8 @@ public static class Seeder
         await EnsureSqliteColumnsAsync(conn, "ContractTypes", ContractTypeCols);
         await EnsureSqliteColumnsAsync(conn, "Contracts", ContractCols);
         await EnsureSqliteColumnsAsync(conn, "Parties", PartyCols);
+        await EnsureSqliteColumnsAsync(conn, "ContractElements", ElementCols);
+        await EnsureSqliteColumnsAsync(conn, "ContractSendHists", SendHistCols);
         await EnsureSqliteColumnsAsync(conn, "Signatures", SignatureCols);
         await EnsureSqliteColumnsAsync(conn, "Customers", CustomerCols);
     }
@@ -1785,7 +1852,8 @@ public static class Seeder
             "ProductTypeMasters", "ProductGroups", "ProductBrands", "VatRates", "ProductAttributes", "ProductDynamicFields",
             "Products", "ProductImages", "ProductFiles", "ProductAttributeValues",
             "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers",
-            "TempContracts", "TempContractParties", "TempContractUsers", "TempContractElements", "TempContractFiles", "ProductBoms"
+            "TempContracts", "TempContractParties", "TempContractUsers", "TempContractElements", "TempContractFiles", "ProductBoms",
+            "ParamContractElements"
         };
         var sql = new List<string>
         {
@@ -1830,7 +1898,9 @@ public static class Seeder
             "CREATE TABLE IF NOT EXISTS minicontract.\"TempContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempContractId\" integer NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"ElementId\" text NOT NULL DEFAULT '', \"SignByCode\" text NULL, \"DataType\" text NULL, \"ElementType\" text NOT NULL DEFAULT 'DIGITAL', \"ParamContractCode\" text NULL, \"ElementCode\" text NULL, \"ElementName\" text NULL, \"ElementDes\" text NULL, \"ElementTypeValue\" text NULL, \"PageIdx\" integer NOT NULL DEFAULT 1, \"ElementX\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementY\" numeric(10,2) NOT NULL DEFAULT 0, \"ElementWidth\" numeric(10,2) NOT NULL DEFAULT 180, \"ElementHeight\" numeric(10,2) NOT NULL DEFAULT 60, \"PageWidth\" numeric(10,2) NOT NULL DEFAULT 595, \"PageHeight\" numeric(10,2) NOT NULL DEFAULT 842, \"ElementImageName\" text NULL, \"FlagIsFilePath\" text NULL, \"SignTypeCTS\" text NULL, \"ElementJson\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true)",
             "CREATE TABLE IF NOT EXISTS minicontract.\"TempContractFiles\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"TempContractId\" integer NOT NULL, \"TContractCode\" text NOT NULL DEFAULT '', \"Idx\" integer NOT NULL DEFAULT 0, \"ContractFileName\" text NOT NULL DEFAULT '', \"ContractFilePath\" text NULL, \"ContractFileDesc\" text NULL, \"RefDocType\" text NULL, \"FlagPublic\" boolean NOT NULL DEFAULT true, \"FlagActive\" boolean NOT NULL DEFAULT true)",
             "CREATE TABLE IF NOT EXISTS minicontract.\"ProductBoms\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParentProductId\" integer NOT NULL, \"ProductCodeParent\" text NOT NULL DEFAULT '', \"ComponentProductId\" integer NOT NULL, \"ProductCode\" text NOT NULL DEFAULT '', \"ProductCodeUser\" text NULL, \"ProductName\" text NULL, \"UnitCode\" text NULL, \"Qty\" numeric(18,4) NOT NULL DEFAULT 1, \"UPBuy\" numeric(18,2) NOT NULL DEFAULT 0, \"UPSell\" numeric(18,2) NOT NULL DEFAULT 0, \"FlagActive\" boolean NOT NULL DEFAULT true, \"CreateBy\" text NULL, \"CreatedAt\" timestamp NOT NULL DEFAULT now(), \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON minicontract.\"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\")"
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProductBoms_OrgId_ParentProductId_ProductCode\" ON minicontract.\"ProductBoms\" (\"OrgId\", \"ParentProductId\", \"ProductCode\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ParamContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParamContractCode\" text NOT NULL DEFAULT '', \"ParamContractName\" text NOT NULL DEFAULT '', \"ParamContractType\" text NULL, \"ParamContractDes\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON minicontract.\"ParamContractElements\" (\"OrgId\", \"ParamContractCode\")"
         };
         foreach (var t in tables)
             sql.Add($"ALTER TABLE minicontract.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");
@@ -1840,11 +1910,31 @@ public static class Seeder
             sql.Add($"ALTER TABLE minicontract.\"Contracts\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var (name, _, pgType) in PartyCols)
             sql.Add($"ALTER TABLE minicontract.\"Parties\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
+        foreach (var (name, _, pgType) in ElementCols)
+            sql.Add($"ALTER TABLE minicontract.\"ContractElements\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
+        foreach (var (name, _, pgType) in SendHistCols)
+            sql.Add($"ALTER TABLE minicontract.\"ContractSendHists\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var (name, _, pgType) in SignatureCols)
             sql.Add($"ALTER TABLE minicontract.\"Signatures\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var (name, _, pgType) in CustomerCols)
             sql.Add($"ALTER TABLE minicontract.\"Customers\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var s in sql)
             try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
+    }
+
+    private static async Task SeedWave6Async(AppDbContext db)
+    {
+        if (!await db.ParamContractElements.AnyAsync())
+        {
+            db.ParamContractElements.AddRange(
+                new ParamContractElement { ParamContractCode = "INPUT", ParamContractName = "Nhập trực tiếp", ParamContractType = "TEXT", ParamContractDes = "Giá trị nhập tay trên hợp đồng", FlagActive = true, LUBy = "seed" },
+                new ParamContractElement { ParamContractCode = "CONTRACTNO", ParamContractName = "Số hợp đồng", ParamContractType = "CONTRACTNO", ParamContractDes = "Tự động lấy số hợp đồng", FlagActive = true, LUBy = "seed" },
+                new ParamContractElement { ParamContractCode = "CONTRACTDATE", ParamContractName = "Ngày hợp đồng", ParamContractType = "CONTRACTDATE", ParamContractDes = "Tự động lấy ngày hợp đồng", FlagActive = true, LUBy = "seed" },
+                new ParamContractElement { ParamContractCode = "PARTY_A_NAME", ParamContractName = "Tên đơn vị Bên A", ParamContractType = "TEXT", ParamContractDes = "Tên tổ chức tạo hợp đồng", FlagActive = true, LUBy = "seed" },
+                new ParamContractElement { ParamContractCode = "PARTY_B_NAME", ParamContractName = "Tên đối tác Bên B", ParamContractType = "TEXT", ParamContractDes = "Tên đối tác ký kết", FlagActive = true, LUBy = "seed" },
+                new ParamContractElement { ParamContractCode = "PARTY_B_MST", ParamContractName = "MST đối tác Bên B", ParamContractType = "TEXT", ParamContractDes = "Mã số thuế / CCCD đối tác", FlagActive = true, LUBy = "seed" },
+                new ParamContractElement { ParamContractCode = "VAL_CONTRACT", ParamContractName = "Giá trị hợp đồng", ParamContractType = "NUMBER", ParamContractDes = "Tổng giá trị hợp đồng", FlagActive = true, LUBy = "seed" });
+            await db.SaveChangesAsync();
+        }
     }
 }

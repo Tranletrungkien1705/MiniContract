@@ -76,7 +76,7 @@ public class ContractInfoPatchInput
 public class ContractInfoUpdateInput
 {
     public string? ContractCodeOS { get; set; }
-    public bool FlagIsOS { get; set; }
+    public bool? FlagIsOS { get; set; }
     public string? ContractNo { get; set; }
     public string? Title { get; set; }
     public int? TypeId { get; set; }
@@ -471,7 +471,126 @@ public interface IContractService
     Task<(bool ok, string msg, Contract? data)> CreateFullAsync(ContractUpsertFullInput input);
     Task<(bool ok, string msg, Contract? data)> UpdateFullAsync(int id, ContractUpsertFullInput input);
     Task<SigningViewState?> GetSigningViewStateAsync(int id, int? partyId = null);
+
+    // ── Wave 6: 12 màn Contract_Contract/* (ESign, SendHist, Pdf, Multi) ─
+    Task<List<ParamContractElement>> GetParamContractElementsAsync();
+    Task<(bool ok, string msg, List<ContractElement> elements)> SaveContractElementsAsync(int contractId, List<ContractElementUpsertInput> elements, bool replaceAll = true);
+    Task<(Contract? contract, List<ContractSendHist> items)> GetSendHistPopupAsync(int contractId, string? bulletinType, bool canSend);
+    Task<(bool ok, string msg, string? errorCode, Contract? data)> ApprovedAndSignAsync(int contractId, ESignRequestInput input);
+    Task<ESignBatchResult> ApprovedSignAndSendMessageBatchAsync(ESignMultiInput input, bool isRemote);
+    Task<SeqContractNoGenResult> GenerateContractNosAsync(SeqContractNoGenInput input);
+    Task<ValidateMultiResult> ValidateCreateMultiBatchAsync(CreateMultiInput input);
+    Task<ContractTypeChannelDefaultsVm?> ChangeContractTypeDefaultsAsync(int? typeId, string? contractTypeCode);
 }
+
+public class ContractElementUpsertInput
+{
+    public string? ElementId { get; set; }
+    public string? PartyCode { get; set; } = "PARTY_A";
+    public string? UserCodeSysSign { get; set; }
+    public string ElementType { get; set; } = "DIGITAL";
+    public string? ParamContractCode { get; set; }
+    public string? DataType { get; set; }
+    public string? ElementCode { get; set; }
+    public string? ElementName { get; set; }
+    public string? ElementDes { get; set; }
+    public string? ElementTypeValue { get; set; }
+    public int PageIdx { get; set; } = 1;
+    public decimal ElementX { get; set; } = 60;
+    public decimal ElementY { get; set; } = 640;
+    public decimal ElementWidth { get; set; } = 180;
+    public decimal ElementHeight { get; set; } = 60;
+    public decimal PageWidth { get; set; } = 595;
+    public decimal PageHeight { get; set; } = 842;
+    public string? ElementImageSpec { get; set; }
+    public string? ElementImageName { get; set; }
+    public string? ElementImageBGSpec { get; set; }
+    public string? FlagIsFilePath { get; set; }
+    public string? FontSize1 { get; set; }
+    public string? FontSize2 { get; set; }
+    public string? ElementOpSys { get; set; }
+    public string? ElementBrowser { get; set; }
+    public string? SignFrom { get; set; }
+    public string? ElementIP { get; set; }
+    public string? InfoToken { get; set; }
+    public string? SignTypeCTS { get; set; }
+}
+
+public class ESignRequestInput
+{
+    public string ActionMode { get; set; } = "approve_send"; // approve | approve_send | finish
+    public int? PartyId { get; set; }
+    public SignMethod Method { get; set; } = SignMethod.DigitalCertificate;
+    public string? OtpCode { get; set; }
+    public string SignType { get; set; } = "USBTOKEN";
+    public string ElementType { get; set; } = "DIGITAL";
+    public string? SigningReason { get; set; }
+    public string? SerialNumberCA { get; set; }
+    public string? InfoToken { get; set; }
+    public string? ElementOpSys { get; set; }
+    public string? ElementBrowser { get; set; }
+    public string? SignFrom { get; set; }
+    public string? ElementIP { get; set; }
+    public string? ExpectedFileVersion { get; set; }
+    public string? ContractFinishReasonCode { get; set; }
+    public DateTime? FinishedAt { get; set; }
+    public string? FinishDescription { get; set; }
+    public string? ContractFinishReasonFilePath { get; set; }
+    public string? FinishFileDesc { get; set; }
+    public List<ContractElementUpsertInput>? Elements { get; set; }
+}
+
+public class ESignMultiInput
+{
+    public string? BatchGuid { get; set; }
+    public List<int> ContractIds { get; set; } = [];
+    public SignMethod Method { get; set; } = SignMethod.DigitalCertificate;
+    public string? OtpCode { get; set; }
+    public string SignType { get; set; } = "USBTOKEN"; // USBTOKEN | SERVER | REMOTE
+    public string ElementType { get; set; } = "DIGITAL";
+    public string? SigningReason { get; set; }
+    public string? SerialNumberCA { get; set; }
+    public string? SupplierCode { get; set; }
+    public string? RemoteSignAgreementUUID { get; set; }
+    public string? AuthenCode { get; set; }
+    public string? ElementOpSys { get; set; }
+    public string? ElementBrowser { get; set; }
+    public string? SignFrom { get; set; }
+    public string? ElementIP { get; set; }
+    public bool SendAfterSign { get; set; } = true;
+    public bool SignAllParties { get; set; }
+}
+
+public record ESignBatchResult(
+    string BatchGuid,
+    bool IsRemote,
+    int TotalContract,
+    int SuccessContract,
+    int FailedContract,
+    int CountProcessedContract,
+    List<SignMultiItemResult> Items);
+
+public class SeqContractNoGenInput
+{
+    public string TypefixCode { get; set; } = "PREFIX"; // PREFIX | POSTFIX
+    public string? TypefixInput { get; set; }
+    public int SeqNumberLength { get; set; } = 4;
+    public int NumberStart { get; set; } = 1;
+    public int Count { get; set; } = 1;
+}
+
+public record SeqContractNoGenResult(bool Ok, string Message, List<string> ListContractNo);
+public record ValidateMultiResult(bool Ok, List<string> Errors);
+public record ContractTypeChannelDefaultsVm(
+    int TypeId,
+    string? Code,
+    string Name,
+    bool FlagGenContractNo,
+    string? TypefixCode,
+    string? TypefixInput,
+    int? SeqNumberLength,
+    string LstContractChannelStr,
+    string LstContractChannelOTPStr);
 
 public class ContractService(AppDbContext db, ISignatureService signer, OtpService otp) : IContractService
 {
@@ -849,8 +968,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var akErr = ValidateAccessKeys(c.Parties);
         if (akErr != null) return (false, akErr);
 
-        c.ContractCodeOS = input.ContractCodeOS?.Trim();
-        c.FlagIsOS = input.FlagIsOS;
+        if (input.ContractCodeOS != null) c.ContractCodeOS = input.ContractCodeOS.Trim();
+        if (input.FlagIsOS.HasValue) c.FlagIsOS = input.FlagIsOS.Value;
         c.ContractNo = normNo;
         c.Title = input.Title.Trim();
         c.TypeId = input.TypeId;
@@ -1889,7 +2008,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();
                 failedCount++;
-                items.Add(new(c.Id, c.Code, c.ContractNo, false, false, ex.Message));
+                items.Add(new(c.Id, c.Code, c.ContractNo, false, false, ex.InnerException?.Message ?? ex.Message));
             }
         }
 
@@ -1917,10 +2036,19 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 ? c!.Parties.FirstOrDefault(p => p.Id == input.PartyId.Value)
                 : OrderPartiesForSigning(c!).FirstOrDefault(p => !p.HasSigned);
 
-            if (party == null) return (false, "Không còn bên nào chờ ký trên hợp đồng này.");
+            if (party == null)
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return (false, "Không còn bên nào chờ ký trên hợp đồng này.");
+            }
 
             if (!input.SignAllPositions && (input.ElementIds == null || input.ElementIds.Count == 0))
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
                 return (false, "Vui lòng chọn ít nhất 1 vị trí ô ký khi tắt chế độ ký tất cả vị trí.");
+            }
 
             var (ok, msg) = await SignPartyInternalAsync(
                 contractId, party.Id, input.Method, input.OtpCode,
@@ -2594,5 +2722,528 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 return candidate;
             seq++;
         }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // WAVE 6 — 12 MÀN CONTRACT_CONTRACT (ESign, SendHist, Pdf, Multi)
+    // ═══════════════════════════════════════════════════════════════════
+
+    public Task<List<ParamContractElement>> GetParamContractElementsAsync() =>
+        db.ParamContractElements
+            .Where(x => x.FlagActive)
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+    public async Task<(bool ok, string msg, List<ContractElement> elements)> SaveContractElementsAsync(
+        int contractId, List<ContractElementUpsertInput> elements, bool replaceAll = true)
+    {
+        var c = await GetAsync(contractId);
+        if (c == null)
+            return (false, "Không tìm thấy hợp đồng (ErridQContract.Contract_Contract_Get).", []);
+        if (c.Status != ContractStatus.Draft)
+            return (false, "Chỉ được cập nhật vị trí ký/tham số khi hợp đồng ở trạng thái Bản nháp (ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched).", []);
+
+        var inputs = elements ?? [];
+        for (int i = 0; i < inputs.Count; i++)
+        {
+            var et = (inputs[i].ElementType ?? "DIGITAL").Trim().ToUpperInvariant();
+            if (!AllElementTypes.Contains(et))
+                return (false, $"Ô #{i + 1}: Loại ô '{inputs[i].ElementType}' không hợp lệ (ErridQContract.Contract_Contract_Save).", []);
+        }
+
+        if (replaceAll)
+        {
+            db.ContractElements.RemoveRange(c.Elements);
+            c.Elements.Clear();
+        }
+
+        int seq = c.Elements.Count + 1;
+        foreach (var el in inputs)
+        {
+            var et = (el.ElementType ?? "DIGITAL").Trim().ToUpperInvariant();
+            var elId = string.IsNullOrWhiteSpace(el.ElementId) ? $"{c.Code}-EL-{seq++}" : el.ElementId.Trim();
+            var existingEl = !replaceAll
+                ? c.Elements.FirstOrDefault(x => x.ElementId == elId)
+                : null;
+
+            if (existingEl != null)
+            {
+                if (el.PartyCode != null) existingEl.PartyCode = el.PartyCode.Trim();
+                if (el.UserCodeSysSign != null) existingEl.UserCodeSysSign = el.UserCodeSysSign.Trim();
+                existingEl.ElementType = et;
+                if (el.ParamContractCode != null) existingEl.ParamContractCode = el.ParamContractCode.Trim();
+                if (el.DataType != null) existingEl.DataType = el.DataType.Trim();
+                if (el.ElementCode != null) existingEl.ElementCode = el.ElementCode.Trim();
+                if (el.ElementName != null) existingEl.ElementName = el.ElementName.Trim();
+                if (el.ElementDes != null) existingEl.ElementDes = el.ElementDes.Trim();
+                if (el.ElementTypeValue != null) existingEl.ElementTypeValue = el.ElementTypeValue.Trim();
+                existingEl.PageIdx = el.PageIdx <= 0 ? existingEl.PageIdx : el.PageIdx;
+                existingEl.ElementX = el.ElementX;
+                existingEl.ElementY = el.ElementY;
+                if (el.ElementWidth > 0) existingEl.ElementWidth = el.ElementWidth;
+                if (el.ElementHeight > 0) existingEl.ElementHeight = el.ElementHeight;
+                if (el.PageWidth > 0) existingEl.PageWidth = el.PageWidth;
+                if (el.PageHeight > 0) existingEl.PageHeight = el.PageHeight;
+                if (el.FontSize1 != null) existingEl.FontSize1 = el.FontSize1.Trim();
+                if (el.FontSize2 != null) existingEl.FontSize2 = el.FontSize2.Trim();
+                existingEl.ElementJson = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    ElementID = existingEl.ElementId,
+                    existingEl.ElementType,
+                    existingEl.ElementCode,
+                    existingEl.ElementName,
+                    existingEl.ParamContractCode,
+                    SignByCode = existingEl.UserCodeSysSign ?? existingEl.PartyCode,
+                    existingEl.ElementTypeValue,
+                    existingEl.PageIdx,
+                    existingEl.ElementX,
+                    existingEl.ElementY,
+                    existingEl.ElementWidth,
+                    existingEl.ElementHeight,
+                    existingEl.PageWidth,
+                    existingEl.PageHeight,
+                    existingEl.FontSize1,
+                    existingEl.FontSize2
+                });
+            }
+            else
+            {
+                var createdEl = new ContractElement
+                {
+                    ContractId = c.Id,
+                    ElementId = elId,
+                    PartyCode = string.IsNullOrWhiteSpace(el.PartyCode) ? "PARTY_A" : el.PartyCode.Trim(),
+                    UserCodeSysSign = string.IsNullOrWhiteSpace(el.UserCodeSysSign) ? (el.PartyCode ?? "PARTY_A").Trim() : el.UserCodeSysSign.Trim(),
+                    ElementType = et,
+                    ParamContractCode = el.ParamContractCode?.Trim(),
+                    DataType = el.DataType?.Trim(),
+                    ElementCode = el.ElementCode?.Trim(),
+                    ElementName = string.IsNullOrWhiteSpace(el.ElementName) ? Ui.ElementTypeLabel(et) : el.ElementName.Trim(),
+                    ElementDes = el.ElementDes?.Trim(),
+                    ElementTypeValue = el.ElementTypeValue?.Trim(),
+                    PageIdx = el.PageIdx <= 0 ? 1 : el.PageIdx,
+                    ElementX = el.ElementX,
+                    ElementY = el.ElementY,
+                    ElementWidth = el.ElementWidth <= 0 ? (SigningElementTypes.Contains(et) ? 180 : 92) : el.ElementWidth,
+                    ElementHeight = el.ElementHeight <= 0 ? (SigningElementTypes.Contains(et) ? 60 : 16) : el.ElementHeight,
+                    PageWidth = el.PageWidth <= 0 ? 595 : el.PageWidth,
+                    PageHeight = el.PageHeight <= 0 ? 842 : el.PageHeight,
+                    ElementImageSpec = el.ElementImageSpec,
+                    ElementImageName = el.ElementImageName,
+                    ElementImageBGSpec = el.ElementImageBGSpec,
+                    FlagIsFilePath = el.FlagIsFilePath ?? "Addnull",
+                    FontSize1 = el.FontSize1,
+                    FontSize2 = el.FontSize2,
+                    ElementSignStatus = "PENDING",
+                    FlagActive = true
+                };
+                createdEl.ElementJson = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    ElementID = createdEl.ElementId,
+                    createdEl.ElementType,
+                    createdEl.ElementCode,
+                    createdEl.ElementName,
+                    createdEl.ParamContractCode,
+                    SignByCode = createdEl.UserCodeSysSign ?? createdEl.PartyCode,
+                    createdEl.ElementTypeValue,
+                    createdEl.PageIdx,
+                    createdEl.ElementX,
+                    createdEl.ElementY,
+                    createdEl.ElementWidth,
+                    createdEl.ElementHeight,
+                    createdEl.PageWidth,
+                    createdEl.PageHeight,
+                    createdEl.FontSize1,
+                    createdEl.FontSize2
+                });
+                c.Elements.Add(createdEl);
+            }
+        }
+
+        c.FlagElement = c.Elements.Count > 0;
+        c.UpdatedAt = DateTime.Now;
+        await db.SaveChangesAsync();
+        return (true, $"Đã lưu {c.Elements.Count} vị trí ô ký/tham số cho hợp đồng {c.DisplayNo}.", c.Elements.OrderBy(e => e.PageIdx).ThenBy(e => e.Id).ToList());
+    }
+
+    public async Task<(Contract? contract, List<ContractSendHist> items)> GetSendHistPopupAsync(
+        int contractId, string? bulletinType, bool canSend)
+    {
+        var c = await GetAsync(contractId);
+        if (c == null) return (null, []);
+
+        var bt = string.IsNullOrWhiteSpace(bulletinType) ? "" : bulletinType.Trim().ToUpperInvariant();
+        if (bt == "OTP") canSend = false;
+
+        var query = db.ContractSendHists.Where(x => x.ContractId == contractId);
+        if (!string.IsNullOrWhiteSpace(bt))
+            query = query.Where(x => x.BulletinType == bt);
+
+        var items = await query.OrderByDescending(x => x.DTimeSend).ToListAsync();
+
+        // Port 1:1 Contract_ContractController.cs:11249-11293: khi canSend=true, bổ sung kênh chưa gửi của các bên
+        if (canSend)
+        {
+            var channels = (c.ChannelTypeContract ?? "EMAIL")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => x.ToUpperInvariant())
+                .Distinct()
+                .ToList();
+
+            foreach (var p in c.Parties.OrderBy(x => x.SignOrder))
+            {
+                var tok = string.IsNullOrWhiteSpace(p.UserToken) ? $"TK-{c.Id}-{p.Id}" : p.UserToken;
+                foreach (var ch in channels)
+                {
+                    bool exists = items.Any(i =>
+                        string.Equals(i.UserToken ?? "", tok, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(i.ChannelType, ch, StringComparison.OrdinalIgnoreCase));
+                    if (!exists)
+                    {
+                        var info = ch switch
+                        {
+                            "SMS" => p.Phone ?? "",
+                            "ZALO" => !string.IsNullOrWhiteSpace(p.ZaloUserID) ? p.ZaloUserID : (p.Phone ?? ""),
+                            _ => p.Email ?? ""
+                        };
+                        items.Add(new ContractSendHist
+                        {
+                            ContractId = c.Id,
+                            ContractCode = c.Code,
+                            PartyCode = p.PartyCode,
+                            PartyName = p.CustomerName ?? p.Name,
+                            UserName = p.UserNameSign ?? p.Name,
+                            UserToken = tok,
+                            ChannelType = ch,
+                            BulletinType = "CONTRACT",
+                            InfoReceive = info,
+                            FlagActive = false,
+                            Remark = "Chưa gửi"
+                        });
+                    }
+                }
+            }
+        }
+
+        return (c, items);
+    }
+
+    public async Task<(bool ok, string msg, string? errorCode, Contract? data)> ApprovedAndSignAsync(int contractId, ESignRequestInput input)
+    {
+        var c = await GetAsync(contractId);
+        if (c == null)
+            return (false, "Không tìm thấy hợp đồng.", "ErridQContract.Contract_Contract_Get", null);
+
+        var mode = (input.ActionMode ?? "approve_send").Trim().ToLowerInvariant();
+        if (mode == "finish")
+        {
+            if (string.IsNullOrWhiteSpace(input.ContractFinishReasonCode))
+                return (false, "Vui lòng chọn lý do kết thúc hợp đồng.", "ErridQContract.Contract_Contract_Save", null);
+            var finRes = await FinishContractAsync(contractId, new FinishContractInput
+            {
+                ContractFinishReasonCode = input.ContractFinishReasonCode,
+                FinishedAt = input.FinishedAt ?? DateTime.Now,
+                FinishDescription = input.FinishDescription,
+                ContractFinishReasonFilePath = input.ContractFinishReasonFilePath,
+                FinishFileDesc = input.FinishFileDesc,
+                SignType = input.SignType
+            });
+            if (!finRes.ok)
+                return (false, finRes.msg, "ErridQContract.Contract_Contract_Approved", null);
+            var updatedFinish = await GetAsync(contractId);
+            return (true, finRes.msg, null, updatedFinish);
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.ExpectedFileVersion) &&
+            !string.Equals(c.ContractFileVersion ?? "1.0", input.ExpectedFileVersion.Trim(), StringComparison.Ordinal))
+        {
+            return (false, $"Phiên bản file đã thay đổi ({c.ContractFileVersion}).", "ErridQContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", null);
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            if (c.Status == ContractStatus.Draft)
+            {
+                if (mode is "approve_send" or "approve")
+                {
+                    await SendAsync(contractId);
+                    c = await GetAsync(contractId);
+                }
+                else
+                {
+                    await tx.RollbackAsync();
+                    db.ChangeTracker.Clear();
+                    return (false, "Hợp đồng ở trạng thái Nháp không thể ký.", "ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", null);
+                }
+            }
+            if (c!.Status is ContractStatus.Completed or ContractStatus.Cancelled)
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return (false, "Hợp đồng đã hoàn tất hoặc đã hủy.", "ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", null);
+            }
+
+            if (!string.IsNullOrWhiteSpace(input.InfoToken))
+                c.InfoToken = input.InfoToken.Trim();
+
+            if (input.Elements is { Count: > 0 })
+            {
+                foreach (var elIn in input.Elements)
+                {
+                    var match = c.Elements.FirstOrDefault(x =>
+                        !string.IsNullOrWhiteSpace(elIn.ElementId) && x.ElementId == elIn.ElementId.Trim());
+                    if (match != null)
+                    {
+                        if (!string.IsNullOrWhiteSpace(elIn.ElementOpSys)) match.ElementOpSys = elIn.ElementOpSys.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.ElementBrowser)) match.ElementBrowser = elIn.ElementBrowser.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.SignFrom)) match.SignFrom = elIn.SignFrom.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.ElementIP)) match.ElementIP = elIn.ElementIP.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.InfoToken)) match.InfoToken = elIn.InfoToken.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.ElementImageSpec)) match.ElementImageSpec = elIn.ElementImageSpec;
+                        if (!string.IsNullOrWhiteSpace(elIn.ElementImageName)) match.ElementImageName = elIn.ElementImageName.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.ElementImageBGSpec)) match.ElementImageBGSpec = elIn.ElementImageBGSpec;
+                        if (!string.IsNullOrWhiteSpace(elIn.FlagIsFilePath)) match.FlagIsFilePath = elIn.FlagIsFilePath.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.FontSize1)) match.FontSize1 = elIn.FontSize1.Trim();
+                        if (!string.IsNullOrWhiteSpace(elIn.FontSize2)) match.FontSize2 = elIn.FontSize2.Trim();
+                        match.ConfirmDTimeUTC = DateTime.Now;
+                    }
+                }
+                await db.SaveChangesAsync();
+            }
+
+            var targetParty = input.PartyId.HasValue
+                ? c.Parties.FirstOrDefault(p => p.Id == input.PartyId.Value)
+                : OrderPartiesForSigning(c).FirstOrDefault(p => !p.HasSigned);
+            if (targetParty == null)
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return (false, "Không tìm thấy người ký hợp lệ.", "ErridQContract.Contract_ContractUser_CheckDB_ContractUserNotFound", null);
+            }
+
+            var (ok, msg) = await SignPartyInternalAsync(
+                c.Id, targetParty.Id, input.Method, input.OtpCode,
+                input.SignType, input.ElementType, input.SigningReason ?? "Ký duyệt ESign",
+                input.SerialNumberCA, null, null, null);
+            if (!ok)
+            {
+                await tx.RollbackAsync();
+                db.ChangeTracker.Clear();
+                return (false, msg, "ErridQContract.Contract_Contract_Approved", null);
+            }
+
+            // Stamp browser/OS/IP onto newly confirmed elements & signature if provided
+            var signedContract = await GetAsync(c.Id);
+            if (signedContract != null)
+            {
+                foreach (var el in signedContract.Elements.Where(e => e.ElementSignStatus == "CONFIRMED"))
+                {
+                    if (!string.IsNullOrWhiteSpace(input.ElementOpSys)) el.ElementOpSys ??= input.ElementOpSys.Trim();
+                    if (!string.IsNullOrWhiteSpace(input.ElementBrowser)) el.ElementBrowser ??= input.ElementBrowser.Trim();
+                    if (!string.IsNullOrWhiteSpace(input.SignFrom)) el.SignFrom = input.SignFrom.Trim();
+                    if (!string.IsNullOrWhiteSpace(input.ElementIP)) el.ElementIP ??= input.ElementIP.Trim();
+                    if (!string.IsNullOrWhiteSpace(input.InfoToken)) el.InfoToken ??= input.InfoToken.Trim();
+                    el.ConfirmDTimeUTC ??= DateTime.Now;
+                }
+                var lastSig = signedContract.Signatures.OrderByDescending(s => s.Id).FirstOrDefault();
+                if (lastSig != null && !string.IsNullOrWhiteSpace(input.SignFrom))
+                    lastSig.SignFrom = input.SignFrom.Trim();
+                await db.SaveChangesAsync();
+            }
+
+            await tx.CommitAsync();
+            return (true, msg, null, await GetAsync(c.Id));
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            db.ChangeTracker.Clear();
+            return (false, ex.Message, "ErridQContract.Contract_Contract_Approved", null);
+        }
+    }
+
+    public async Task<ESignBatchResult> ApprovedSignAndSendMessageBatchAsync(ESignMultiInput input, bool isRemote)
+    {
+        var batchGuid = string.IsNullOrWhiteSpace(input.BatchGuid) ? Guid.NewGuid().ToString("N") : input.BatchGuid.Trim();
+        var effectiveSignType = isRemote ? "REMOTE" : (string.IsNullOrWhiteSpace(input.SignType) ? "USBTOKEN" : input.SignType.Trim().ToUpperInvariant());
+        var effectiveReason = string.IsNullOrWhiteSpace(input.SigningReason)
+            ? (isRemote ? "Ký từ xa Remote Signing hàng loạt" : "Ký số USBToken hàng loạt")
+            : input.SigningReason.Trim();
+
+        var signResult = await SignMultiAsync(new SignMultiInput
+        {
+            BatchGuid = batchGuid,
+            ContractIds = input.ContractIds,
+            Method = input.Method,
+            OtpCode = input.OtpCode,
+            SignType = effectiveSignType,
+            ElementType = input.ElementType,
+            SigningReason = effectiveReason,
+            SerialNumberCA = input.SerialNumberCA,
+            SendAfterSign = input.SendAfterSign,
+            SignAllParties = input.SignAllParties
+        });
+
+        // Bổ sung metadata môi trường ký ESign_Multi / ESign_MultiRemote cho các HĐ đã ký thành công
+        var okIds = signResult.Items.Where(i => i.Ok).Select(i => i.ContractId).ToList();
+        if (okIds.Count > 0)
+        {
+            var els = await db.ContractElements
+                .Where(e => okIds.Contains(e.ContractId) && e.ElementSignStatus == "CONFIRMED")
+                .ToListAsync();
+            foreach (var el in els)
+            {
+                if (!string.IsNullOrWhiteSpace(input.ElementOpSys)) el.ElementOpSys = input.ElementOpSys.Trim();
+                if (!string.IsNullOrWhiteSpace(input.ElementBrowser)) el.ElementBrowser = input.ElementBrowser.Trim();
+                el.SignFrom = string.IsNullOrWhiteSpace(input.SignFrom)
+                    ? (isRemote ? "Remote Signing Web" : "Đăng nhập từ web QContract")
+                    : input.SignFrom.Trim();
+                if (!string.IsNullOrWhiteSpace(input.ElementIP)) el.ElementIP = input.ElementIP.Trim();
+                if (isRemote && !string.IsNullOrWhiteSpace(input.SupplierCode))
+                    el.InfoToken = $"REMOTE:{input.SupplierCode.Trim()}:{input.RemoteSignAgreementUUID?.Trim()}";
+                el.ConfirmDTimeUTC ??= DateTime.Now;
+            }
+            await db.SaveChangesAsync();
+        }
+
+        return new ESignBatchResult(
+            signResult.BatchGuid,
+            isRemote,
+            signResult.Total,
+            signResult.SignedCount,
+            signResult.FailedCount,
+            signResult.Total,
+            signResult.Items);
+    }
+
+    public async Task<SeqContractNoGenResult> GenerateContractNosAsync(SeqContractNoGenInput input)
+    {
+        var count = Math.Clamp(input.Count, 1, 200);
+        var len = Math.Clamp(input.SeqNumberLength, 1, 9);
+        var start = Math.Max(1, input.NumberStart);
+        var prefix = (input.TypefixInput ?? "").Trim();
+        var mode = (input.TypefixCode ?? "PREFIX").Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(prefix))
+            return new(false, "Tiền tố/Hậu tố (TypefixInput) không được trống.", []);
+
+        var existingNos = (await db.Contracts
+            .Where(c => c.ContractNo != null)
+            .Select(c => c.ContractNo!)
+            .ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var result = new List<string>();
+        int seq = start;
+        while (result.Count < count)
+        {
+            var numStr = seq.ToString($"D{len}");
+            var candidate = mode == "POSTFIX" ? $"{numStr}{prefix}" : $"{prefix}{numStr}";
+            if (!existingNos.Contains(candidate) && !result.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                result.Add(candidate);
+            seq++;
+            if (seq - start > 5000) break;
+        }
+        return new(true, $"Đã sinh {result.Count} số hợp đồng tự động.", result);
+    }
+
+    public async Task<ValidateMultiResult> ValidateCreateMultiBatchAsync(CreateMultiInput input)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(input.ContractName))
+            errors.Add("Tên hợp đồng không được trống.");
+        if (string.IsNullOrWhiteSpace(input.ChannelTypeContract))
+            errors.Add("Chưa chọn kênh gửi HĐ/TL.");
+        if (string.IsNullOrWhiteSpace(input.ChannelTypeOTP))
+            errors.Add("Chưa chọn kênh gửi OTP.");
+        if (input.Rows == null || input.Rows.Count == 0)
+            errors.Add("Lưới bên tham gia trống.");
+
+        var rows = input.Rows ?? [];
+        var seenNos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenMst = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenEmail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPhone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenZalo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var channels = NormalizeChannels(input.ChannelTypeContract).Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var r = rows[i];
+            if (!string.IsNullOrWhiteSpace(r.ContractNo))
+            {
+                var no = r.ContractNo.Trim();
+                if (!seenNos.Add(no))
+                    errors.Add($"Số hợp đồng '{no}' bị trùng trong danh sách.");
+                else if (await db.Contracts.AnyAsync(c => c.ContractNo != null && c.ContractNo.ToLower() == no.ToLower()))
+                    errors.Add($"Số hợp đồng '{no}' đã tồn tại trong DB.");
+            }
+            if (string.IsNullOrWhiteSpace(r.CustomerName))
+                errors.Add($"Dòng #{i + 1}: Tên đối tác không được trống.");
+            if (string.IsNullOrWhiteSpace(r.TaxCode))
+                errors.Add($"Dòng #{i + 1}: MST/CCCD không được trống.");
+            else if (!seenMst.Add(r.TaxCode.Trim()))
+                errors.Add($"MST/CCCD '{r.TaxCode.Trim()}' bị trùng.");
+
+            if (channels.Contains("EMAIL"))
+            {
+                if (string.IsNullOrWhiteSpace(r.Email) || !EmailRegex.IsMatch(r.Email.Trim()))
+                    errors.Add($"Dòng #{i + 1}: Email '{r.Email}' không hợp lệ.");
+                else if (!seenEmail.Add(r.Email.Trim()))
+                    errors.Add($"Email '{r.Email.Trim()}' bị trùng.");
+            }
+            if (channels.Contains("SMS"))
+            {
+                if (string.IsNullOrWhiteSpace(r.Phone))
+                    errors.Add($"Dòng #{i + 1}: Điện thoại không được trống khi gửi SMS.");
+                else if (!seenPhone.Add(r.Phone.Trim()))
+                    errors.Add($"Điện thoại '{r.Phone.Trim()}' bị trùng.");
+            }
+            if (channels.Contains("ZALO"))
+            {
+                var z = !string.IsNullOrWhiteSpace(r.ZaloUserID) ? r.ZaloUserID.Trim() : (r.Phone?.Trim() ?? "");
+                if (string.IsNullOrWhiteSpace(z))
+                    errors.Add($"Dòng #{i + 1}: Zalo và SĐT không được đồng thời trống.");
+                else if (!seenZalo.Add(z))
+                    errors.Add($"Zalo '{z}' bị trùng.");
+            }
+            if (!string.IsNullOrWhiteSpace(r.AccessKey))
+            {
+                var ak = r.AccessKey.Trim();
+                if (ak.Length < 6 || ak.Length > 18)
+                    errors.Add($"Dòng #{i + 1}: AccessKey phải nhập >= 6 ký tự và <= 18 ký tự.");
+            }
+        }
+
+        return new(errors.Count == 0, errors);
+    }
+
+    public async Task<ContractTypeChannelDefaultsVm?> ChangeContractTypeDefaultsAsync(int? typeId, string? contractTypeCode)
+    {
+        ContractType? ct = null;
+        if (typeId.HasValue)
+            ct = await db.ContractTypes.FirstOrDefaultAsync(x => x.Id == typeId.Value);
+        else if (!string.IsNullOrWhiteSpace(contractTypeCode))
+        {
+            var code = contractTypeCode.Trim();
+            ct = await db.ContractTypes.FirstOrDefaultAsync(x => x.Code == code);
+        }
+        if (ct == null) return null;
+
+        var chContract = new List<string>();
+        if (ct.FlagEmailContract) chContract.Add("EMAIL");
+        if (ct.FlagSMSContract) chContract.Add("SMS");
+        if (ct.FlagZaloContract) chContract.Add("ZALO");
+        if (chContract.Count == 0) chContract.Add("EMAIL");
+
+        var chOtp = new List<string>();
+        if (ct.FlagEmailOTP) chOtp.Add("EMAIL");
+        if (ct.FlagSMSOTP) chOtp.Add("SMS");
+        if (ct.FlagZaloOTP) chOtp.Add("ZALO");
+        if (chOtp.Count == 0) chOtp.Add("EMAIL");
+
+        return new(
+            ct.Id, ct.Code, ct.Name, ct.FlagGenContractNo, ct.TypefixCode, ct.TypefixInput, ct.SeqNumberLength,
+            string.Join(",", chContract), string.Join(",", chOtp));
     }
 }

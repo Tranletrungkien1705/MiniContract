@@ -361,7 +361,12 @@ public class ApiV1Controller(
 
     [HttpGet("contracts/{id:int}/send-hist")]
     public async Task<IActionResult> SendHist(int id)
-        => Ok((await svc.GetSendHistAsync(id)).Select(h => new { h.Id, h.ContractId, h.ContractCode, h.PartyCode, h.UserToken, h.UserName, h.DTimeSend, h.ChannelType, h.BulletinType, h.InfoReceive, h.PartyName, h.FlagActive, h.Remark }));
+        => Ok((await svc.GetSendHistAsync(id)).Select(h => new
+        {
+            h.Id, h.ContractId, h.ContractCode, h.PartyCode, h.UserToken, h.UserName,
+            h.DTimeSend, h.ChannelType, h.BulletinType, h.InfoReceive, h.PartyName,
+            h.FlagActive, h.Remark, h.RefCode00, h.RefCode01, h.RefCode02, h.RefCode03, h.LUBy, h.UpdatedAt
+        }));
 
     [HttpPost("contracts/{id:int}/resend")]
     public async Task<IActionResult> Resend(int id, [FromBody] List<ResendItemInput> items)
@@ -992,6 +997,154 @@ public class ApiV1Controller(
             : BadRequest(new { ok, error = msg });
     }
 
+    // ═════════════════════════════════════════════════════════════════
+    // WAVE 6 API — 12 MÀN CONTRACT_CONTRACT (Customer Popup, ESign, Pdf, Multi)
+    // ═════════════════════════════════════════════════════════════════
+
+    [HttpGet("customers/popup-search")]
+    public async Task<IActionResult> CustomerPopupSearch(
+        [FromQuery] string? q,
+        [FromQuery] string? customerType,
+        [FromQuery] string? customerGrpCode,
+        [FromQuery] int page = 0,
+        [FromQuery] int pageSize = 10)
+    {
+        var res = await customerSvc.PopupSearchAsync(new CustomerPopupSearchFilter
+        {
+            Keyword = q,
+            CustomerTypes = customerType,
+            CustomerGrpCodes = customerGrpCode,
+            Page = page,
+            PageSize = pageSize
+        });
+        return Ok(new { res.Page, res.PageSize, res.TotalCount, res.TotalPages, items = res.Items.Select(ToCustomerDto) });
+    }
+
+    [HttpGet("customers/quick-search")]
+    public async Task<IActionResult> CustomerQuickSearch(
+        [FromQuery] string? mst,
+        [FromQuery] string? name,
+        [FromQuery] string? phone,
+        [FromQuery] string? email)
+    {
+        var list = await customerSvc.QuickSearchAsync(mst, name, phone, email);
+        return Ok(list.Select(ToCustomerDto));
+    }
+
+    [HttpGet("contracts/param-elements")]
+    public async Task<IActionResult> ParamElements()
+        => Ok((await svc.GetParamContractElementsAsync()).Select(p => new
+        {
+            p.Id, p.ParamContractCode, p.ParamContractName, p.ParamContractType, p.ParamContractDes, p.FlagActive
+        }));
+
+    [HttpGet("contracts/{id:int}/elements")]
+    public async Task<IActionResult> ContractElements(int id)
+    {
+        var c = await svc.GetAsync(id);
+        if (c == null) return NotFound(new { error = "Không tìm thấy hợp đồng.", errorCode = "ErridQContract.Contract_Contract_Get" });
+        return Ok(new
+        {
+            contractId = c.Id,
+            contractCode = c.Code,
+            fileUrl = c.ContractFilePath ?? $"/Contract/Pdf/{c.Id}",
+            mode = c.Status == ContractStatus.Draft ? "" : "view",
+            elements = c.Elements.OrderBy(e => e.PageIdx).ThenBy(e => e.Id).Select(e => new
+            {
+                e.Id, e.ElementId, e.PartyCode, e.UserCodeSysSign, e.ElementType, e.ParamContractCode, e.DataType,
+                e.ElementCode, e.ElementName, e.ElementDes, e.ElementTypeValue, e.PageIdx,
+                e.ElementX, e.ElementY, e.ElementWidth, e.ElementHeight, e.PageWidth, e.PageHeight,
+                e.FontSize1, e.FontSize2, e.ElementImageName, e.FlagIsFilePath,
+                e.ElementSignStatus, e.TimeOfSigning, e.ConfirmBy, e.SignTypeCTS, e.SerialNumberCA, e.SigningReason,
+                e.ElementOpSys, e.ElementBrowser, e.SignFrom, e.ElementIP, e.InfoToken, e.ConfirmDTimeUTC, e.ElementJson
+            })
+        });
+    }
+
+    [HttpPut("contracts/{id:int}/elements")]
+    public async Task<IActionResult> SaveContractElements(int id, [FromBody] ContractElementsSaveReq req)
+    {
+        var (ok, msg, saved) = await svc.SaveContractElementsAsync(id, req.Elements ?? [], req.ReplaceAll);
+        if (!ok) return BadRequest(new { ok, error = msg, errorCode = "ErridQContract.Contract_Contract_Save" });
+        return Ok(new
+        {
+            ok,
+            msg,
+            elements = saved.Select(e => new
+            {
+                e.Id, e.ElementId, e.PartyCode, e.UserCodeSysSign, e.ElementType, e.ParamContractCode, e.DataType,
+                e.ElementCode, e.ElementName, e.ElementDes, e.ElementTypeValue, e.PageIdx,
+                e.ElementX, e.ElementY, e.ElementWidth, e.ElementHeight, e.PageWidth, e.PageHeight,
+                e.FontSize1, e.FontSize2, e.ElementSignStatus
+            })
+        });
+    }
+
+    [HttpGet("contracts/{id:int}/send-hist-popup")]
+    public async Task<IActionResult> SendHistPopup(int id, [FromQuery] string? bulletinType, [FromQuery] bool canSend = false)
+    {
+        var (contract, items) = await svc.GetSendHistPopupAsync(id, bulletinType, canSend);
+        if (contract == null) return NotFound(new { error = "Không tìm thấy hợp đồng.", errorCode = "ErridQContract.Contract_Contract_Get" });
+        return Ok(new
+        {
+            contractId = contract.Id,
+            contractCode = contract.Code,
+            contractNo = contract.ContractNo,
+            contractName = contract.Title,
+            canSend = !string.Equals(bulletinType, "OTP", StringComparison.OrdinalIgnoreCase) && canSend,
+            items = items.Select(h => new
+            {
+                h.Id, h.ContractId, h.ContractCode, h.PartyCode, h.PartyName, h.UserName,
+                h.UserToken, h.ChannelType, h.BulletinType, h.InfoReceive, h.DTimeSend,
+                h.FlagActive, h.Remark, h.RefCode00, h.RefCode01, h.RefCode02, h.RefCode03
+            })
+        });
+    }
+
+    [HttpPost("contracts/{id:int}/esign")]
+    public async Task<IActionResult> ESign(int id, [FromBody] ESignRequestInput input)
+    {
+        var (ok, msg, errorCode, data) = await svc.ApprovedAndSignAsync(id, input);
+        if (!ok || data == null) return BadRequest(new { ok = false, error = msg, errorCode });
+        return Ok(new { ok = true, msg, contract = ToDetailDto(data) });
+    }
+
+    [HttpPost("contracts/esign-multi")]
+    public async Task<IActionResult> ESignMulti([FromBody] ESignMultiInput input)
+    {
+        if (input.ContractIds == null || input.ContractIds.Count == 0)
+            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để ký.", errorCode = "ErridQContract.Contract_Contract_Approved" });
+        return Ok(await svc.ApprovedSignAndSendMessageBatchAsync(input, isRemote: false));
+    }
+
+    [HttpPost("contracts/esign-multi-remote")]
+    public async Task<IActionResult> ESignMultiRemote([FromBody] ESignMultiInput input)
+    {
+        if (input.ContractIds == null || input.ContractIds.Count == 0)
+            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để ký từ xa.", errorCode = "ErridQContract.Contract_Contract_Approved" });
+        return Ok(await svc.ApprovedSignAndSendMessageBatchAsync(input, isRemote: true));
+    }
+
+    [HttpPost("contracts/seq-contract-no")]
+    public async Task<IActionResult> SeqContractNoGen([FromBody] SeqContractNoGenInput input)
+    {
+        var res = await svc.GenerateContractNosAsync(input);
+        return res.Ok ? Ok(res) : BadRequest(new { ok = false, error = res.Message });
+    }
+
+    [HttpPost("contracts/validate-multi")]
+    public async Task<IActionResult> ValidateCreateMulti([FromBody] CreateMultiInput input)
+        => Ok(await svc.ValidateCreateMultiBatchAsync(input));
+
+    [HttpGet("contracts/change-contract-type")]
+    public async Task<IActionResult> ChangeContractType([FromQuery] int? typeId, [FromQuery] string? contractType)
+    {
+        var vm = await svc.ChangeContractTypeDefaultsAsync(typeId, contractType);
+        return vm == null
+            ? NotFound(new { error = "Không tìm thấy loại hợp đồng.", errorCode = "ErridQContract.Mst_ContractType_NotFound" })
+            : Ok(vm);
+    }
+
     private static object ToTempContractDto(TempContract t) => new
     {
         t.Id, t.OrgId, t.TContractCode, t.NetworkID, t.OrgCode, t.ContractType, t.TypeId,
@@ -1154,7 +1307,7 @@ public class ApiV1Controller(
         status = (int)c.Status, statusCode = Ui.QContractStatusCode(c.Status), statusText = Ui.Status(c.Status).text, statusCss = Ui.Status(c.Status).css,
         effStatus = (int)c.EffStatus, effStatusText = Ui.Eff(c.EffStatus).text,
         c.ContractDate, c.EffDateStart, c.EffDateEnd, c.CreatedAt, c.SentAt, c.ApprAt, c.ApprBy, c.CompletedAt, c.ConfirmBy, c.CancelAt, c.FinishedAt,
-        c.ContractFileName, c.ContractFilePath, c.ContractFileVersion, c.FilePathActual,
+        c.ContractFileName, c.ContractFilePath, c.ContractFileVersion, c.FilePathActual, c.FlagContractAvailable, c.InfoToken, c.LUBy, c.UpdatedAt,
         c.FlagContractAnnex, c.FlagOrgCreate, c.FlagCreatePartnerSignFirst, c.FlagCheckOrderSign,
         c.FlagSysGenAccessKey, c.FlagCheckOTP, c.FlagElement, c.FlagSendUserAll, c.FlagActive,
         c.ChannelTypeContract, c.ChannelTypeOTP,
@@ -1169,6 +1322,8 @@ public class ApiV1Controller(
             p.BankCode, p.BankName, p.BankAccountNo, p.RepresentName, p.RepresentPosition,
             p.ValContract, p.ValPaymented, p.ValRemain, p.ValExchange,
             p.Description, p.Remark, p.FlagOrgCreate, p.ContractPartyStatus, p.UserToken, p.AccessKey, p.UserSignStatus,
+            p.UserCodeSysSign, p.UserCodeSign, p.UserNameSign, p.UserEmail, p.UserPhone, p.UserZalo,
+            p.SendDateUTC, p.SendBy, p.FlagSendUser, p.ConfirmBy, p.FlagCheckPageSign, p.FlagActive,
             role = Ui.Role(p.Role), p.SignOrder, p.HasSigned, p.SignedAt
         }),
         signatures = c.Signatures.Select(s => new
@@ -1183,8 +1338,11 @@ public class ApiV1Controller(
         }),
         elements = c.Elements.OrderBy(e => e.PageIdx).ThenBy(e => e.Id).Select(e => new
         {
-            e.Id, e.PartyId, e.ElementId, e.PartyCode, e.ElementType, e.ElementCode, e.ElementName, e.ElementDes,
-            e.PageIdx, e.ElementX, e.ElementY, e.ElementWidth, e.ElementHeight, e.ElementTypeValue,
+            e.Id, e.PartyId, e.ElementId, e.PartyCode, e.UserCodeSysSign, e.ElementType, e.ParamContractCode, e.DataType,
+            e.ElementCode, e.ElementName, e.ElementDes, e.PageIdx, e.ElementX, e.ElementY,
+            e.ElementWidth, e.ElementHeight, e.PageWidth, e.PageHeight, e.ElementTypeValue,
+            e.ElementImageName, e.FlagIsFilePath, e.FontSize1, e.FontSize2,
+            e.ElementOpSys, e.ElementBrowser, e.SignFrom, e.ElementIP, e.InfoToken, e.ConfirmDTimeUTC, e.FlagActive,
             e.ElementSignStatus, e.TimeOfSigning, e.ConfirmBy, e.SignTypeCTS, e.SerialNumberCA, e.SigningReason
         })
     };
@@ -1271,3 +1429,4 @@ public class DynamicFieldReq { public string? Code { get; set; } public string? 
 public class ActiveToggleReq { public bool Active { get; set; } }
 public class CheckCertReq { public string? MST { get; set; } public string? SignType { get; set; } public string? CANumber { get; set; } }
 public class ChangePasswordReq { public string? NewPassword { get; set; } public string? ConfirmPassword { get; set; } }
+public class ContractElementsSaveReq { public bool ReplaceAll { get; set; } = true; public List<ContractElementUpsertInput>? Elements { get; set; } }

@@ -1,0 +1,170 @@
+@model List<ContractSendHist>
+@{
+    ViewData["Title"] = "Lịch sử gửi & Gửi lại HĐ/OTP";
+    var allContracts = ViewBag.AllContracts as List<Contract> ?? [];
+    var c = ViewBag.ContractData as Contract;
+    var bulletinType = ViewBag.BulletinType as string ?? "";
+    var canSend = (ViewBag.CanSend as bool?) ?? false;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Lịch sử gửi &amp; Gửi lại bản tin HĐ/OTP
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/ShowPopup_Contract_SendHist.cshtml — Contract_SendHist)</small>
+        </h1>
+        <div class="small text-muted">
+            @if (c != null)
+            {
+                <span>Tên HĐ/TL: <strong>@c.Title</strong> · Số HĐ/TL: <strong>@c.DisplayNo</strong> (<code>@c.Code</code>)</span>
+            }
+        </div>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <form method="get" action="/Contract/ShowPopup_Contract_SendHist" class="d-flex gap-2 align-items-center">
+            <select name="id" id="selContractSendHist" class="form-select form-select-sm">
+                @foreach (var item in allContracts)
+                {
+                    <option value="@item.Id" selected="@(c?.Id == item.Id)">@item.DisplayNo — @item.Title</option>
+                }
+            </select>
+            <select name="bulletinType" class="form-select form-select-sm">
+                <option value="" selected="@(string.IsNullOrEmpty(bulletinType))">Tất cả bản tin</option>
+                <option value="CONTRACT" selected="@(bulletinType == "CONTRACT")">Bản tin HĐ/TL</option>
+                <option value="OTP" selected="@(bulletinType == "OTP")">Bản tin OTP</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-primary">Xem</button>
+        </form>
+        @if (c != null)
+        {
+            <a href="/Contract/Contract_Contract_Info/@c.Id" class="btn btn-sm btn-outline-secondary">Về Thông tin HĐ</a>
+        }
+    </div>
+</div>
+
+@if (c == null)
+{
+    <div class="alert alert-info">Chưa có hợp đồng nào trong hệ thống.</div>
+}
+else
+{
+    <form asp-action="ReSendHist" asp-route-id="@c.Id" method="post" id="manageFormPopupContract_SendHist">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="bulletinType" value="@bulletinType" />
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                @if (canSend)
+                                {
+                                    <th class="text-center" style="width:42px">
+                                        <input type="checkbox" class="form-check-input" id="chkAllSendHist" />
+                                    </th>
+                                }
+                                <th>Bên đối tác</th>
+                                <th>Người nhận</th>
+                                <th>Kênh gửi</th>
+                                <th>Loại bản tin</th>
+                                <th>Thông tin nhận (Email / SĐT / Zalo)</th>
+                                <th>Thời gian gửi</th>
+                                <th>Trạng thái / Ghi chú</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @if (Model.Count > 0)
+                        {
+                            for (int i = 0; i < Model.Count; i++)
+                            {
+                                var h = Model[i];
+                                <tr>
+                                    @if (canSend)
+                                    {
+                                        <td class="text-center">
+                                            <input type="checkbox" class="form-check-input chk-sendhist-row" data-row="@i" checked="@(h.Id == 0)" />
+                                            <input type="hidden" name="items[@i].PartyCode" value="@h.PartyCode" class="sendhist-field-@i" disabled="@(h.Id != 0)" />
+                                            <input type="hidden" name="items[@i].PartyName" value="@h.PartyName" class="sendhist-field-@i" disabled="@(h.Id != 0)" />
+                                            <input type="hidden" name="items[@i].UserName" value="@h.UserName" class="sendhist-field-@i" disabled="@(h.Id != 0)" />
+                                            <input type="hidden" name="items[@i].UserToken" value="@h.UserToken" class="sendhist-field-@i" disabled="@(h.Id != 0)" />
+                                            <input type="hidden" name="items[@i].ChannelType" value="@h.ChannelType" class="sendhist-field-@i" disabled="@(h.Id != 0)" />
+                                            <input type="hidden" name="items[@i].BulletinType" value="@(string.IsNullOrWhiteSpace(h.BulletinType) ? "CONTRACT" : h.BulletinType)" class="sendhist-field-@i" disabled="@(h.Id != 0)" />
+                                        </td>
+                                    }
+                                    <td><b>@h.PartyName</b> <span class="text-muted small">(@h.PartyCode)</span></td>
+                                    <td>@h.UserName</td>
+                                    <td><span class="badge bg-info text-dark">@h.ChannelType</span></td>
+                                    <td><span class="badge bg-secondary">@h.BulletinType</span></td>
+                                    <td>
+                                        @if (canSend)
+                                        {
+                                            <input type="text" name="items[@i].InfoReceive" value="@h.InfoReceive" class="form-control form-control-sm sendhist-field-@i" disabled="@(h.Id != 0)" />
+                                        }
+                                        else
+                                        {
+                                            <span>@h.InfoReceive</span>
+                                        }
+                                    </td>
+                                    <td class="small">@(h.Id > 0 ? h.DTimeSend.ToString("dd/MM/yyyy HH:mm:ss") : "—")</td>
+                                    <td class="small">
+                                        @if (h.Id > 0)
+                                        {
+                                            <span class="badge bg-success">Đã gửi</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">Chờ gửi</span>
+                                        }
+                                        <span class="ms-1 text-muted">@h.Remark</span>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="@(canSend ? 8 : 7)" class="text-center text-muted py-4">Chưa có lịch sử gửi cho hợp đồng này.</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @if (canSend && Model.Count > 0)
+            {
+                <div class="card-footer bg-white d-flex justify-content-end gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-send me-1"></i>Gửi / Gửi lại các dòng đã chọn</button>
+                </div>
+            }
+        </div>
+    </form>
+}
+
+@section Scripts {
+<script>
+    (function () {
+        var sel = document.getElementById('selContractSendHist');
+        if (sel) {
+            sel.addEventListener('change', function () {
+                if (sel.form) sel.form.submit();
+            });
+        }
+        function toggleRowFields(chk) {
+            var idx = chk.dataset.row;
+            document.querySelectorAll('.sendhist-field-' + idx).forEach(function (el) {
+                el.disabled = !chk.checked;
+            });
+        }
+        document.querySelectorAll('.chk-sendhist-row').forEach(function (chk) {
+            chk.addEventListener('change', function () { toggleRowFields(chk); });
+        });
+        var chkAll = document.getElementById('chkAllSendHist');
+        if (chkAll) {
+            chkAll.addEventListener('change', function () {
+                document.querySelectorAll('.chk-sendhist-row').forEach(function (chk) {
+                    chk.checked = chkAll.checked;
+                    toggleRowFields(chk);
+                });
+            });
+        }
+    })();
+</script>
+}

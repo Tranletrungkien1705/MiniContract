@@ -228,10 +228,19 @@ public class TempContractService(AppDbContext db) : ITempContractService
 
         if (input.Users != null)
         {
-            foreach (var u in input.Users.Where(x => !string.IsNullOrWhiteSpace(x.UserNameSign)))
+            var accessKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var u in input.Users.Where(x => !string.IsNullOrWhiteSpace(x.UserNameSign) || !string.IsNullOrWhiteSpace(x.UserEmail)))
             {
                 if (!string.IsNullOrWhiteSpace(u.UserEmail) && !EmailRegex.IsMatch(u.UserEmail.Trim()))
                     return (false, $"Email người ký '{u.UserEmail}' không hợp lệ.", null);
+                if (!string.IsNullOrWhiteSpace(u.AccessKey))
+                {
+                    var ak = u.AccessKey.Trim();
+                    if (ak.Length < 6 || ak.Length > 50)
+                        return (false, $"AccessKey của người ký '{u.UserNameSign}' phải từ 6 đến 50 ký tự (InvalidAccessKeyLength).", null);
+                    if (!accessKeys.Add(ak))
+                        return (false, $"AccessKey '{ak}' bị trùng lặp giữa các người ký trong mẫu (DuplicateAccessKey).", null);
+                }
             }
         }
 
@@ -245,32 +254,53 @@ public class TempContractService(AppDbContext db) : ITempContractService
             }
         }
 
-        // Resolve TypeId <-> ContractType code
+        // Resolve TypeId <-> ContractType code & guard Mst_ContractType_CheckDB (tồn tại + FlagActive = true)
         int? typeId = input.TypeId;
         string? contractTypeCode = input.ContractType?.Trim();
-        if (typeId.HasValue && string.IsNullOrWhiteSpace(contractTypeCode))
+        ContractType? resolvedType = null;
+        if (typeId.HasValue)
         {
-            var ct = await db.ContractTypes.FirstOrDefaultAsync(x => x.Id == typeId.Value);
-            if (ct != null) contractTypeCode = ct.Code;
+            resolvedType = await db.ContractTypes.FirstOrDefaultAsync(x => x.Id == typeId.Value);
+            if (resolvedType != null && string.IsNullOrWhiteSpace(contractTypeCode))
+                contractTypeCode = resolvedType.Code;
         }
-        else if (!typeId.HasValue && !string.IsNullOrWhiteSpace(contractTypeCode))
+        else if (!string.IsNullOrWhiteSpace(contractTypeCode))
         {
             var normCt = contractTypeCode.ToLower();
-            var ct = await db.ContractTypes.FirstOrDefaultAsync(x => x.Code != null && x.Code.ToLower() == normCt);
-            if (ct != null) typeId = ct.Id;
+            resolvedType = await db.ContractTypes.FirstOrDefaultAsync(x => x.Code != null && x.Code.ToLower() == normCt);
+            if (resolvedType != null) typeId = resolvedType.Id;
         }
 
         if (string.IsNullOrWhiteSpace(contractTypeCode) && !typeId.HasValue)
             return (false, "Vui lòng chọn Loại hợp đồng (ContractType).", null);
+        if (resolvedType == null || !resolvedType.FlagActive)
+            return (false, $"Loại hợp đồng '{contractTypeCode ?? typeId?.ToString()}' không tồn tại hoặc đã ngừng hoạt động (Mst_ContractType_CheckDB).", null);
 
         var actor = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
 
         TempContract entity;
+        List<TempContractParty> prevParties = [];
+        List<TempContractUser> prevUsers = [];
+        List<TempContractElement> prevElements = [];
+        List<TempContractFile> prevFiles = [];
         if (id.HasValue && id.Value > 0)
         {
             var existing = await GetAsync(id.Value);
             if (existing == null) return (false, "Không tìm thấy mẫu hợp đồng.", null);
             entity = existing;
+            prevParties = existing.Parties.ToList();
+            prevUsers = existing.Users.ToList();
+            prevElements = existing.Elements.ToList();
+            prevFiles = existing.Files.ToList();
+
+            var effectiveOrgCode = input.OrgCode != null ? input.OrgCode.Trim() : (existing.OrgCode ?? "");
+            var lowerName = name.ToLower();
+            var dupName = await db.TempContracts.AnyAsync(x =>
+                x.Id != id.Value &&
+                (x.OrgCode ?? "").ToLower() == effectiveOrgCode.ToLower() &&
+                x.TContracName.ToLower() == lowerName);
+            if (dupName)
+                return (false, $"Tên mẫu hợp đồng '{name}' đã tồn tại trong đơn vị (Contract_TempContract_SaveX_TContracNameExist).", null);
 
             if (!string.IsNullOrWhiteSpace(input.TContractCode))
             {
@@ -302,6 +332,16 @@ public class TempContractService(AppDbContext db) : ITempContractService
         }
         else
         {
+            var resolvedOrgCode = string.IsNullOrWhiteSpace(input.OrgCode)
+                ? await db.OrgBranches.Select(b => b.OrgCode).FirstOrDefaultAsync()
+                : input.OrgCode.Trim();
+            var lowerName = name.ToLower();
+            var dupName = await db.TempContracts.AnyAsync(x =>
+                (x.OrgCode ?? "").ToLower() == (resolvedOrgCode ?? "").ToLower() &&
+                x.TContracName.ToLower() == lowerName);
+            if (dupName)
+                return (false, $"Tên mẫu hợp đồng '{name}' đã tồn tại trong đơn vị (Contract_TempContract_SaveX_TContracNameExist).", null);
+
             var code = string.IsNullOrWhiteSpace(input.TContractCode)
                 ? await GenerateCodeAsync()
                 : input.TContractCode.Trim();
@@ -313,9 +353,7 @@ public class TempContractService(AppDbContext db) : ITempContractService
             {
                 TContractCode = code,
                 NetworkID = string.IsNullOrWhiteSpace(input.NetworkID) ? "NET01" : input.NetworkID.Trim(),
-                OrgCode = string.IsNullOrWhiteSpace(input.OrgCode)
-                    ? await db.OrgBranches.Select(b => b.OrgCode).FirstOrDefaultAsync()
-                    : input.OrgCode.Trim(),
+                OrgCode = resolvedOrgCode,
                 ContractType = contractTypeCode,
                 TypeId = typeId,
                 TContracName = name,
@@ -345,27 +383,32 @@ public class TempContractService(AppDbContext db) : ITempContractService
             {
                 db.TempContractParties.RemoveRange(entity.Parties);
                 entity.Parties.Clear();
+                int pIdx = 0;
                 foreach (var p in input.Parties.Where(x => !string.IsNullOrWhiteSpace(x.PartyCode) || !string.IsNullOrWhiteSpace(x.CustomerName)))
                 {
+                    var pCode = string.IsNullOrWhiteSpace(p.PartyCode) ? "PARTY_B" : p.PartyCode.Trim().ToUpperInvariant();
+                    var prev = prevParties.FirstOrDefault(x => string.Equals(x.PartyCode, pCode, StringComparison.OrdinalIgnoreCase))
+                        ?? (pIdx < prevParties.Count ? prevParties[pIdx] : null);
+                    pIdx++;
                     entity.Parties.Add(new TempContractParty
                     {
                         TempContractId = entity.Id,
                         TContractCode = entity.TContractCode,
-                        PartyCode = string.IsNullOrWhiteSpace(p.PartyCode) ? "PARTY_B" : p.PartyCode.Trim().ToUpperInvariant(),
-                        CustomerCodeSys = p.CustomerCodeSys?.Trim(),
-                        CustomerCode = p.CustomerCode?.Trim(),
+                        PartyCode = pCode,
+                        CustomerCodeSys = p.CustomerCodeSys?.Trim() ?? prev?.CustomerCodeSys,
+                        CustomerCode = p.CustomerCode?.Trim() ?? prev?.CustomerCode,
                         CustomerName = p.CustomerName?.Trim(),
                         MST = p.MST?.Trim(),
-                        CustomerAddress = p.CustomerAddress?.Trim(),
+                        CustomerAddress = p.CustomerAddress?.Trim() ?? prev?.CustomerAddress,
                         CustomerEmail = p.CustomerEmail?.Trim(),
                         CustomerPhoneNo = p.CustomerPhoneNo?.Trim(),
-                        CustomerWebsite = p.CustomerWebsite?.Trim(),
-                        BankAccountNo = p.BankAccountNo?.Trim(),
-                        BankCode = p.BankCode?.Trim(),
-                        BankName = p.BankName?.Trim(),
+                        CustomerWebsite = p.CustomerWebsite?.Trim() ?? prev?.CustomerWebsite,
+                        BankAccountNo = p.BankAccountNo?.Trim() ?? prev?.BankAccountNo,
+                        BankCode = p.BankCode?.Trim() ?? prev?.BankCode,
+                        BankName = p.BankName?.Trim() ?? prev?.BankName,
                         RepresentName = p.RepresentName?.Trim(),
                         RepresentPosition = p.RepresentPosition?.Trim(),
-                        Description = p.Description?.Trim(),
+                        Description = p.Description?.Trim() ?? prev?.Description,
                         FlagActive = p.FlagActive
                     });
                 }
@@ -376,22 +419,29 @@ public class TempContractService(AppDbContext db) : ITempContractService
                 db.TempContractUsers.RemoveRange(entity.Users);
                 entity.Users.Clear();
                 int idxSeq = 1;
+                int uPos = 0;
                 foreach (var u in input.Users.Where(x => !string.IsNullOrWhiteSpace(x.UserNameSign) || !string.IsNullOrWhiteSpace(x.UserEmail)))
                 {
+                    var uParty = string.IsNullOrWhiteSpace(u.PartyCode) ? "PARTY_A" : u.PartyCode.Trim().ToUpperInvariant();
+                    var prev = prevUsers.FirstOrDefault(x =>
+                        string.Equals(x.PartyCode, uParty, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(x.UserNameSign, u.UserNameSign?.Trim(), StringComparison.OrdinalIgnoreCase))
+                        ?? (uPos < prevUsers.Count ? prevUsers[uPos] : null);
+                    uPos++;
                     entity.Users.Add(new TempContractUser
                     {
                         TempContractId = entity.Id,
                         TContractCode = entity.TContractCode,
-                        PartyCode = string.IsNullOrWhiteSpace(u.PartyCode) ? "PARTY_A" : u.PartyCode.Trim().ToUpperInvariant(),
+                        PartyCode = uParty,
                         Idx = u.Idx > 0 ? u.Idx : idxSeq,
-                        UserCodeSysSign = u.UserCodeSysSign?.Trim(),
-                        UserCodeSign = u.UserCodeSign?.Trim(),
+                        UserCodeSysSign = u.UserCodeSysSign?.Trim() ?? prev?.UserCodeSysSign,
+                        UserCodeSign = u.UserCodeSign?.Trim() ?? prev?.UserCodeSign,
                         UserNameSign = string.IsNullOrWhiteSpace(u.UserNameSign) ? (u.UserEmail ?? "Người ký") : u.UserNameSign.Trim(),
                         UserEmail = u.UserEmail?.Trim(),
                         UserPhone = u.UserPhone?.Trim(),
                         UserZalo = u.UserZalo?.Trim(),
-                        AccessKey = u.AccessKey?.Trim(),
-                        SignDetailJson = u.SignDetailJson,
+                        AccessKey = u.AccessKey != null ? u.AccessKey.Trim() : prev?.AccessKey,
+                        SignDetailJson = u.SignDetailJson ?? prev?.SignDetailJson,
                         FlagActive = u.FlagActive
                     });
                     idxSeq++;
@@ -403,31 +453,36 @@ public class TempContractService(AppDbContext db) : ITempContractService
                 db.TempContractElements.RemoveRange(entity.Elements);
                 entity.Elements.Clear();
                 int elSeq = 1;
+                int ePos = 0;
                 foreach (var el in input.Elements)
                 {
+                    var prev = (!string.IsNullOrWhiteSpace(el.ElementId)
+                        ? prevElements.FirstOrDefault(x => string.Equals(x.ElementId, el.ElementId.Trim(), StringComparison.OrdinalIgnoreCase))
+                        : null) ?? (ePos < prevElements.Count ? prevElements[ePos] : null);
+                    ePos++;
                     var normEl = new TempContractElement
                     {
                         TempContractId = entity.Id,
                         TContractCode = entity.TContractCode,
-                        ElementId = string.IsNullOrWhiteSpace(el.ElementId) ? $"TPL-EL-{elSeq}" : el.ElementId.Trim(),
+                        ElementId = string.IsNullOrWhiteSpace(el.ElementId) ? (prev?.ElementId ?? $"TPL-EL-{elSeq}") : el.ElementId.Trim(),
                         SignByCode = string.IsNullOrWhiteSpace(el.SignByCode) ? "PARTY_A" : el.SignByCode.Trim().ToUpperInvariant(),
-                        DataType = el.DataType?.Trim(),
+                        DataType = el.DataType?.Trim() ?? prev?.DataType,
                         ElementType = (el.ElementType ?? "DIGITAL").Trim().ToUpperInvariant(),
-                        ParamContractCode = el.ParamContractCode?.Trim(),
+                        ParamContractCode = el.ParamContractCode?.Trim() ?? prev?.ParamContractCode,
                         ElementCode = el.ElementCode?.Trim(),
                         ElementName = el.ElementName?.Trim(),
-                        ElementDes = el.ElementDes?.Trim(),
-                        ElementTypeValue = el.ElementTypeValue?.Trim(),
+                        ElementDes = el.ElementDes?.Trim() ?? prev?.ElementDes,
+                        ElementTypeValue = el.ElementTypeValue?.Trim() ?? prev?.ElementTypeValue,
                         PageIdx = el.PageIdx <= 0 ? 1 : el.PageIdx,
                         ElementX = el.ElementX,
                         ElementY = el.ElementY,
-                        ElementWidth = el.ElementWidth <= 0 ? 180 : el.ElementWidth,
-                        ElementHeight = el.ElementHeight <= 0 ? 60 : el.ElementHeight,
-                        PageWidth = el.PageWidth <= 0 ? 595 : el.PageWidth,
-                        PageHeight = el.PageHeight <= 0 ? 842 : el.PageHeight,
-                        ElementImageName = el.ElementImageName?.Trim(),
-                        FlagIsFilePath = el.FlagIsFilePath?.Trim(),
-                        SignTypeCTS = el.SignTypeCTS?.Trim(),
+                        ElementWidth = el.ElementWidth <= 0 ? (prev?.ElementWidth ?? 180) : el.ElementWidth,
+                        ElementHeight = el.ElementHeight <= 0 ? (prev?.ElementHeight ?? 60) : el.ElementHeight,
+                        PageWidth = el.PageWidth <= 0 ? (prev?.PageWidth ?? 595) : el.PageWidth,
+                        PageHeight = el.PageHeight <= 0 ? (prev?.PageHeight ?? 842) : el.PageHeight,
+                        ElementImageName = el.ElementImageName?.Trim() ?? prev?.ElementImageName,
+                        FlagIsFilePath = el.FlagIsFilePath?.Trim() ?? prev?.FlagIsFilePath,
+                        SignTypeCTS = el.SignTypeCTS?.Trim() ?? prev?.SignTypeCTS,
                         FlagActive = el.FlagActive
                     };
                     normEl.ElementJson = JsonSerializer.Serialize(new
@@ -453,8 +508,12 @@ public class TempContractService(AppDbContext db) : ITempContractService
                 db.TempContractFiles.RemoveRange(entity.Files);
                 entity.Files.Clear();
                 int fSeq = 1;
+                int fPos = 0;
                 foreach (var f in input.Files.Where(x => !string.IsNullOrWhiteSpace(x.ContractFileName)))
                 {
+                    var prev = prevFiles.FirstOrDefault(x => string.Equals(x.ContractFileName, f.ContractFileName.Trim(), StringComparison.OrdinalIgnoreCase))
+                        ?? (fPos < prevFiles.Count ? prevFiles[fPos] : null);
+                    fPos++;
                     entity.Files.Add(new TempContractFile
                     {
                         TempContractId = entity.Id,
@@ -463,7 +522,7 @@ public class TempContractService(AppDbContext db) : ITempContractService
                         ContractFileName = f.ContractFileName.Trim(),
                         ContractFilePath = f.ContractFilePath?.Trim(),
                         ContractFileDesc = f.ContractFileDesc?.Trim(),
-                        RefDocType = f.RefDocType?.Trim(),
+                        RefDocType = f.RefDocType?.Trim() ?? prev?.RefDocType,
                         FlagPublic = f.FlagPublic,
                         FlagActive = f.FlagActive
                     });
@@ -582,6 +641,17 @@ public class TempContractService(AppDbContext db) : ITempContractService
         if (ids == null || ids.Count == 0) return (false, "Chưa chọn mẫu hợp đồng nào.", 0);
         var rows = await db.TempContracts.Where(x => ids.Contains(x.Id)).ToListAsync();
         if (rows.Count == 0) return (false, "Không tìm thấy mẫu hợp đồng để xóa.", 0);
+
+        // Guard Biz LIVE QContract.cs:5569-5601, 6771: chặn xóa mẫu đang được hợp đồng sử dụng
+        var codesLower = rows.Select(r => r.TContractCode.Trim().ToLower()).Distinct().ToList();
+        var usedCodes = await db.Contracts
+            .Where(c => c.TContractCode != null && codesLower.Contains(c.TContractCode.ToLower()))
+            .Select(c => c.TContractCode!)
+            .Distinct()
+            .ToListAsync();
+        if (usedCodes.Count > 0)
+            return (false, $"Không thể xóa mẫu hợp đồng đang được sử dụng trong hợp đồng ({string.Join(", ", usedCodes)}) [Contract_TempContract_SaveX_TContractCodeIsUsed].", 0);
+
         db.TempContracts.RemoveRange(rows);
         await db.SaveChangesAsync();
         return (true, $"Đã xóa {rows.Count} mẫu hợp đồng.", rows.Count);

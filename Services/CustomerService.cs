@@ -25,6 +25,15 @@ public class CustomerSearchFilter
     public int PageSize { get; set; } = 15;
 }
 
+public class CustomerPopupSearchFilter
+{
+    public string? Keyword { get; set; }
+    public string? CustomerTypes { get; set; }
+    public string? CustomerGrpCodes { get; set; }
+    public int Page { get; set; } = 0;
+    public int PageSize { get; set; } = 10;
+}
+
 public record CustomerListPage(List<Customer> Items, int Page, int PageSize, int TotalCount, int TotalPages);
 
 public record CustomerLookupsVm(
@@ -95,6 +104,8 @@ public interface ICustomerService
 {
     Task<CustomerLookupsVm> GetLookupsAsync();
     Task<CustomerListPage> SearchAsync(CustomerSearchFilter filter);
+    Task<CustomerListPage> PopupSearchAsync(CustomerPopupSearchFilter filter);
+    Task<List<Customer>> QuickSearchAsync(string? mst, string? name, string? phone, string? email);
     Task<Customer?> GetAsync(int id);
     Task<(bool ok, string msg, Customer? data)> CreateAsync(CustomerUpsertInput input);
     Task<(bool ok, string msg, Customer? data)> UpdateAsync(int id, CustomerUpsertInput input);
@@ -180,6 +191,83 @@ public class CustomerService(AppDbContext db) : ICustomerService
             .ToListAsync();
 
         return new CustomerListPage(items, page, pageSize, totalCount, totalPages);
+    }
+
+    public async Task<CustomerListPage> PopupSearchAsync(CustomerPopupSearchFilter filter)
+    {
+        var page = Math.Max(0, filter.Page);
+        var pageSize = filter.PageSize is > 0 and <= 200 ? filter.PageSize : 10;
+
+        var query = db.Customers.Where(x => x.FlagActive);
+        if (!string.IsNullOrWhiteSpace(filter.Keyword))
+        {
+            var pat = $"%{filter.Keyword.Trim()}%";
+            query = query.Where(x =>
+                EF.Functions.Like(x.CustomerCode, pat) ||
+                EF.Functions.Like(x.CustomerName, pat) ||
+                (x.MST != null && EF.Functions.Like(x.MST, pat)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.CustomerTypes))
+        {
+            var types = filter.CustomerTypes
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+            if (types.Count > 0)
+                query = query.Where(x => x.CustomerType != null && types.Contains(x.CustomerType));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.CustomerGrpCodes))
+        {
+            var grps = filter.CustomerGrpCodes
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+            if (grps.Count > 0)
+                query = query.Where(x => x.CustomerGrpCode != null && grps.Contains(x.CustomerGrpCode));
+        }
+
+        var totalCount = await query.CountAsync();
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+        if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
+
+        var items = await query
+            .OrderBy(x => x.CustomerCode)
+            .Skip(page * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return new CustomerListPage(items, page, pageSize, totalCount, totalPages);
+    }
+
+    public async Task<List<Customer>> QuickSearchAsync(string? mst, string? name, string? phone, string? email)
+    {
+        var query = db.Customers.Where(x => x.FlagActive);
+        if (!string.IsNullOrWhiteSpace(mst))
+        {
+            var pat = $"%{mst.Trim()}%";
+            query = query.Where(x => x.MST != null && EF.Functions.Like(x.MST, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            var pat = $"%{name.Trim()}%";
+            query = query.Where(x => EF.Functions.Like(x.CustomerName, pat));
+        }
+        if (!string.IsNullOrWhiteSpace(phone))
+        {
+            var pat = $"%{phone.Trim()}%";
+            query = query.Where(x =>
+                (x.CustomerPhoneNo != null && EF.Functions.Like(x.CustomerPhoneNo, pat)) ||
+                (x.CustomerMobilePhone != null && EF.Functions.Like(x.CustomerMobilePhone, pat)));
+        }
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var pat = $"%{email.Trim()}%";
+            query = query.Where(x =>
+                (x.CustomerEmail != null && EF.Functions.Like(x.CustomerEmail, pat)) ||
+                (x.ContactEmail != null && EF.Functions.Like(x.ContactEmail, pat)));
+        }
+
+        return await query.OrderBy(x => x.CustomerCode).Take(50).ToListAsync();
     }
 
     public Task<Customer?> GetAsync(int id) => db.Customers.FirstOrDefaultAsync(x => x.Id == id);

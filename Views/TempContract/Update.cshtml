@@ -177,7 +177,17 @@
                         {
                             var p = parties[i];
                             <tr>
-                                <td><input name="Parties[@i].PartyCode" value="@p.PartyCode" class="form-control form-control-sm" style="width:95px" /></td>
+                                <td>
+                                    <input type="hidden" name="Parties[@i].CustomerCodeSys" value="@p.CustomerCodeSys" />
+                                    <input type="hidden" name="Parties[@i].CustomerCode" value="@p.CustomerCode" />
+                                    <input type="hidden" name="Parties[@i].CustomerAddress" value="@p.CustomerAddress" />
+                                    <input type="hidden" name="Parties[@i].CustomerWebsite" value="@p.CustomerWebsite" />
+                                    <input type="hidden" name="Parties[@i].BankAccountNo" value="@p.BankAccountNo" />
+                                    <input type="hidden" name="Parties[@i].BankCode" value="@p.BankCode" />
+                                    <input type="hidden" name="Parties[@i].BankName" value="@p.BankName" />
+                                    <input type="hidden" name="Parties[@i].Description" value="@p.Description" />
+                                    <input name="Parties[@i].PartyCode" value="@p.PartyCode" class="form-control form-control-sm" style="width:95px" />
+                                </td>
                                 <td><input name="Parties[@i].CustomerName" value="@p.CustomerName" class="form-control form-control-sm" /></td>
                                 <td><input name="Parties[@i].MST" value="@p.MST" class="form-control form-control-sm" style="width:110px" /></td>
                                 <td><input name="Parties[@i].CustomerEmail" value="@p.CustomerEmail" class="form-control form-control-sm" /></td>
@@ -205,6 +215,7 @@
                                 <th>Email</th>
                                 <th>SĐT</th>
                                 <th>Zalo</th>
+                                <th>AccessKey</th>
                                 <th style="width:48px"></th>
                             </tr>
                         </thead>
@@ -213,12 +224,18 @@
                         {
                             var u = users[i];
                             <tr>
-                                <td><input type="number" name="Users[@i].Idx" value="@u.Idx" min="1" class="form-control form-control-sm text-center" /></td>
+                                <td>
+                                    <input type="hidden" name="Users[@i].UserCodeSysSign" value="@u.UserCodeSysSign" />
+                                    <input type="hidden" name="Users[@i].UserCodeSign" value="@u.UserCodeSign" />
+                                    <input type="hidden" name="Users[@i].SignDetailJson" value="@u.SignDetailJson" />
+                                    <input type="number" name="Users[@i].Idx" value="@u.Idx" min="1" class="form-control form-control-sm text-center" />
+                                </td>
                                 <td><input name="Users[@i].PartyCode" value="@u.PartyCode" class="form-control form-control-sm" style="width:95px" /></td>
                                 <td><input name="Users[@i].UserNameSign" value="@u.UserNameSign" class="form-control form-control-sm" /></td>
                                 <td><input name="Users[@i].UserEmail" value="@u.UserEmail" class="form-control form-control-sm" /></td>
                                 <td><input name="Users[@i].UserPhone" value="@u.UserPhone" class="form-control form-control-sm" /></td>
                                 <td><input name="Users[@i].UserZalo" value="@u.UserZalo" class="form-control form-control-sm" /></td>
+                                <td><input name="Users[@i].AccessKey" value="@u.AccessKey" class="form-control form-control-sm" style="width:110px" placeholder="6..50 ký tự" /></td>
                                 <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeTplRow(this, '#tbodyTplUsers', 'Users')">Xóa</button></td>
                             </tr>
                         }
@@ -252,6 +269,15 @@
                             var el = elements[i];
                             <tr>
                                 <td>
+                                    <input type="hidden" name="Elements[@i].ElementId" value="@el.ElementId" />
+                                    <input type="hidden" name="Elements[@i].DataType" value="@el.DataType" />
+                                    <input type="hidden" name="Elements[@i].ParamContractCode" value="@el.ParamContractCode" />
+                                    <input type="hidden" name="Elements[@i].ElementDes" value="@el.ElementDes" />
+                                    <input type="hidden" name="Elements[@i].ElementTypeValue" value="@el.ElementTypeValue" />
+                                    <input type="hidden" name="Elements[@i].ElementWidth" value="@el.ElementWidth" />
+                                    <input type="hidden" name="Elements[@i].ElementHeight" value="@el.ElementHeight" />
+                                    <input type="hidden" name="Elements[@i].PageWidth" value="@el.PageWidth" />
+                                    <input type="hidden" name="Elements[@i].PageHeight" value="@el.PageHeight" />
                                     <select name="Elements[@i].ElementType" class="form-select form-select-sm">
                                         @foreach (var et in new[] { "DIGITAL", "ELECTRONIC", "SHORT", "CONTRACTNO", "CONTRACTDATE", "TEXT", "DATE", "NUMBER" })
                                         {
@@ -294,7 +320,10 @@
                         {
                             var f = files[i];
                             <tr>
-                                <td><input name="Files[@i].ContractFileName" value="@f.ContractFileName" class="form-control form-control-sm" /></td>
+                                <td>
+                                    <input type="hidden" name="Files[@i].RefDocType" value="@f.RefDocType" />
+                                    <input name="Files[@i].ContractFileName" value="@f.ContractFileName" class="form-control form-control-sm" />
+                                </td>
                                 <td><input name="Files[@i].ContractFilePath" value="@f.ContractFilePath" class="form-control form-control-sm" /></td>
                                 <td><input name="Files[@i].ContractFileDesc" value="@f.ContractFileDesc" class="form-control form-control-sm" /></td>
                                 <td class="text-center">
@@ -362,6 +391,7 @@
             '<td><input name="Users[' + i + '].UserEmail" class="form-control form-control-sm" /></td>' +
             '<td><input name="Users[' + i + '].UserPhone" class="form-control form-control-sm" /></td>' +
             '<td><input name="Users[' + i + '].UserZalo" class="form-control form-control-sm" /></td>' +
+            '<td><input name="Users[' + i + '].AccessKey" class="form-control form-control-sm" style="width:110px" placeholder="6..50 ký tự" /></td>' +
             '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeTplRow(this, \'#tbodyTplUsers\', \'Users\')">Xóa</button></td>';
         tbody.appendChild(tr);
     }

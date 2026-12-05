@@ -151,6 +151,12 @@ public class Contract : IOrgOwned
     public string? ContractFinishReasonFilePathVersion { get; set; } // Phiên bản file kết thúc (:43)
     public string? FinishFileDesc { get; set; }                 // Mô tả file kết thúc (:44)
 
+    // ── Thông tin token, audit & trạng thái đính kèm (V10 Wave 6) ────
+    public string? InfoToken { get; set; }                      // Thông tin chứng thư/token ký (Contract_Contract.cs:64)
+    public bool FlagContractAvailable { get; set; } = true;     // Có file HĐ/TL đính kèm (Contract_ContractTBody)
+    public string? LUBy { get; set; }                           // Người cập nhật cuối (LogLUBy :57)
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối (LogLUDTimeUTC :56)
+
     // ── Đơn vị & người tạo hợp đồng ──────────────────────────────────
     public string? NNTFullName { get; set; }                    // Tên đơn vị tạo HĐ (:58)
     public string? ContactName { get; set; }                    // Tên liên hệ (:59)
@@ -221,6 +227,21 @@ public class ContractParty : IOrgOwned
     public string? UserToken { get; set; }                      // Token người ký (:59)
     public string? AccessKey { get; set; }                      // Mã truy cập khi FlagSysGenAccessKey (Contract_ContractUser.cs:28)
     public string? UserSignStatus { get; set; } = "PENDING";    // NONE / PENDING / CONFIRMED (Contract_ContractUser.cs:21)
+
+    // ── Cột mở rộng 1:1 Contract_ContractUser & Contract_ContractParty ─
+    public string? UserCodeSysSign { get; set; }                // Mã đối tượng ký hệ thống (Contract_ContractUser.cs:13)
+    public string? UserCodeSign { get; set; }                   // Mã đối tượng ký (Contract_ContractUser.cs:15)
+    public string? UserNameSign { get; set; }                   // Tên người ký (Contract_ContractUser.cs:17)
+    public string? UserEmail { get; set; }                      // Email người ký (Contract_ContractUser.cs:18)
+    public string? UserPhone { get; set; }                      // SĐT người ký (Contract_ContractUser.cs:19)
+    public string? UserZalo { get; set; }                       // Zalo người ký (Contract_ContractUser.cs:20)
+    public DateTime? SendDateUTC { get; set; }                  // Thời gian gửi người ký (Contract_ContractUser.cs:24)
+    public string? SendBy { get; set; }                         // Người gửi (Contract_ContractUser.cs:26)
+    public bool FlagSendUser { get; set; }                      // Cờ đã gửi người ký (Contract_ContractUser.cs:27)
+    public string? ConfirmBy { get; set; }                      // Người xác nhận ký (Contract_ContractUser.cs:23)
+    public string? SignDetailJson { get; set; }                 // JSON chi tiết chữ ký (Contract_ContractUser.cs:25)
+    public bool FlagCheckPageSign { get; set; }                 // 1=trang ký không cần TK đăng nhập (Contract_ContractParty.cs:76)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (Contract_ContractParty.cs:60)
 
     public Contract Contract { get; set; } = null!;
 }
@@ -296,6 +317,27 @@ public class ContractElement : IOrgOwned
     public string? SerialNumberCA { get; set; }                 // Serial chứng thư khi ký
     public string? SigningReason { get; set; }                  // Lý do ký (Info_Detail:1072)
 
+    // ── Cột mở rộng 1:1 Contract_ContractElement.cs (Scripts_Pdf / ESign) ─
+    public string? UserCodeSysSign { get; set; }                // Mã người ký (UserCodeSysSign :14)
+    public string? ParamContractCode { get; set; }              // Nguồn dữ liệu tham số (:16)
+    public string? DataType { get; set; }                       // Kiểu dữ liệu tham số (Scripts_Pdf_Detail:218)
+    public decimal PageWidth { get; set; } = 595;               // Chiều rộng trang PDF (:24)
+    public decimal PageHeight { get; set; } = 842;              // Chiều cao trang PDF (:25)
+    public string? ElementImageSpec { get; set; }               // Base64 ảnh chữ ký (:34)
+    public string? ElementImageName { get; set; }               // Tên file ảnh (:36)
+    public string? ElementImageBGSpec { get; set; }             // Base64 ảnh nền khung ký (ESign.cshtml:87)
+    public string? FlagIsFilePath { get; set; }                 // Add / Addnull / Update (:50)
+    public string? FontSize1 { get; set; }                      // Cỡ chữ hiển thị 1 (:54)
+    public string? FontSize2 { get; set; }                      // Cỡ chữ hiển thị 2 (:56)
+    public string? ElementOpSys { get; set; }                   // Hệ điều hành lúc ký (:57)
+    public string? ElementBrowser { get; set; }                 // Trình duyệt lúc ký (:58)
+    public string? SignFrom { get; set; }                       // Nguồn ký web/mobile/token (:59)
+    public string? ElementIP { get; set; }                      // Địa chỉ IP lúc ký (:60)
+    public string? InfoToken { get; set; }                      // Thông tin token CTS (:66)
+    public DateTime? ConfirmDTimeUTC { get; set; }              // Ngày xác nhận ký (:69)
+    public string? ElementJson { get; set; }                    // Chuỗi JSON cấu hình ô (:42)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:44)
+
     public Contract Contract { get; set; } = null!;
 }
 
@@ -366,6 +408,26 @@ public class ContractSendHist : IOrgOwned
     public string? PartyName { get; set; }                      // Tên bên đối tác (:20)
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:21)
     public string? Remark { get; set; }                         // Ghi chú (:22)
+    public string? RefCode00 { get; set; }                      // Mã tham chiếu 00 (:25)
+    public string? RefCode01 { get; set; }                      // Mã tham chiếu 01 (:26)
+    public string? RefCode02 { get; set; }                      // Mã tham chiếu 02 (:27)
+    public string? RefCode03 { get; set; }                      // Mã tham chiếu 03 (:28)
+    public string? LUBy { get; set; }                           // Người cập nhật cuối (:24)
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối (:23)
+}
+
+// ── Danh mục tham số chuẩn trên khung PDF (port 1:1 Mst_ParamContractElement.cs) ─
+public class ParamContractElement : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string ParamContractCode { get; set; } = "";         // Mã tham số hệ thống (:11)
+    public string ParamContractName { get; set; } = "";         // Tên tham số hệ thống (:12)
+    public string? ParamContractType { get; set; }              // Loại tham số (:13)
+    public string? ParamContractDes { get; set; }               // Mô tả tham số (:14)
+    public bool FlagActive { get; set; } = true;                // Cờ hoạt động (:15)
+    public string? LUBy { get; set; }                           // Người cập nhật (:17)
+    public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật (:16)
 }
 
 // ── Danh mục lý do kết thúc hợp đồng (port 1:1 Mst_FinishedContractReason.cs) ─

@@ -1,0 +1,185 @@
+@model Contract
+@{
+    ViewData["Title"] = $"Cấu hình vị trí ký & Tham số PDF — {Model.DisplayNo}";
+    var allContracts = ViewBag.AllContracts as List<Contract> ?? [];
+    var paramElements = ViewBag.ParamElements as List<ParamContractElement> ?? [];
+    var viewType = ViewBag.ViewType as string ?? "view";
+    bool isEditable = Model.Status == ContractStatus.Draft;
+    var elements = Model.Elements.OrderBy(e => e.PageIdx).ThenBy(e => e.Id).ToList();
+    var pdfInitJson = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        url = Model.ContractFilePath ?? $"/Contract/Pdf/{Model.Id}",
+        mode = isEditable ? "" : "view",
+        posList = elements.Select(e => new
+        {
+            ElementID = e.ElementId,
+            e.ElementType,
+            e.ElementCode,
+            e.ElementName,
+            e.ParamContractCode,
+            SignByCode = e.UserCodeSysSign ?? e.PartyCode,
+            e.PageIdx,
+            e.ElementX,
+            e.ElementY,
+            e.ElementWidth,
+            e.ElementHeight
+        }),
+        listMst_ParamContractElement = paramElements.Select(p => new
+        {
+            p.ParamContractCode,
+            p.ParamContractName,
+            p.ParamContractType,
+            p.ParamContractDes
+        })
+    });
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Cấu hình PDF &amp; Vị trí ô ký / tham số (@Model.DisplayNo)
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Scripts_Pdf.cshtml — Contract_ContractElement)</small>
+        </h1>
+        <div class="small text-muted">Khởi tạo <code>window.idnPdfSettings</code> · Chế độ: <code>@(isEditable ? "edit" : "view")</code> · Danh mục Mst_ParamContractElement: @paramElements.Count</div>
+    </div>
+    <div class="d-flex gap-2">
+        <form method="get" action="/Contract/Scripts_Pdf" class="d-flex gap-2">
+            <select name="id" id="selPdfContract" class="form-select form-select-sm">
+                @foreach (var item in allContracts)
+                {
+                    <option value="@item.Id" selected="@(Model.Id == item.Id)">@item.DisplayNo — @item.Title</option>
+                }
+            </select>
+        </form>
+        <a href="/Contract/Scripts_Pdf_Detail/@Model.Id" class="btn btn-sm btn-outline-primary">Xem chi tiết PDF</a>
+        <a href="/Contract/Pdf/@Model.Id" target="_blank" class="btn btn-sm btn-outline-secondary">Mở file PDF</a>
+    </div>
+</div>
+
+<form asp-action="SaveScriptsPdf" asp-route-id="@Model.Id" method="post" id="frmScriptsPdf">
+    @Html.AntiForgeryToken()
+    <div class="card mb-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Danh sách ô ký &amp; tham số trên bản PDF (@elements.Count)</span>
+            @if (isEditable)
+            {
+                <div class="d-flex gap-2">
+                    <button type="button" id="btnAddPdfElement" class="btn btn-sm btn-outline-primary">+ Thêm ô</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Lưu vị trí PDF</button>
+                </div>
+            }
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ElementId</th>
+                            <th>Loại ô</th>
+                            <th>Nguồn tham số</th>
+                            <th>Mã tham số</th>
+                            <th>Tên trường</th>
+                            <th>Giá trị</th>
+                            <th>Trang</th>
+                            <th>X / Y</th>
+                            <th>W / H</th>
+                            <th style="width:48px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyPdfElements">
+                    @for (int i = 0; i < elements.Count; i++)
+                    {
+                        var el = elements[i];
+                        <tr>
+                            <td><input name="elements[@i].ElementId" value="@el.ElementId" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                            <td>
+                                <select name="elements[@i].ElementType" class="form-select form-select-sm" disabled="@(!isEditable)">
+                                    @foreach (var et in new[] { "DIGITAL", "ELECTRONIC", "SHORT", "CONTRACTNO", "CONTRACTDATE", "TEXT", "DATE", "NUMBER" })
+                                    {
+                                        <option value="@et" selected="@(el.ElementType == et)">@et</option>
+                                    }
+                                </select>
+                            </td>
+                            <td>
+                                <select name="elements[@i].ParamContractCode" class="form-select form-select-sm" disabled="@(!isEditable)">
+                                    <option value="">-- Ký số --</option>
+                                    @foreach (var pr in paramElements)
+                                    {
+                                        <option value="@pr.ParamContractCode" selected="@(el.ParamContractCode == pr.ParamContractCode)">@pr.ParamContractName (@pr.ParamContractCode)</option>
+                                    }
+                                </select>
+                            </td>
+                            <td><input name="elements[@i].ElementCode" value="@el.ElementCode" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                            <td><input name="elements[@i].ElementName" value="@el.ElementName" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                            <td><input name="elements[@i].ElementTypeValue" value="@el.ElementTypeValue" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                            <td><input type="number" name="elements[@i].PageIdx" value="@el.PageIdx" min="1" class="form-control form-control-sm" style="width:60px" readonly="@(!isEditable)" /></td>
+                            <td>
+                                <div class="input-group input-group-sm" style="width:120px">
+                                    <input type="number" step="1" name="elements[@i].ElementX" value="@el.ElementX" class="form-control" readonly="@(!isEditable)" />
+                                    <input type="number" step="1" name="elements[@i].ElementY" value="@el.ElementY" class="form-control" readonly="@(!isEditable)" />
+                                </div>
+                            </td>
+                            <td>
+                                <div class="input-group input-group-sm" style="width:120px">
+                                    <input type="number" step="1" name="elements[@i].ElementWidth" value="@el.ElementWidth" class="form-control" readonly="@(!isEditable)" />
+                                    <input type="number" step="1" name="elements[@i].ElementHeight" value="@el.ElementHeight" class="form-control" readonly="@(!isEditable)" />
+                                </div>
+                            </td>
+                            <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-pdf-el">Xóa</button></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script type="application/json" id="idnPdfSettingsData">@Html.Raw(pdfInitJson)</script>
+
+@section Scripts {
+<script>
+    (function () {
+        var raw = document.getElementById('idnPdfSettingsData');
+        if (raw) {
+            window.idnPdfSettings = JSON.parse(raw.textContent || '{}');
+        }
+        var sel = document.getElementById('selPdfContract');
+        if (sel) sel.addEventListener('change', function () { sel.form.submit(); });
+
+        function reindexPdf() {
+            document.querySelectorAll('#tbodyPdfElements tr').forEach(function (tr, i) {
+                tr.querySelectorAll('input, select').forEach(function (el) {
+                    if (el.name) el.name = el.name.replace(/elements\[\d+\]/, 'elements[' + i + ']');
+                });
+            });
+        }
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('.btn-rm-pdf-el')) {
+                e.target.closest('tr').remove();
+                reindexPdf();
+            }
+        });
+        var btnAdd = document.getElementById('btnAddPdfElement');
+        if (btnAdd) {
+            btnAdd.addEventListener('click', function () {
+                var tb = document.getElementById('tbodyPdfElements');
+                var i = tb.querySelectorAll('tr').length;
+                var tr = document.createElement('tr');
+                tr.innerHTML =
+                    '<td><input name="elements[' + i + '].ElementId" value="EL-NEW-' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
+                    '<td><select name="elements[' + i + '].ElementType" class="form-select form-select-sm"><option value="DIGITAL">DIGITAL</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>' +
+                    '<td><input name="elements[' + i + '].ParamContractCode" value="INPUT" class="form-control form-control-sm" /></td>' +
+                    '<td><input name="elements[' + i + '].ElementCode" value="PARAM_' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
+                    '<td><input name="elements[' + i + '].ElementName" value="Ô mới ' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
+                    '<td><input name="elements[' + i + '].ElementTypeValue" class="form-control form-control-sm" /></td>' +
+                    '<td><input type="number" name="elements[' + i + '].PageIdx" value="1" min="1" class="form-control form-control-sm" style="width:60px" /></td>' +
+                    '<td><div class="input-group input-group-sm" style="width:120px"><input type="number" step="1" name="elements[' + i + '].ElementX" value="60" class="form-control" /><input type="number" step="1" name="elements[' + i + '].ElementY" value="640" class="form-control" /></div></td>' +
+                    '<td><div class="input-group input-group-sm" style="width:120px"><input type="number" step="1" name="elements[' + i + '].ElementWidth" value="180" class="form-control" /><input type="number" step="1" name="elements[' + i + '].ElementHeight" value="60" class="form-control" /></div></td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-pdf-el">Xóa</button></td>';
+                tb.appendChild(tr);
+            });
+        }
+    })();
+</script>
+}

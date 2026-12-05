@@ -1,0 +1,501 @@
+@model Contract
+@{
+    ViewData["Title"] = Model.Id > 0 ? $"Thông tin hợp đồng {Model.DisplayNo}" : "Thông tin hợp đồng mới";
+    var types = ViewBag.Types as List<ContractType> ?? [];
+    var templates = ViewBag.TempContracts as List<TempContract> ?? [];
+    var refContracts = ViewBag.RefContracts as List<Contract> ?? [];
+    var paramElements = ViewBag.ParamElements as List<ParamContractElement> ?? [];
+    var allContracts = ViewBag.AllContracts as List<Contract> ?? [];
+    var viewType = ViewBag.ViewType as string ?? "create";
+    bool isEditable = Model.Id == 0 || Model.Status == ContractStatus.Draft;
+    var (st, css) = Ui.Status(Model.Status);
+    var (effText, effCss) = Ui.Eff(Model.EffStatus);
+    var chContract = (Model.ChannelTypeContract ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var chOtp = (Model.ChannelTypeOTP ?? "EMAIL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var parties = Model.Parties.OrderBy(p => p.SignOrder).ToList();
+    if (parties.Count == 0)
+    {
+        parties.Add(new ContractParty { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "Công ty HTC", CustomerName = "Công ty Cổ phần Giải pháp HTC", TaxCode = "0100112233", Email = "htc@corp.vn" });
+    }
+    var files = Model.Files.OrderBy(f => f.Idx).ToList();
+    var elements = Model.Elements.OrderBy(e => e.PageIdx).ThenBy(e => e.Id).ToList();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Thông tin chung hợp đồng @(Model.Id > 0 ? Model.DisplayNo : "(Tạo mới)")
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Contract_Contract_Info.cshtml — Contract_Contract)</small>
+        </h1>
+        <div class="small text-muted">
+            Chế độ: <code>@viewType</code> · Trạng thái: <span class="badge bg-@css">@st</span> · Hiệu lực: <span class="badge bg-@effCss">@effText</span>
+        </div>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <form method="get" action="/Contract/Contract_Contract_Info" class="d-flex gap-2">
+            <select name="id" id="selSwitchContractInfo" class="form-select form-select-sm">
+                <option value="">-- Tạo HĐ mới --</option>
+                @foreach (var item in allContracts)
+                {
+                    <option value="@item.Id" selected="@(Model.Id == item.Id)">@item.DisplayNo — @item.Title</option>
+                }
+            </select>
+        </form>
+        @if (Model.Id > 0)
+        {
+            <a href="/Contract/ESign/@Model.Id" class="btn btn-sm btn-primary"><i class="bi bi-pen me-1"></i>Ký số (ESign)</a>
+            <a href="/Contract/Scripts_Pdf/@Model.Id" class="btn btn-sm btn-outline-primary">Cấu hình ô ký PDF</a>
+            <a href="/Contract/ShowPopup_Contract_SendHist/@Model.Id" class="btn btn-sm btn-outline-secondary">Lịch sử gửi</a>
+        }
+    </div>
+</div>
+
+<form asp-action="SaveContractInfo" method="post" id="frmMain">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" value="@Model.Id" />
+    <input type="hidden" name="ActionMode" id="hdnInfoActionMode" value="save" />
+    <input type="hidden" name="CurrencyName" value="@(Model.CurrencyName ?? "Việt Nam Đồng")" />
+
+    <div class="card">
+        <div class="card-header bg-white pb-0 border-bottom-0">
+            <ul class="nav nav-tabs" role="tablist">
+                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab_contract_info" type="button"><span class="badge bg-primary me-1">1</span>Thông tin chung</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_contract_parties" type="button"><span class="badge bg-primary me-1">2</span>Các bên ký kết (@parties.Count)</button></li>
+                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab_contract_details_view" type="button"><span class="badge bg-primary me-1">3</span>Vị trí ký &amp; Tham số (@elements.Count)</button></li>
+            </ul>
+        </div>
+
+        <div class="card-body tab-content">
+            <!-- TAB 1: THÔNG TIN CHUNG -->
+            <div class="tab-pane fade show active" id="tab_contract_info">
+                <div class="row g-3">
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Mẫu hợp đồng (TContractCode)</label>
+                            <select name="TContractCode" id="selTContractCodeInfo" class="form-select form-select-sm" disabled="@(!isEditable)">
+                                <option value="">Chọn mẫu hợp đồng</option>
+                                @foreach (var tpl in templates)
+                                {
+                                    <option value="@tpl.TContractCode" data-name="@tpl.TContracName" selected="@(string.Equals(Model.TContractCode, tpl.TContractCode, StringComparison.OrdinalIgnoreCase))">@tpl.TContracName (@tpl.TContractCode)</option>
+                                }
+                            </select>
+                            <input type="hidden" name="TContracName" id="hdnTContracNameInfo" value="@Model.TContracName" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Số hợp đồng (ContractNo) <span class="text-danger">*</span></label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" name="ContractNo" id="ContractNo" class="form-control" value="@Model.ContractNo" readonly="@(!isEditable)" />
+                                <button type="button" id="btnCheckContractNoInfo" class="btn btn-outline-secondary">Kiểm trùng</button>
+                            </div>
+                            <div id="lblCheckNoInfo" class="small text-muted mt-1"></div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Tên hợp đồng (ContractName) <span class="text-danger">*</span></label>
+                            <input type="text" name="Title" id="ContractName" class="form-control form-control-sm" required value="@Model.Title" readonly="@(!isEditable)" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Mã tra cứu HĐ (ContractCode)</label>
+                            <input type="text" class="form-control form-control-sm bg-light" value="@Model.Code" readonly />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">File HĐ/TL (ContractFileName / Path)</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" name="ContractFileName" class="form-control" value="@Model.ContractFileName" placeholder="HopDong.pdf" readonly="@(!isEditable)" />
+                                <input type="text" name="ContractFilePath" class="form-control" value="@Model.ContractFilePath" placeholder="/Contract/Pdf/..." readonly="@(!isEditable)" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Loại hợp đồng (ContractType)</label>
+                            <select name="TypeId" id="ContractTypeU" class="form-select form-select-sm" disabled="@(!isEditable)">
+                                <option value="">-- Chọn loại hợp đồng --</option>
+                                @foreach (var t in types)
+                                {
+                                    <option value="@t.Id" selected="@(Model.TypeId == t.Id)">@t.Name (@t.Code)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Ngày hợp đồng (ContractDateUTC)</label>
+                            <input type="date" name="ContractDate" class="form-control form-control-sm" value="@Model.ContractDate?.ToString("yyyy-MM-dd")" readonly="@(!isEditable)" />
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Ngày hiệu lực</label>
+                                <input type="date" name="EffDateStart" class="form-control form-control-sm" value="@Model.EffDateStart?.ToString("yyyy-MM-dd")" readonly="@(!isEditable)" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Đến ngày</label>
+                                <input type="date" name="EffDateEnd" class="form-control form-control-sm" value="@Model.EffDateEnd?.ToString("yyyy-MM-dd")" readonly="@(!isEditable)" />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Ghi chú (Remark, tối đa 400 ký tự)</label>
+                            <textarea name="Note" rows="2" maxlength="400" class="form-control form-control-sm" readonly="@(!isEditable)">@Model.Note</textarea>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Nội dung tóm tắt (TContractBody)</label>
+                            <textarea name="Body" rows="2" class="form-control form-control-sm" readonly="@(!isEditable)">@Model.Body</textarea>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <div class="mb-2">
+                            <div class="form-check small mb-1">
+                                <input type="checkbox" class="form-check-input" id="chkFlagAnnexInfo" name="FlagContractAnnex" value="true" checked="@Model.FlagContractAnnex" />
+                                <input type="hidden" name="FlagContractAnnex" value="false" />
+                                <label class="form-check-label fw-semibold" for="chkFlagAnnexInfo">Là phụ lục HĐ/TL (FlagContractAnnex)</label>
+                            </div>
+                            <select name="ContractRefNo" class="form-select form-select-sm" disabled="@(!isEditable)">
+                                <option value="">-- Chọn HĐ/TL tham chiếu (CONFIRMED) --</option>
+                                @foreach (var rf in refContracts)
+                                {
+                                    <option value="@rf.ContractNo" selected="@(string.Equals(Model.ContractRefNo, rf.ContractNo, StringComparison.OrdinalIgnoreCase))">@rf.ContractNo — @rf.Title</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between">
+                                <label class="form-label small fw-semibold">Kênh gửi HĐ/TL <span class="text-danger">*</span></label>
+                                @if (Model.Id > 0) { <a href="/Contract/ShowPopup_Contract_SendHist/@Model.Id?bulletinType=CONTRACT" class="small">Lịch sử</a> }
+                            </div>
+                            <div class="d-flex gap-3">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <div class="form-check small">
+                                        <input type="checkbox" class="form-check-input chk-ch-contract" name="channelContract" value="@ch" id="infoChC_@ch" checked="@chContract.Contains(ch, StringComparer.OrdinalIgnoreCase)" />
+                                        <label class="form-check-label" for="infoChC_@ch">@ch</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between">
+                                <label class="form-label small fw-semibold">Kênh gửi OTP <span class="text-danger">*</span></label>
+                                @if (Model.Id > 0) { <a href="/Contract/ShowPopup_Contract_SendHist/@Model.Id?bulletinType=OTP" class="small">Lịch sử</a> }
+                            </div>
+                            <div class="d-flex gap-3">
+                                @foreach (var ch in new[] { "EMAIL", "SMS", "ZALO" })
+                                {
+                                    <div class="form-check small">
+                                        <input type="checkbox" class="form-check-input chk-ch-otp" name="channelOtp" value="@ch" id="infoChO_@ch" checked="@chOtp.Contains(ch, StringComparer.OrdinalIgnoreCase)" />
+                                        <label class="form-check-label" for="infoChO_@ch">@ch</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Giá trị HĐ</label>
+                                <input type="number" step="0.01" name="Value" class="form-control form-control-sm text-end" value="@Model.Value" readonly="@(!isEditable)" />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Tiền tệ</label>
+                                <input type="text" name="CurrencyCode" class="form-control form-control-sm" value="@Model.CurrencyCode" readonly="@(!isEditable)" />
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label small fw-semibold">Tỉ giá</label>
+                                <input type="number" step="0.0001" name="CurrencyRate" class="form-control form-control-sm text-end" value="@Model.CurrencyRate" readonly="@(!isEditable)" />
+                            </div>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Trạng thái</label>
+                                <input type="text" class="form-control form-control-sm bg-light" value="@st" readonly />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">TT thực hiện</label>
+                                <input type="text" class="form-control form-control-sm bg-light" value="@effText" readonly />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tài liệu tham chiếu -->
+                <hr class="my-3" />
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0">Tài liệu tham chiếu (Contract_ContractFiles)</h6>
+                    @if (isEditable)
+                    {
+                        <button type="button" id="btnAddDocInfo" class="btn btn-sm btn-outline-primary">+ Thêm tài liệu</button>
+                    }
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Tên tài liệu</th><th>Đường dẫn</th><th>Mô tả</th><th class="text-center">Công khai</th><th style="width:48px"></th></tr>
+                        </thead>
+                        <tbody id="list_docs_info">
+                        @for (int i = 0; i < files.Count; i++)
+                        {
+                            var f = files[i];
+                            <tr>
+                                <td><input name="Files[@i].ContractFileName" value="@f.ContractFileName" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td><input name="Files[@i].ContractFilePath" value="@f.ContractFilePath" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td><input name="Files[@i].ContractFileDesc" value="@f.ContractFileDesc" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input" name="Files[@i].FlagPublic" value="true" checked="@f.FlagPublic" />
+                                    <input type="hidden" name="Files[@i].FlagPublic" value="false" />
+                                </td>
+                                <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-doc-info">Xóa</button></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 2: CÁC BÊN KÝ KẾT -->
+            <div class="tab-pane fade" id="tab_contract_parties">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+                    <div class="d-flex gap-4 flex-wrap">
+                        <div class="form-check small">
+                            <input type="checkbox" class="form-check-input" id="ck_flagCheckOrderSign" name="FlagCheckOrderSign" value="true" checked="@Model.FlagCheckOrderSign" />
+                            <input type="hidden" name="FlagCheckOrderSign" value="false" />
+                            <label class="form-check-label fw-semibold" for="ck_flagCheckOrderSign">Quy định thứ tự ký (FlagCheckOrderSign)</label>
+                        </div>
+                        <div class="form-check small">
+                            <input type="checkbox" class="form-check-input" id="ck_flagSysGenAccessKey" name="FlagSysGenAccessKey" value="true" checked="@Model.FlagSysGenAccessKey" />
+                            <input type="hidden" name="FlagSysGenAccessKey" value="false" />
+                            <label class="form-check-label fw-semibold" for="ck_flagSysGenAccessKey">Hệ thống sinh AccessKey khi gửi HĐ/TL</label>
+                        </div>
+                        <div class="form-check small">
+                            <input type="checkbox" class="form-check-input" id="ck_flagCheckOTP" name="FlagCheckOTP" value="true" checked="@Model.FlagCheckOTP" />
+                            <input type="hidden" name="FlagCheckOTP" value="false" />
+                            <label class="form-check-label fw-semibold" for="ck_flagCheckOTP">Xác thực OTP khi ký</label>
+                        </div>
+                    </div>
+                    @if (isEditable)
+                    {
+                        <button type="button" id="btnAddPartyInfo" class="btn btn-sm btn-outline-primary">+ Thêm đối tác</button>
+                    }
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã bên</th>
+                                <th>Vai trò</th>
+                                <th>Tên đơn vị / Người ký</th>
+                                <th>MST</th>
+                                <th>Email</th>
+                                <th>SĐT</th>
+                                <th>AccessKey</th>
+                                <th style="width:48px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyPartiesInfo">
+                        @for (int i = 0; i < parties.Count; i++)
+                        {
+                            var p = parties[i];
+                            <tr>
+                                <td><input name="Parties[@i].PartyCode" value="@p.PartyCode" class="form-control form-control-sm" style="width:95px" readonly="@(!isEditable)" /></td>
+                                <td>
+                                    <select name="Parties[@i].Role" class="form-select form-select-sm" disabled="@(!isEditable)">
+                                        <option value="0" selected="@(p.Role == PartyRole.PartyA)">Bên A</option>
+                                        <option value="1" selected="@(p.Role == PartyRole.PartyB)">Bên B</option>
+                                        <option value="2" selected="@(p.Role == PartyRole.Witness)">Làm chứng</option>
+                                    </select>
+                                    <input type="checkbox" class="d-none" name="Parties[@i].FlagOrgCreate" value="true" checked="@p.FlagOrgCreate" />
+                                    <input type="hidden" name="Parties[@i].FlagOrgCreate" value="false" />
+                                </td>
+                                <td>
+                                    <input name="Parties[@i].Name" value="@p.Name" class="form-control form-control-sm mb-1" placeholder="Tên người ký" readonly="@(!isEditable)" />
+                                    <input name="Parties[@i].CustomerName" value="@p.CustomerName" class="form-control form-control-sm" placeholder="Tên đơn vị" readonly="@(!isEditable)" />
+                                </td>
+                                <td><input name="Parties[@i].TaxCode" value="@p.TaxCode" class="form-control form-control-sm" style="width:110px" readonly="@(!isEditable)" /></td>
+                                <td><input name="Parties[@i].Email" value="@p.Email" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td><input name="Parties[@i].Phone" value="@p.Phone" class="form-control form-control-sm" style="width:110px" readonly="@(!isEditable)" /></td>
+                                <td><input name="Parties[@i].AccessKey" value="@p.AccessKey" class="form-control form-control-sm" style="width:105px" placeholder="6..50 ký tự" readonly="@(!isEditable)" /></td>
+                                <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-party-info">Xóa</button></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 3: VỊ TRÍ KÝ & THAM SỐ -->
+            <div class="tab-pane fade" id="tab_contract_details_view">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small text-muted">Danh sách tham số hệ thống (Mst_ParamContractElement): @paramElements.Count mục · Số vị trí đã gắn: <b>@elements.Count</b></span>
+                    @if (isEditable)
+                    {
+                        <button type="button" id="btnAddElementInfo" class="btn btn-sm btn-outline-primary">+ Thêm vị trí ký / tham số</button>
+                    }
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Loại ô (ElementType)</th>
+                                <th>Bên ký (PartyCode)</th>
+                                <th>Mã tham số (ElementCode)</th>
+                                <th>Tên trường (ElementName)</th>
+                                <th>Giá trị (ElementTypeValue)</th>
+                                <th>Trang</th>
+                                <th>X / Y</th>
+                                <th style="width:48px"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyElementsInfo">
+                        @for (int i = 0; i < elements.Count; i++)
+                        {
+                            var el = elements[i];
+                            <tr>
+                                <td>
+                                    <select name="Elements[@i].ElementType" class="form-select form-select-sm" disabled="@(!isEditable)">
+                                        @foreach (var et in new[] { "DIGITAL", "ELECTRONIC", "SHORT", "CONTRACTNO", "CONTRACTDATE", "TEXT", "DATE", "NUMBER" })
+                                        {
+                                            <option value="@et" selected="@(el.ElementType == et)">@et</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input name="Elements[@i].PartyCode" value="@el.PartyCode" class="form-control form-control-sm" style="width:95px" readonly="@(!isEditable)" /></td>
+                                <td><input name="Elements[@i].ElementCode" value="@el.ElementCode" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td><input name="Elements[@i].ElementName" value="@el.ElementName" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td><input name="Elements[@i].ElementTypeValue" value="@el.ElementTypeValue" class="form-control form-control-sm" readonly="@(!isEditable)" /></td>
+                                <td><input type="number" name="Elements[@i].PageIdx" value="@el.PageIdx" min="1" class="form-control form-control-sm" style="width:65px" readonly="@(!isEditable)" /></td>
+                                <td>
+                                    <div class="input-group input-group-sm" style="width:130px">
+                                        <input type="number" step="1" name="Elements[@i].ElementX" value="@el.ElementX" class="form-control" readonly="@(!isEditable)" />
+                                        <input type="number" step="1" name="Elements[@i].ElementY" value="@el.ElementY" class="form-control" readonly="@(!isEditable)" />
+                                    </div>
+                                </td>
+                                <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-el-info">Xóa</button></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        @if (isEditable)
+        {
+            <div class="card-footer bg-white d-flex justify-content-end gap-2">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Lưu thông tin chung</button>
+            </div>
+        }
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    (function () {
+        var selSwitch = document.getElementById('selSwitchContractInfo');
+        if (selSwitch) selSwitch.addEventListener('change', function () { selSwitch.form.submit(); });
+
+        var selTpl = document.getElementById('selTContractCodeInfo');
+        var hdnTplName = document.getElementById('hdnTContracNameInfo');
+        if (selTpl && hdnTplName) {
+            selTpl.addEventListener('change', function () {
+                var opt = selTpl.options[selTpl.selectedIndex];
+                hdnTplName.value = opt ? (opt.dataset.name || '') : '';
+            });
+        }
+
+        var selType = document.getElementById('ContractTypeU');
+        if (selType) {
+            selType.addEventListener('change', function () {
+                if (!selType.value) return;
+                fetch('/api/v1/contracts/change-contract-type?typeId=' + encodeURIComponent(selType.value))
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (d) {
+                        if (!d) return;
+                        var cSet = (d.lstContractChannelStr || '').split(',');
+                        var oSet = (d.lstContractChannelOTPStr || '').split(',');
+                        document.querySelectorAll('.chk-ch-contract').forEach(function (chk) { chk.checked = cSet.indexOf(chk.value) >= 0; });
+                        document.querySelectorAll('.chk-ch-otp').forEach(function (chk) { chk.checked = oSet.indexOf(chk.value) >= 0; });
+                    });
+            });
+        }
+
+        var btnCheckNo = document.getElementById('btnCheckContractNoInfo');
+        var lblNo = document.getElementById('lblCheckNoInfo');
+        if (btnCheckNo && lblNo) {
+            btnCheckNo.addEventListener('click', function () {
+                var no = (document.getElementById('ContractNo').value || '').trim();
+                fetch('/api/v1/contracts/check-no?contractNo=' + encodeURIComponent(no))
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        lblNo.textContent = d.message || '';
+                        lblNo.className = d.exists ? 'small text-danger mt-1' : 'small text-success mt-1';
+                    });
+            });
+        }
+
+        function reindex(tbodyId, prefix) {
+            document.querySelectorAll('#' + tbodyId + ' tr').forEach(function (tr, i) {
+                tr.querySelectorAll('input, select').forEach(function (el) {
+                    if (el.name) el.name = el.name.replace(new RegExp(prefix + '\\[\\d+\\]'), prefix + '[' + i + ']');
+                });
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('.btn-rm-doc-info')) { e.target.closest('tr').remove(); reindex('list_docs_info', 'Files'); }
+            if (e.target.closest('.btn-rm-party-info')) { e.target.closest('tr').remove(); reindex('tbodyPartiesInfo', 'Parties'); }
+            if (e.target.closest('.btn-rm-el-info')) { e.target.closest('tr').remove(); reindex('tbodyElementsInfo', 'Elements'); }
+        });
+
+        var btnDoc = document.getElementById('btnAddDocInfo');
+        if (btnDoc) {
+            btnDoc.addEventListener('click', function () {
+                var tb = document.getElementById('list_docs_info');
+                var i = tb.querySelectorAll('tr').length;
+                var tr = document.createElement('tr');
+                tr.innerHTML =
+                    '<td><input name="Files[' + i + '].ContractFileName" class="form-control form-control-sm" placeholder="Tai-lieu.pdf" /></td>' +
+                    '<td><input name="Files[' + i + '].ContractFilePath" class="form-control form-control-sm" /></td>' +
+                    '<td><input name="Files[' + i + '].ContractFileDesc" class="form-control form-control-sm" /></td>' +
+                    '<td class="text-center"><input type="checkbox" class="form-check-input" name="Files[' + i + '].FlagPublic" value="true" checked /><input type="hidden" name="Files[' + i + '].FlagPublic" value="false" /></td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-doc-info">Xóa</button></td>';
+                tb.appendChild(tr);
+            });
+        }
+
+        var btnParty = document.getElementById('btnAddPartyInfo');
+        if (btnParty) {
+            btnParty.addEventListener('click', function () {
+                var tb = document.getElementById('tbodyPartiesInfo');
+                var i = tb.querySelectorAll('tr').length;
+                var tr = document.createElement('tr');
+                tr.innerHTML =
+                    '<td><input name="Parties[' + i + '].PartyCode" value="PARTY_B' + i + '" class="form-control form-control-sm" style="width:95px" /></td>' +
+                    '<td><select name="Parties[' + i + '].Role" class="form-select form-select-sm"><option value="1" selected>Bên B</option><option value="0">Bên A</option><option value="2">Làm chứng</option></select>' +
+                    '<input type="checkbox" class="d-none" name="Parties[' + i + '].FlagOrgCreate" value="true" /><input type="hidden" name="Parties[' + i + '].FlagOrgCreate" value="false" /></td>' +
+                    '<td><input name="Parties[' + i + '].Name" class="form-control form-control-sm mb-1" placeholder="Tên người ký" /><input name="Parties[' + i + '].CustomerName" class="form-control form-control-sm" placeholder="Tên đơn vị" /></td>' +
+                    '<td><input name="Parties[' + i + '].TaxCode" class="form-control form-control-sm" style="width:110px" /></td>' +
+                    '<td><input name="Parties[' + i + '].Email" class="form-control form-control-sm" /></td>' +
+                    '<td><input name="Parties[' + i + '].Phone" class="form-control form-control-sm" style="width:110px" /></td>' +
+                    '<td><input name="Parties[' + i + '].AccessKey" class="form-control form-control-sm" style="width:105px" /></td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-party-info">Xóa</button></td>';
+                tb.appendChild(tr);
+            });
+        }
+
+        var btnEl = document.getElementById('btnAddElementInfo');
+        if (btnEl) {
+            btnEl.addEventListener('click', function () {
+                var tb = document.getElementById('tbodyElementsInfo');
+                var i = tb.querySelectorAll('tr').length;
+                var tr = document.createElement('tr');
+                tr.innerHTML =
+                    '<td><select name="Elements[' + i + '].ElementType" class="form-select form-select-sm"><option value="DIGITAL">DIGITAL</option><option value="ELECTRONIC">ELECTRONIC</option><option value="SHORT">SHORT</option><option value="CONTRACTNO">CONTRACTNO</option><option value="CONTRACTDATE">CONTRACTDATE</option><option value="TEXT">TEXT</option><option value="DATE">DATE</option><option value="NUMBER">NUMBER</option></select></td>' +
+                    '<td><input name="Elements[' + i + '].PartyCode" value="PARTY_A" class="form-control form-control-sm" style="width:95px" /></td>' +
+                    '<td><input name="Elements[' + i + '].ElementCode" value="EL_' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
+                    '<td><input name="Elements[' + i + '].ElementName" value="Ô ký ' + (i + 1) + '" class="form-control form-control-sm" /></td>' +
+                    '<td><input name="Elements[' + i + '].ElementTypeValue" class="form-control form-control-sm" /></td>' +
+                    '<td><input type="number" name="Elements[' + i + '].PageIdx" value="1" min="1" class="form-control form-control-sm" style="width:65px" /></td>' +
+                    '<td><div class="input-group input-group-sm" style="width:130px"><input type="number" step="1" name="Elements[' + i + '].ElementX" value="60" class="form-control" /><input type="number" step="1" name="Elements[' + i + '].ElementY" value="640" class="form-control" /></div></td>' +
+                    '<td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-rm-el-info">Xóa</button></td>';
+                tb.appendChild(tr);
+            });
+        }
+    })();
+</script>
+}

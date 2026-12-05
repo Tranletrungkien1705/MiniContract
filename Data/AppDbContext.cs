@@ -54,6 +54,9 @@ public class AppDbContext : DbContext
     public DbSet<TempContractFile> TempContractFiles => Set<TempContractFile>();
     public DbSet<ProductBom> ProductBoms => Set<ProductBom>();
 
+    // Wave 6 — Danh mục tham số khung PDF (Mst_ParamContractElement)
+    public DbSet<ParamContractElement> ParamContractElements => Set<ParamContractElement>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -95,6 +98,8 @@ public class AppDbContext : DbContext
             e.Property(x => x.ElementY).HasPrecision(10, 2);
             e.Property(x => x.ElementWidth).HasPrecision(10, 2);
             e.Property(x => x.ElementHeight).HasPrecision(10, 2);
+            e.Property(x => x.PageWidth).HasPrecision(10, 2);
+            e.Property(x => x.PageHeight).HasPrecision(10, 2);
             e.HasOne(x => x.Contract).WithMany(x => x.Elements).HasForeignKey(x => x.ContractId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
@@ -209,6 +214,13 @@ public class AppDbContext : DbContext
             e.Property(x => x.UPSell).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.ParentProductId, x.ProductCode }).IsUnique();
             e.HasOne(x => x.ParentProduct).WithMany().HasForeignKey(x => x.ParentProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        // Wave 6 — Danh mục tham số chuẩn (Mst_ParamContractElement)
+        b.Entity<ParamContractElement>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ParamContractCode }).IsUnique();
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
     }
