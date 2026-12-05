@@ -132,10 +132,10 @@ public class CustomerDynamicFieldInput
 {
     public string Code { get; set; } = "";
     public string Title { get; set; } = "";
-    public int ControlType { get; set; } = 1;
-    public int DataType { get; set; } = 1;
+    public int? ControlType { get; set; }
+    public int? DataType { get; set; }
     public string? DefaultValue { get; set; }
-    public bool FlagActive { get; set; } = true;
+    public bool? FlagActive { get; set; }
     public string? Actor { get; set; }
 }
 
@@ -615,9 +615,12 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         if (cust == null)
             return (false, $"{ErrCode.Mst_Customer_CheckDB_CustomerNotFound}: Không tìm thấy khách hàng để cập nhật thông tin bổ sung.", null);
 
-        var emailToValidate = input.ContactEmail ?? input.CustomerEmail ?? input.InvoiceEmailSend;
-        if (!string.IsNullOrWhiteSpace(emailToValidate) && !EmailRegex.IsMatch(emailToValidate.Trim()))
-            return (false, $"{ErrCode.Mst_Customer_Update}: Email liên hệ/nhận hóa đơn không đúng định dạng.", null);
+        if (!string.IsNullOrWhiteSpace(input.ContactEmail) && !EmailRegex.IsMatch(input.ContactEmail.Trim()))
+            return (false, $"{ErrCode.Mst_Customer_Update}: Email liên hệ (ContactEmail) không đúng định dạng.", null);
+        if (!string.IsNullOrWhiteSpace(input.CustomerEmail) && !EmailRegex.IsMatch(input.CustomerEmail.Trim()))
+            return (false, $"{ErrCode.Mst_Customer_Update}: Email khách hàng (CustomerEmail) không đúng định dạng.", null);
+        if (!string.IsNullOrWhiteSpace(input.InvoiceEmailSend) && !EmailRegex.IsMatch(input.InvoiceEmailSend.Trim()))
+            return (false, $"{ErrCode.Mst_Customer_Update}: Email nhận hóa đơn (InvoiceEmailSend) không đúng định dạng.", null);
 
         // Chỉ cập nhật các cột thuộc AdditionalInformation — CHỐNG WIPE MainInformation!
         if (input.RepresentName != null || !partial) cust.RepresentName = input.RepresentName?.Trim() ?? (partial ? cust.RepresentName : null);
@@ -655,14 +658,17 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         if (input.GLN != null || !partial) ext.GLN = input.GLN?.Trim() ?? (partial ? ext.GLN : null);
         if (input.Coordinates != null || !partial) ext.Coordinates = input.Coordinates?.Trim() ?? (partial ? ext.Coordinates : null);
 
-        if (input.DynamicValues != null)
+        if (input.DynamicValues != null || !partial)
         {
             var dict = partial ? ParseDynamicDict(ext.ListOfCustDynamicFieldValue) : new Dictionary<string, string>();
-            foreach (var kv in input.DynamicValues)
+            if (input.DynamicValues != null)
             {
-                var k = (kv.Key ?? "").Trim();
-                if (string.IsNullOrEmpty(k)) continue;
-                dict[k] = (kv.Value ?? "").Trim();
+                foreach (var kv in input.DynamicValues)
+                {
+                    var k = (kv.Key ?? "").Trim();
+                    if (string.IsNullOrEmpty(k)) continue;
+                    dict[k] = (kv.Value ?? "").Trim();
+                }
             }
             ext.ListOfCustDynamicFieldValue = JsonSerializer.Serialize(dict);
         }
@@ -695,10 +701,10 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
             NetworkID = "NET01",
             Code = code,
             Title = title,
-            ControlType = input.ControlType is 0 or 1 or 3 ? input.ControlType : 1,
-            DataType = input.DataType is >= 1 and <= 6 ? input.DataType : 1,
+            ControlType = input.ControlType is 0 or 1 or 3 ? input.ControlType.Value : 1,
+            DataType = input.DataType is >= 1 and <= 6 ? input.DataType.Value : 1,
             DefaultValue = input.DefaultValue?.Trim(),
-            FlagActive = input.FlagActive,
+            FlagActive = input.FlagActive ?? true,
             LogLUDTimeUTC = DateTime.UtcNow,
             LogLUBy = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim()
         };
@@ -719,10 +725,10 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
             return (false, $"{ErrCode.Customer_DynamicField_UpdateX_InvalidOrganName}: Tên thông tin bổ sung không được trống.", null);
 
         row.Title = title;
-        row.ControlType = input.ControlType is 0 or 1 or 3 ? input.ControlType : row.ControlType;
-        row.DataType = input.DataType is >= 1 and <= 6 ? input.DataType : row.DataType;
+        if (input.ControlType is 0 or 1 or 3) row.ControlType = input.ControlType.Value;
+        if (input.DataType is >= 1 and <= 6) row.DataType = input.DataType.Value;
         if (input.DefaultValue != null) row.DefaultValue = input.DefaultValue.Trim();
-        row.FlagActive = input.FlagActive;
+        if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
         row.LogLUDTimeUTC = DateTime.UtcNow;
         row.LogLUBy = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
         await db.SaveChangesAsync();

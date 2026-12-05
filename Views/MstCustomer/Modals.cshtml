@@ -83,7 +83,28 @@
                         <label class="form-label small fw-semibold">Tên mới *</label>
                         <input type="text" name="Title" class="form-control form-control-sm" required />
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">ControlType</label>
+                        <select name="ControlType" class="form-select form-select-sm">
+                            <option value="">-- Giữ nguyên --</option>
+                            <option value="1">1 - TextBox</option>
+                            <option value="3">3 - Select</option>
+                            <option value="0">0 - Default</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">DataType</label>
+                        <select name="DataType" class="form-select form-select-sm">
+                            <option value="">-- Giữ nguyên --</option>
+                            <option value="1">1 - String</option>
+                            <option value="2">2 - Int</option>
+                            <option value="3">3 - Double</option>
+                            <option value="4">4 - Bool</option>
+                            <option value="5">5 - DateTime</option>
+                            <option value="6">6 - Date</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
                         <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="DynFlagActiveEdit" name="FlagActive" value="true" checked />
                             <input type="hidden" name="FlagActive" value="false" />

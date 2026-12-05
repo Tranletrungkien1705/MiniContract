@@ -1,0 +1,197 @@
+@model ContractPartyPageVm
+@{
+    ViewData["Title"] = "Danh sách các bên tham gia hợp đồng (LoadContract_ContractParty)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Quản lý các bên tham gia hợp đồng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/LoadContract_ContractParty.cshtml — Contract_ContractParty)</small>
+        </h1>
+        <div class="small text-muted">Đủ 100% cột nghiệp vụ <code>Contract_ContractParty</code> (Đối tác, Ngân hàng, Người ký, Giá trị, Hồ sơ kết thúc &amp; Token)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Contract_Contract/Modal_Mst_Customer?contractCode=@Uri.EscapeDataString(Model.ContractCode ?? "")" class="btn btn-sm btn-outline-primary">Chọn đối tác Mst_Customer</a>
+        <a href="/Contract" class="btn btn-sm btn-outline-secondary">Danh sách HĐ</a>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Contract_Contract/LoadContract_ContractParty" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Hợp đồng (ContractCode)</label>
+                <select name="contractCode" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var c in Model.Contracts)
+                    {
+                        <option value="@c.Code" selected="@(c.Code == Model.ContractCode)">@c.Code — @c.Title</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Mã bên (PartyCode)</label>
+                <input type="text" name="partyCode" value="@Model.PartyCode" class="form-control form-control-sm" placeholder="PARTY_A / PARTY_B" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Trạng thái</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var s in new[] { "PENDING", "ONPROCESS", "APPROVED", "CONFIRMED", "CANCELED", "FINISHED" })
+                    {
+                        <option value="@s" selected="@(Model.Status == s)">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Từ khóa (Tên / MST / Email)</label>
+                <input type="text" name="keyword" value="@Model.Keyword" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-primary flex-fill">Lọc</button>
+                <a href="/Contract_Contract/LoadContract_ContractParty" class="btn btn-sm btn-outline-secondary">Xóa</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Thêm / Cập nhật bên tham gia</div>
+            <div class="card-body">
+                <form method="post" action="/Contract_Contract/LoadContract_ContractParty" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mã HĐ *</label>
+                        <select name="ContractCode" class="form-select form-select-sm" required>
+                            @foreach (var c in Model.Contracts)
+                            {
+                                <option value="@c.Code" selected="@(c.Code == Model.ContractCode)">@c.Code</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Mã bên *</label>
+                        <input type="text" name="PartyCode" value="PARTY_B" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Tên bên</label>
+                        <input type="text" name="PartyName" value="Bên B" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">MST</label>
+                        <input type="text" name="MST" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Tên đối tác (CustomerName) *</label>
+                        <input type="text" name="CustomerName" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Người ký</label>
+                        <input type="text" name="UserNameSign" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Chức vụ ký</label>
+                        <input type="text" name="SignPosition" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Email</label>
+                        <input type="email" name="CustomerEmail" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">SĐT</label>
+                        <input type="text" name="CustomerPhoneNo" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Giá trị HĐ</label>
+                        <input type="number" step="0.01" name="ValContract" value="0" class="form-control form-control-sm text-end" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Đã thanh toán</label>
+                        <input type="number" step="0.01" name="ValPaymented" value="0" class="form-control form-control-sm text-end" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Ngân hàng</label>
+                        <input type="text" name="BankName" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Số TK ngân hàng</label>
+                        <input type="text" name="BankAccountNo" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="CpFlagCheckPageSign" name="FlagCheckPageSign" value="true" checked />
+                            <input type="hidden" name="FlagCheckPageSign" value="false" />
+                            <label class="form-check-label small" for="CpFlagCheckPageSign">Trang ký không ĐN</label>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="CpFlagActive" name="FlagActive" value="true" checked />
+                            <input type="hidden" name="FlagActive" value="false" />
+                            <label class="form-check-label small" for="CpFlagActive">Hoạt động</label>
+                        </div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-sm btn-primary w-100">Lưu bên tham gia</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-white fw-semibold">Danh sách bên tham gia (@Model.Items.Count)</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã HĐ</th>
+                                <th>PartyCode</th>
+                                <th>Đối tác &amp; MST</th>
+                                <th>Người ký / Email</th>
+                                <th class="text-end">Giá trị / Còn lại</th>
+                                <th>Trạng thái</th>
+                                <th>Xóa</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.Items.Count == 0)
+                            {
+                                <tr><td colspan="7" class="text-center text-muted py-4">Không có bản ghi bên tham gia nào.</td></tr>
+                            }
+                            else
+                            {
+                                foreach (var it in Model.Items)
+                                {
+                                    var p = it.Party;
+                                    var e = it.Extended;
+                                    <tr>
+                                        <td class="font-monospace small">@it.ContractCode</td>
+                                        <td class="small fw-semibold">@p.PartyCode<br /><span class="text-muted">@e.PartyName</span></td>
+                                        <td class="small">@p.CustomerName<br /><span class="text-muted">MST: @p.TaxCode</span></td>
+                                        <td class="small">@(e.UserNameSign ?? p.Name)<br /><span class="text-muted">@(e.EmailSend ?? p.Email)</span></td>
+                                        <td class="text-end small">@p.ValContract.ToString("N0")<br /><span class="text-muted">Còn: @p.ValRemain.ToString("N0")</span></td>
+                                        <td><span class="badge bg-info text-dark">@p.ContractPartyStatus</span></td>
+                                        <td class="text-center">
+                                            <form method="post" action="/Contract_Contract/DeleteContractParty" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@p.Id" />
+                                                <input type="hidden" name="contractCode" value="@it.ContractCode" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

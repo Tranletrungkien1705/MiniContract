@@ -1,0 +1,22 @@
+@model IdealerSurveyPageVm
+@{
+    ViewData["Title"] = "Khảo sát Idealer Hyundai Lam Kinh";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Khảo sát khách hàng — Hyundai Lam Kinh
+            <small class="text-muted fw-normal fs-6">(port 1:1 Idealer/IdealerLamKinhSurvey.cshtml — IdealerSurveyConfig)</small>
+        </h1>
+        <div class="small text-muted">Cổng khảo sát Idealer đại lý Lam Kinh (<code>OS_Idealer_LamKinh_Survey_Domain</code>)</div>
+    </div>
+    <div class="btn-group btn-group-sm">
+        <a href="/Idealer/IdealerDongAnhSurvey" class="btn btn-outline-secondary">Đông Anh</a>
+        <a href="/Idealer/IdealerHaiPhongSurvey" class="btn btn-outline-secondary">Hải Phòng</a>
+        <a href="/Idealer/IdealerLamKinhSurvey" class="btn btn-primary">Lam Kinh</a>
+        <a href="/Idealer/IdealerNinhBinhSurvey" class="btn btn-outline-secondary">Ninh Bình</a>
+    </div>
+</div>
+
+@await Html.PartialAsync("~/Views/Idealer/_IdealerSurveyBody.cshtml", Model)

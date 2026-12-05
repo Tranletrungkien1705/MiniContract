@@ -69,17 +69,17 @@ public class MstCustomerWave4Controller(ITurboBWave4Service svc) : Controller
         string[]? dynVals)
     {
         input.Actor = "web";
+        var dict = new Dictionary<string, string>();
         if (dynCodes != null && dynCodes.Length > 0)
         {
-            var dict = new Dictionary<string, string>();
             for (int i = 0; i < dynCodes.Length; i++)
             {
                 var c = (dynCodes[i] ?? "").Trim();
                 if (string.IsNullOrEmpty(c)) continue;
                 dict[c] = dynVals != null && i < dynVals.Length ? (dynVals[i] ?? "").Trim() : "";
             }
-            input.DynamicValues = dict;
         }
+        input.DynamicValues = dict;
         var (ok, msg, vm) = await svc.SaveCustomerAdditionalInfoAsync(input, partial: false);
         TempData[ok ? "Success" : "Error"] = msg;
         return RedirectToAction(nameof(AdditionalInformation), new

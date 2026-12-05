@@ -1,0 +1,120 @@
+@model ModalCustomerPageVm
+@{
+    ViewData["Title"] = "Popup chọn đối tác hợp đồng (Modal_Mst_Customer)";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 fw-bold mb-1">
+            Chọn đối tác Mst_Customer gán vào hợp đồng
+            <small class="text-muted fw-normal fs-6">(port 1:1 Contract_Contract/Modal_Mst_Customer.cshtml — Contract_ContractParty)</small>
+        </h1>
+        <div class="small text-muted">Tìm kiếm khách hàng theo mã/tên, loại khách hàng, nhóm khách hàng và gán vào <code>Contract_ContractParty</code> + <code>Contract_ContractUser</code></div>
+    </div>
+    <a href="/Contract_Contract/LoadContract_ContractParty?contractCode=@Uri.EscapeDataString(Model.ContractCode ?? "")" class="btn btn-sm btn-outline-secondary">Danh sách các bên</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" action="/Contract_Contract/Modal_Mst_Customer" id="manageForm_Search_Popup" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Hợp đồng đích</label>
+                <select name="contractCode" class="form-select form-select-sm">
+                    @foreach (var c in Model.Contracts)
+                    {
+                        <option value="@c.Code" selected="@(c.Code == Model.ContractCode)">@c.Code — @c.Title</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Cấp bên (ctlevel)</label>
+                <select name="ctlevel" class="form-select form-select-sm">
+                    <option value="2" selected="@(Model.CtLevel == 2)">2 — Bên B</option>
+                    <option value="3" selected="@(Model.CtLevel == 3)">3 — Bên C</option>
+                    <option value="4" selected="@(Model.CtLevel == 4)">4 — Bên D</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Mã / Tên khách hàng</label>
+                <input type="text" name="customercode" id="CustomerCode_Popup" value="@Model.CustomerCode" class="form-control form-control-sm" placeholder="Mã, tên, MST, SĐT..." />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Nhóm khách hàng</label>
+                <select name="customergrpcode" id="CustomerGrpCode_Popup" class="form-select form-select-sm">
+                    <option value="">-- Tất cả --</option>
+                    @foreach (var g in Model.CustomerGroups)
+                    {
+                        <option value="@g.CustomerGrpCode" selected="@(g.CustomerGrpCode == Model.CustomerGrpCode)">@g.CustomerGrpName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-primary flex-fill">Tìm đối tác</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Kết quả Mst_Customer (@Model.TotalCount)</span>
+        <span class="small text-muted">Cấp gán: <code>ADDPARTY@(Model.CtLevel)</code> (@Model.PartyCode)</span>
+    </div>
+    <div class="card-body">
+        <form method="post" action="/Contract_Contract/AssignCustomerParty" id="frmAssignCustomers">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
+            <input type="hidden" name="CtLevel" value="@Model.CtLevel" />
+            <input type="hidden" name="PartyCode" value="@Model.PartyCode" />
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-hover align-middle mb-2">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="text-center" style="width:45px">
+                                <input type="checkbox" id="chkAllPopupCustomers" class="form-check-input" />
+                            </th>
+                            <th>Mã KH</th>
+                            <th>Tên khách hàng</th>
+                            <th>MST</th>
+                            <th>Người đại diện</th>
+                            <th>Email liên hệ</th>
+                            <th>SĐT / Ngân hàng</th>
+                        </tr>
+                    </thead>
+                    <tbody class="tbody-Mst_Customer">
+                        @foreach (var (c, _) in Model.Customers)
+                        {
+                            <tr class="trdata">
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input idn-checkbox" name="CustomerCodeSysList" value="@c.CustomerCodeSys" />
+                                </td>
+                                <td class="font-monospace small">@c.CustomerCode</td>
+                                <td class="small fw-semibold">@c.CustomerName</td>
+                                <td class="small">@(c.MST ?? c.TaxCode)</td>
+                                <td class="small">@c.RepresentName (@c.RepresentPosition)</td>
+                                <td class="small">@(c.ContactEmail ?? c.CustomerEmail)</td>
+                                <td class="small">@(c.CustomerPhoneNo ?? c.CustomerMobilePhone) · @c.BankName @c.BankAccountNo</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Gán đối tác đã chọn vào hợp đồng</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var chkAll = document.getElementById('chkAllPopupCustomers');
+    if (chkAll) {
+        chkAll.addEventListener('change', function () {
+            document.querySelectorAll('.tbody-Mst_Customer input.idn-checkbox').forEach(function (el) {
+                el.checked = chkAll.checked;
+            });
+        });
+    }
+})();
+</script>
+}
