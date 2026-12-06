@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
-import { Flash, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
 
 const DEALERS = [
   { code: 'DONGANH', label: 'Idealer Đông Anh' },
@@ -16,6 +16,7 @@ export default function SurveysAndContentPage() {
   const [emailTpl, setEmailTpl] = useState(null)
   const [about, setAbout] = useState(null)
   const [contact, setContact] = useState({ fullName: '', email: '', phone: '', message: '' })
+  const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -62,7 +63,7 @@ export default function SurveysAndContentPage() {
                 <thead><tr><th>Survey ID</th><th>Mã HĐ</th><th>Khách hàng</th><th>Trạng thái</th></tr></thead>
                 <tbody>
                   {(survey.dispatchLogs || []).map((l, i) => (
-                    <tr key={i}><td className="mono">{l.surveyId}</td><td className="mono">{l.contractCode || '—'}</td><td>{l.customerName || '—'}</td><td><StatusBadge value={l.surveyStatus || 'SENT'} /></td></tr>
+                    <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Nhật ký khảo sát — ${l.surveyId}`, row: l })}><td className="mono">{l.surveyId}</td><td className="mono">{l.contractCode || '—'}</td><td>{l.customerName || '—'}</td><td><StatusBadge value={l.surveyStatus || 'SENT'} /></td></tr>
                   ))}
                   {(!survey.dispatchLogs || survey.dispatchLogs.length === 0) && <tr><td colSpan={4} className="center muted">Chưa có nhật ký gửi survey.</td></tr>}
                 </tbody>
@@ -74,7 +75,7 @@ export default function SurveysAndContentPage() {
 
       <div className="card">
         <div className="card-header">
-          <h2 className="card-title">Xem trước Mẫu Email Hệ thống (EmailContent)</h2>
+          <h2 className="card-title">Xem trước Mẫu Email Hệ thống</h2>
           <div className="row">
             {['GUI_DOI_TAC', 'GUI_OTP', 'KET_THUC_HD'].map(t => (
               <button key={t} type="button" className={`btn xs ${tplType === t ? '' : 'gray'}`}
@@ -104,6 +105,16 @@ export default function SurveysAndContentPage() {
           catch (e) { flash(false, e.message) }
         }}>Gửi liên hệ</button>
       </div>
+
+      {detailRow && (
+        <DetailDrawer
+          title={detailRow.title}
+          onClose={() => setDetailRow(null)}
+          footer={<button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>}
+        >
+          <DetailFieldGrid record={detailRow.row} />
+        </DetailDrawer>
+      )}
     </div>
   )
 }

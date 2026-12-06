@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv } from '../api'
-import { Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 const emptyCust = {
   customerCode: '',
@@ -28,6 +28,7 @@ export default function CustomersPage() {
   const [page, setPage] = useState(0)
   const [kw, setKw] = useState('')
   const [modal, setModal] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -56,8 +57,8 @@ export default function CustomersPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">Quản lý Đối tác & Khách hàng (Mst_Customer)</h1>
-          <div className="muted">Quản lý hồ sơ khách hàng, MST, đại diện pháp luật, tài khoản ngân hàng & phân loại đối tác.</div>
+          <h1 className="card-title">Quản lý Đối tác &amp; Khách hàng</h1>
+          <div className="muted">Quản lý hồ sơ khách hàng, MST, đại diện pháp luật, tài khoản ngân hàng &amp; phân loại đối tác.</div>
         </div>
         <div className="row">
           <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Customer/Export', { keyword: kw })}>Xuất CSV</button>
@@ -81,7 +82,7 @@ export default function CustomersPage() {
           <thead><tr><th>Mã KH</th><th>Tên đối tác / Khách hàng</th><th>Loại</th><th>MST / CCCD</th><th>Email</th><th>SĐT</th><th>Người đại diện</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {rows.map(c => (
-              <tr key={c.id}>
+              <tr key={c.id} className="clickable" onClick={() => setDetail(c)}>
                 <td className="mono">{c.customerCode}</td>
                 <td><b>{c.customerName}</b></td>
                 <td>{c.customerType}</td>
@@ -90,7 +91,7 @@ export default function CustomersPage() {
                 <td>{c.customerPhoneNo || c.customerMobilePhone || '—'}</td>
                 <td>{c.representName || '—'}</td>
                 <td><StatusBadge value={c.flagActive} /></td>
-                <td>
+                <td onClick={e => e.stopPropagation()}>
                   <div className="row">
                     <button type="button" className="btn ghost xs" onClick={() => setModal({ ...c })}>Sửa</button>
                     <button type="button" className="btn danger xs" onClick={async () => { await api.deleteCustomers([c.id]); flash(true, 'Đã xóa khách hàng!'); load(page, kw) }}>Xóa</button>
@@ -138,6 +139,22 @@ export default function CustomersPage() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {detail && (
+        <DetailDrawer
+          title={`${detail.customerCode} — ${detail.customerName}`}
+          subtitle={`MST/CCCD: ${detail.mst || detail.taxCode || '—'} · Loại: ${detail.customerType || 'TOCHUC'}`}
+          onClose={() => setDetail(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetail(null)}>Đóng</button>
+              <button type="button" className="btn sm" onClick={() => { const r = detail; setDetail(null); setModal({ ...r }) }}>Chỉnh sửa hồ sơ</button>
+            </>
+          }
+        >
+          <DetailFieldGrid record={detail} />
+        </DetailDrawer>
       )}
     </div>
   )

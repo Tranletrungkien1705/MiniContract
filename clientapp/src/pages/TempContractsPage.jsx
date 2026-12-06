@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, downloadCsv, fmtDate } from '../api'
-import { Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 /**
  * Trang Quản lý Mẫu hợp đồng chuẩn.
@@ -19,6 +19,7 @@ export default function TempContractsPage() {
   const [page, setPage] = useState(0)
   const [q, setQ] = useState('')
   const [modal, setModal] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -31,6 +32,13 @@ export default function TempContractsPage() {
   }
 
   useEffect(() => { load(page, q) }, [page])
+
+  const openDetail = async (id) => {
+    try {
+      const d = await api.tempContract(id)
+      setDetail(d)
+    } catch (e) { flash(false, e.message) }
+  }
 
   const openEdit = async (id) => {
     try {
@@ -77,8 +85,8 @@ export default function TempContractsPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">Quản lý Mẫu Hợp đồng (Contract_TempContract)</h1>
-          <div className="muted">Thiết kế mẫu hợp đồng đa bên ký & sinh nhanh hợp đồng điện tử mới.</div>
+          <h1 className="card-title">Quản lý Mẫu Hợp đồng Chuẩn</h1>
+          <div className="muted">Thiết kế mẫu hợp đồng đa bên ký &amp; khởi tạo nhanh hợp đồng điện tử mới.</div>
         </div>
         <div className="row">
           <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/TempContract/Export', { contractName: q })}>Xuất CSV</button>
@@ -108,14 +116,14 @@ export default function TempContractsPage() {
           <thead><tr><th>Mã mẫu</th><th>Tên mẫu hợp đồng</th><th>Loại HĐ</th><th>Số bên</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {rows.map(t => (
-              <tr key={t.id}>
+              <tr key={t.id} className="clickable" onClick={() => openDetail(t.id)}>
                 <td className="mono">{t.tContractCode}</td>
                 <td><b>{t.tContracName}</b></td>
                 <td>{t.contractType || '—'}</td>
                 <td>{t.parties?.length || 0}</td>
                 <td>{fmtDate(t.createdAt)}</td>
                 <td><StatusBadge value={t.flagActive} /></td>
-                <td>
+                <td onClick={e => e.stopPropagation()}>
                   <div className="row">
                     <button type="button" className="btn success xs" onClick={() => useTemplate(t.id)}>Dùng mẫu tạo HĐ</button>
                     <button type="button" className="btn ghost xs" onClick={() => openEdit(t.id)}>Sửa</button>
@@ -195,6 +203,58 @@ export default function TempContractsPage() {
             </div>
           </form>
         </Modal>
+      )}
+
+      {detail && (
+        <DetailDrawer
+          title={`${detail.tContractCode} — ${detail.tContracName}`}
+          subtitle={`Loại hợp đồng: ${detail.contractType || 'Mặc định'} · Ngày tạo: ${fmtDate(detail.createdAt)}`}
+          wide
+          onClose={() => setDetail(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetail(null)}>Đóng</button>
+              <button type="button" className="btn ghost sm" onClick={() => { const id = detail.id; setDetail(null); openEdit(id) }}>Chỉnh sửa mẫu</button>
+              <button type="button" className="btn success sm" onClick={() => { const id = detail.id; setDetail(null); useTemplate(id) }}>Dùng mẫu tạo HĐ ngay</button>
+            </>
+          }
+        >
+          <div className="dl">
+            <div className="dl-item"><span className="k">Mã mẫu</span><span className="v mono">{detail.tContractCode}</span></div>
+            <div className="dl-item"><span className="k">Tên mẫu</span><span className="v">{detail.tContracName}</span></div>
+            <div className="dl-item"><span className="k">Tên HĐ mặc định</span><span className="v">{detail.contractName || '—'}</span></div>
+            <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={detail.flagActive ?? true} /></span></div>
+          </div>
+          {detail.tContractBody && (
+            <div className="card" style={{ background: '#f8fafc', whiteSpace: 'pre-wrap', fontSize: 13, marginBottom: 14 }}>
+              {detail.tContractBody}
+            </div>
+          )}
+          <div className="section-h">Các bên mặc định ({detail.parties?.length || 0})</div>
+          <div className="table-wrap" style={{ marginBottom: 14 }}>
+            <table>
+              <thead><tr><th>Mã bên</th><th>Tên bên mặc định</th><th>MST</th><th>Email</th></tr></thead>
+              <tbody>
+                {(detail.parties || []).map((pt, i) => (
+                  <tr key={i}><td className="mono">{pt.partyCode}</td><td>{pt.customerName || '—'}</td><td className="mono">{pt.mst || '—'}</td><td>{pt.customerEmail || '—'}</td></tr>
+                ))}
+                {(detail.parties || []).length === 0 && <tr><td colSpan={4} className="center muted">Chưa thiết lập bên mặc định.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="section-h">Vị trí ô ký PDF mẫu ({detail.elements?.length || 0})</div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Loại ô</th><th>Tên ô ký</th><th>Bên ký</th><th>Trang</th><th>Tọa độ X</th></tr></thead>
+              <tbody>
+                {(detail.elements || []).map((el, i) => (
+                  <tr key={i}><td>{el.elementType}</td><td>{el.elementName || el.elementCode}</td><td>{el.signByCode || '—'}</td><td>Trang {el.pageIdx}</td><td>{el.elementX}</td></tr>
+                ))}
+                {(detail.elements || []).length === 0 && <tr><td colSpan={5} className="center muted">Chưa có ô ký mẫu.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </DetailDrawer>
       )}
     </div>
   )

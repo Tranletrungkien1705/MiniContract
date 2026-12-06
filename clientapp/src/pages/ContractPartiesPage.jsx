@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, fmtMoney } from '../api'
-import { Flash, Modal, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
 export default function ContractPartiesPage() {
+  const nav = useNavigate()
   const [filters, setFilters] = useState({ contractCode: '', keyword: '', status: '' })
   const [items, setItems] = useState([])
   const [users, setUsers] = useState([])
   const [editModal, setEditModal] = useState(null)
+  const [detailRow, setDetailRow] = useState(null)
   const [assignModal, setAssignModal] = useState(false)
   const [assignContractCode, setAssignContractCode] = useState('')
   const [msg, setMsg] = useState(null)
@@ -38,8 +41,8 @@ export default function ContractPartiesPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Quản lý Các bên tham gia & Người ký (Contract_ContractParty)</h1>
-            <div className="muted">Quản lý danh sách bên ký, phân công đối tác từ danh mục Mst_Customer & danh sách người ký.</div>
+            <h1 className="card-title">Quản lý Các bên tham gia &amp; Người ký</h1>
+            <div className="muted">Quản lý danh sách bên ký, phân công đối tác &amp; theo dõi trạng thái ký từng bên.</div>
           </div>
           <div className="row">
             <button type="button" className="btn ghost sm" onClick={() => setAssignModal(true)}>Gán Khách hàng vào HĐ</button>
@@ -70,7 +73,7 @@ export default function ContractPartiesPage() {
             </thead>
             <tbody>
               {items.map(it => (
-                <tr key={it.id}>
+                <tr key={it.id} className="clickable" onClick={() => setDetailRow({ type: 'party', title: `Bên tham gia — ${it.partyName || it.customerName}`, row: it })}>
                   <td className="mono">{it.contractCode}</td>
                   <td className="mono">{it.partyCode}</td>
                   <td><b>{it.partyName || it.customerName}</b></td>
@@ -79,7 +82,7 @@ export default function ContractPartiesPage() {
                   <td>{it.role}</td>
                   <td className="right">{fmtMoney(it.valContract)}</td>
                   <td><StatusBadge value={it.contractPartyStatus || 'PENDING'} /></td>
-                  <td>
+                  <td onClick={e => e.stopPropagation()}>
                     <div className="row">
                       <button type="button" className="btn ghost xs" onClick={() => setEditModal({ ...it })}>Sửa</button>
                       <button type="button" className="btn danger xs" onClick={async () => { await api.deleteContractParty(it.id); flash(true, 'Đã xóa bên!'); load() }}>Xóa</button>
@@ -101,7 +104,7 @@ export default function ContractPartiesPage() {
               <thead><tr><th>Mã HĐ</th><th>Mã Bên</th><th>Mã Người ký</th><th>Họ tên</th><th>Email</th><th>SĐT</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {users.map(u => (
-                  <tr key={u.id}>
+                  <tr key={u.id} className="clickable" onClick={() => setDetailRow({ type: 'signer', title: `Người ký — ${u.userNameSign}`, row: u })}>
                     <td className="mono">{u.contractCode}</td>
                     <td className="mono">{u.partyCode}</td>
                     <td className="mono">{u.userCodeSign}</td>
@@ -151,6 +154,31 @@ export default function ContractPartiesPage() {
             } catch (e) { flash(false, e.message) }
           }}
         />
+      )}
+
+      {detailRow && (
+        <DetailDrawer
+          title={detailRow.title}
+          subtitle={`Hợp đồng: ${detailRow.row.contractCode || '—'}`}
+          onClose={() => setDetailRow(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>
+              {(detailRow.row.userToken || detailRow.row.contractCode) && (
+                <button type="button" className="btn ghost sm" onClick={() => {
+                  const tok = detailRow.row.userToken || detailRow.row.contractCode
+                  setDetailRow(null)
+                  nav(`/esign-portal?token=${encodeURIComponent(tok)}`)
+                }}>Mở Cổng Ký</button>
+              )}
+              {detailRow.type === 'party' && (
+                <button type="button" className="btn sm" onClick={() => { const r = detailRow.row; setDetailRow(null); setEditModal({ ...r }) }}>Chỉnh sửa</button>
+              )}
+            </>
+          }
+        >
+          <DetailFieldGrid record={detailRow.row} />
+        </DetailDrawer>
       )}
     </div>
   )

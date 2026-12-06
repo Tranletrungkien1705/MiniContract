@@ -1,132 +1,432 @@
 @model CustomerSigningVm
 @{
-    ViewData["Title"] = "Cổng ký hợp đồng đối tác (ESign/CustomerSign)";
+    Layout = null;
+    ViewData["Title"] = "Cổng Ký Hợp đồng Điện tử";
+    var orderedParties = Model.Parties.OrderBy(p => p.SignOrder).ThenBy(p => p.Id).ToList();
+    var statusText = Model.Status switch
+    {
+        Wave3SigningStatus.Pending => "Chờ bạn ký xác nhận",
+        Wave3SigningStatus.Waiting => "Đang chờ bên trước ký",
+        Wave3SigningStatus.Signed => "Bạn đã hoàn tất ký",
+        Wave3SigningStatus.Finished => "Hợp đồng đã hoàn tất ký số",
+        _ => "Phiên ký không khả dụng"
+    };
+    var statusTone = Model.Status switch
+    {
+        Wave3SigningStatus.Pending => "warning",
+        Wave3SigningStatus.Waiting => "info",
+        Wave3SigningStatus.Signed or Wave3SigningStatus.Finished => "success",
+        _ => "danger"
+    };
+    var safeFileUrl = !string.IsNullOrWhiteSpace(Model.FileUrl) && Model.FileUrl.StartsWith('/') && !Model.FileUrl.StartsWith("//")
+        ? Model.FileUrl
+        : $"/Contract/PdfByCode/{Uri.EscapeDataString(Model.ContractCode)}";
 }
-
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-    <div>
-        <h1 class="h4 fw-bold mb-1">
-            Cổng ký điện tử dành cho Đối tác
-            <small class="text-muted fw-normal fs-6">(port 1:1 CustomerSign.cshtml — SigningModel)</small>
-        </h1>
-        <div class="small text-muted">Hợp đồng: <strong>@Model.ContractTitle</strong> (<code>@Model.ContractCode</code>)</div>
-    </div>
-    <div class="d-flex gap-2">
-        <a href="/ESign/ShowModalPopupPartySign_QRCode?contractcode=@Model.ContractCode" class="btn btn-sm btn-outline-primary">Xác thực OTP / QR</a>
-        <a href="/Contract" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Danh sách HĐ</a>
-    </div>
-</div>
-
-@if (!string.IsNullOrEmpty(Model.ErrorMessage))
-{
-    <div class="alert alert-danger">@Model.ErrorMessage</div>
-}
-else
-{
-    <div class="row g-3">
-        <div class="col-md-7">
-            <div class="card mb-3">
-                <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold small">Thông tin hợp đồng &amp; vị trí ký (@Model.ContractElementList.Count)</span>
-                    <span class="badge @(Model.Status == Wave3SigningStatus.Pending ? "bg-warning text-dark" : Model.Status == Wave3SigningStatus.Signed || Model.Status == Wave3SigningStatus.Finished ? "bg-success" : "bg-secondary")">
-                        @Model.Status
-                    </span>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%234338ca'/%3E%3C/svg%3E" />
+    <title>@ViewData["Title"] — VinaSign</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <style>
+        :root {
+            --vs-indigo: #4338ca;
+            --vs-indigo-dark: #3730a3;
+            --vs-indigo-soft: #eef2ff;
+            --vs-emerald: #059669;
+            --vs-emerald-soft: #ecfdf5;
+            --vs-amber: #d97706;
+            --vs-amber-soft: #fffbeb;
+            --vs-slate-900: #0f172a;
+            --vs-slate-700: #334155;
+            --vs-slate-500: #64748b;
+            --vs-border: #e2e8f0;
+            --vs-bg: #f4f7fb;
+        }
+        body {
+            font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top right, #e0e7ff 0%, var(--vs-bg) 45%);
+            color: var(--vs-slate-900);
+            min-height: 100vh;
+            font-size: 14px;
+            line-height: 1.55;
+        }
+        .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+        .vs-topbar {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--vs-border);
+            position: sticky;
+            top: 0;
+            z-index: 30;
+        }
+        .vs-seal-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: var(--vs-emerald-soft);
+            color: var(--vs-emerald);
+            border: 1px solid #a7f3d0;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .vs-card {
+            background: #fff;
+            border: 1px solid var(--vs-border);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+        }
+        .vs-card-head {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .vs-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+        .vs-kv {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 14px;
+        }
+        .vs-kv-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: var(--vs-slate-500);
+        }
+        .vs-kv-val {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--vs-slate-900);
+            margin-top: 2px;
+            word-break: break-word;
+        }
+        .vs-stepper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .vs-step {
+            flex: 1;
+            min-width: 190px;
+            border: 1px solid var(--vs-border);
+            border-radius: 12px;
+            padding: 12px 14px;
+            background: #fff;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .vs-step.done { border-color: #a7f3d0; background: #f0fdf4; }
+        .vs-step.current { border-color: #a5b4fc; background: var(--vs-indigo-soft); box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.08); }
+        .vs-step-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            font-size: 12px;
+            font-weight: 700;
+            flex-shrink: 0;
+            background: #e2e8f0;
+            color: #475569;
+        }
+        .vs-step.done .vs-step-num { background: var(--vs-emerald); color: #fff; }
+        .vs-step.current .vs-step-num { background: var(--vs-indigo); color: #fff; }
+        .btn-vs-primary {
+            background: var(--vs-indigo);
+            border-color: var(--vs-indigo);
+            color: #fff;
+            font-weight: 600;
+            border-radius: 10px;
+            padding: 10px 16px;
+        }
+        .btn-vs-primary:hover { background: var(--vs-indigo-dark); border-color: var(--vs-indigo-dark); color: #fff; }
+        .btn-vs-outline {
+            border-radius: 10px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <header class="vs-topbar py-3">
+        <div class="container d-flex align-items-center justify-content-between gap-3 flex-wrap">
+            <div class="d-flex align-items-center gap-3">
+                <svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <rect width="48" height="48" rx="12" fill="#4338ca" />
+                    <path d="M24 9L36 14V23C36 30.7 30.8 37.5 24 39.5C17.2 37.5 12 30.7 12 23V14L24 9Z" fill="#eef2ff" fill-opacity="0.18" stroke="#ffffff" stroke-width="2" />
+                    <path d="M18.5 24.5L22.2 28.2L30 20.4" stroke="#34d399" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <div>
+                    <div class="fw-bold fs-6 text-dark">VinaSign · Cổng Ký Hợp đồng Điện tử</div>
+                    <div class="small text-muted">Nền tảng xác thực &amp; ký số hợp đồng điện tử hợp pháp</div>
                 </div>
-                <div class="card-body">
-                    <div class="row g-2 small mb-3">
-                        <div class="col-md-6"><strong>Số HĐ:</strong> @Model.ContractNo</div>
-                        <div class="col-md-6"><strong>Mã HĐ:</strong> <code>@Model.ContractCode</code></div>
-                        <div class="col-md-6"><strong>Bên ký:</strong> @Model.UserNameSign (@Model.PartyCode)</div>
-                        <div class="col-md-6"><strong>Email / SĐT:</strong> @Model.UserEmailSign @Model.UserPhoneSign</div>
-                        <div class="col-md-6"><strong>Yêu cầu OTP:</strong> @(Model.CheckOTP ? "Có (ELECTRONIC)" : "Không")</div>
-                        <div class="col-md-6"><strong>File HĐ:</strong> <a href="@Model.FileUrl">Xem tài liệu</a></div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="vs-seal-badge">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" />
+                    </svg>
+                    Chứng thực bảo mật CKS / OTP
+                </span>
+                <a href="https://minisso.onrender.com/customer" class="btn btn-sm btn-outline-secondary btn-vs-outline">Về Cổng Khách hàng</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container py-4" style="max-width: 1120px;">
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success rounded-3 border-0 shadow-sm mb-3">@TempData["Success"]</div>
+        }
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger rounded-3 border-0 shadow-sm mb-3">@TempData["Error"]</div>
+        }
+
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="vs-card p-5 text-center mx-auto" style="max-width: 620px;">
+                <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8" class="mb-3" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" />
+                </svg>
+                <h1 class="h5 fw-bold mb-2">Không thể mở phiên ký hợp đồng</h1>
+                <p class="text-muted mb-4">@Model.ErrorMessage</p>
+                <div class="d-flex justify-content-center gap-2 flex-wrap">
+                    <a href="https://minisso.onrender.com/customer" class="btn btn-vs-primary">Về Cổng Khách hàng</a>
+                    <a href="/ESign/Notification?message=session-expired" class="btn btn-outline-secondary btn-vs-outline">Kiểm tra thông báo phiên ký</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="vs-card mb-4">
+                <div class="vs-card-head">
+                    <div>
+                        <div class="small text-uppercase fw-bold text-primary mb-1">Hồ sơ hợp đồng chờ ký</div>
+                        <h1 class="h4 fw-bold mb-0">@Model.ContractTitle</h1>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge rounded-pill px-3 py-2 text-bg-@statusTone">@statusText</span>
+                        <a href="@safeFileUrl" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary btn-vs-outline">Xem toàn văn PDF</a>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <div class="vs-summary-grid mb-4">
+                        <div class="vs-kv">
+                            <div class="vs-kv-label">Số hợp đồng</div>
+                            <div class="vs-kv-val mono">@Model.ContractNo</div>
+                        </div>
+                        <div class="vs-kv">
+                            <div class="vs-kv-label">Mã tham chiếu</div>
+                            <div class="vs-kv-val mono">@Model.ContractCode</div>
+                        </div>
+                        <div class="vs-kv">
+                            <div class="vs-kv-label">Người đại diện ký</div>
+                            <div class="vs-kv-val">@Model.UserNameSign</div>
+                        </div>
+                        <div class="vs-kv">
+                            <div class="vs-kv-label">Thông tin liên hệ</div>
+                            <div class="vs-kv-val">@(!string.IsNullOrWhiteSpace(Model.UserEmailSign) ? Model.UserEmailSign : "—") @(!string.IsNullOrWhiteSpace(Model.UserPhoneSign) ? $"· {Model.UserPhoneSign}" : "")</div>
+                        </div>
+                        <div class="vs-kv">
+                            <div class="vs-kv-label">Phương thức xác thực</div>
+                            <div class="vs-kv-val">@(Model.CheckOTP ? "Ký điện tử kèm mã OTP bảo mật" : "Chữ ký số / Xác nhận trực tuyến")</div>
+                        </div>
                     </div>
 
-                    <table class="table table-sm table-bordered mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>ElementID</th>
-                                <th>PartyCode</th>
-                                <th>Loại ký</th>
-                                <th>Trang</th>
-                                <th>Trạng thái</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @if (Model.ContractElementList.Count == 0)
+                    <div class="small fw-bold text-uppercase text-muted mb-2">Tiến trình ký các bên (@orderedParties.Count bên)</div>
+                    <div class="vs-stepper">
+                        @for (var i = 0; i < orderedParties.Count; i++)
+                        {
+                            var p = orderedParties[i];
+                            var isDone = p.HasSigned || string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase);
+                            var isCurrent = !isDone && string.Equals(p.UserToken, Model.UserToken, StringComparison.OrdinalIgnoreCase);
+                            var cls = isDone ? "done" : (isCurrent ? "current" : "");
+                            <div class="vs-step @cls">
+                                <div class="vs-step-num">@(isDone ? "✓" : (i + 1).ToString())</div>
+                                <div>
+                                    <div class="fw-bold small">@p.Name</div>
+                                    <div class="text-muted" style="font-size: 12px;">
+                                        @(p.Role == PartyRole.PartyA ? "Bên phát hành (Bên A)" : p.Role == PartyRole.Witness ? "Bên làm chứng" : "Bên ký đối tác (Bên B)")
+                                    </div>
+                                    <div class="mt-1">
+                                        @if (isDone)
+                                        {
+                                            <span class="badge text-bg-success">Đã ký @(p.SignedAt.HasValue ? p.SignedAt.Value.ToString("dd/MM/yyyy HH:mm") : "")</span>
+                                        }
+                                        else if (isCurrent)
+                                        {
+                                            <span class="badge text-bg-primary">Đang thực hiện ký</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge text-bg-light border text-secondary">Chờ đến lượt</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-lg-7">
+                    <div class="vs-card h-100">
+                        <div class="vs-card-head">
+                            <span class="fw-bold">Danh sách vị trí ký trên tài liệu (@Model.ContractElementList.Count)</span>
+                            <a href="/ESign/ShowModalPopupPartySign_QRCode?contractcode=@Uri.EscapeDataString(Model.ContractCode)" class="btn btn-sm btn-outline-primary btn-vs-outline">Quản lý OTP / QR</a>
+                        </div>
+                        <div class="p-0 table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-3">Vị trí ký</th>
+                                        <th>Hình thức ký</th>
+                                        <th class="text-center">Trang</th>
+                                        <th class="pe-3">Trạng thái</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (Model.ContractElementList.Count == 0)
+                                    {
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted py-4 px-3">
+                                                Hợp đồng áp dụng ký xác nhận toàn văn bản điện tử.
+                                            </td>
+                                        </tr>
+                                    }
+                                    else
+                                    {
+                                        foreach (var el in Model.ContractElementList)
+                                        {
+                                            var isElSigned = string.Equals(el.ElementSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase);
+                                            var friendlyType = el.ElementType switch
+                                            {
+                                                "ELECTRONIC" => "Ký điện tử (OTP)",
+                                                "DIGITAL" => "Chữ ký số (CA)",
+                                                "SHORT" => "Ký nháy xác nhận",
+                                                _ => el.ElementType
+                                            };
+                                            <tr>
+                                                <td class="ps-3 fw-semibold">@(!string.IsNullOrWhiteSpace(el.ElementName) ? el.ElementName : "Vị trí chữ ký điện tử")</td>
+                                                <td>@friendlyType</td>
+                                                <td class="text-center">Trang @el.PageIdx</td>
+                                                <td class="pe-3">
+                                                    <span class="badge @(isElSigned ? "text-bg-success" : "text-bg-warning")">
+                                                        @(isElSigned ? "Đã xác nhận" : "Chờ ký")
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <div class="vs-card">
+                        <div class="vs-card-head">
+                            <span class="fw-bold">Xác nhận &amp; Hoàn tất Ký hợp đồng</span>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4338ca" stroke-width="2" aria-hidden="true">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" />
+                            </svg>
+                        </div>
+                        <div class="p-4">
+                            @if (Model.Status == Wave3SigningStatus.Pending)
                             {
-                                <tr><td colspan="5" class="text-center text-muted py-3">Chưa thiết lập ô ký chi tiết; ký xác nhận toàn văn bản.</td></tr>
+                                <form method="post" action="/ESign/CustomerSign" class="row g-3 mb-3">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="UserToken" value="@Model.UserToken" />
+                                    <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold small">Phương thức ký xác thực</label>
+                                        <select name="SignType" class="form-select">
+                                            <option value="ELECTRONIC">Ký điện tử xác thực OTP</option>
+                                            <option value="USBTOKEN">Chữ ký số USB Token</option>
+                                            <option value="SERVER">Chữ ký số HSM / Server</option>
+                                        </select>
+                                    </div>
+                                    @if (Model.CheckOTP)
+                                    {
+                                        <div class="col-12">
+                                            <label class="form-label fw-semibold small">Mã xác thực OTP <span class="text-danger">*</span></label>
+                                            <input type="text" name="OtpCode" class="form-control mono" autocomplete="one-time-code" placeholder="Nhập mã OTP gồm 6 ký tự đã nhận" required />
+                                            <div class="form-text">Mã OTP được gửi qua email hoặc tin nhắn đã đăng ký của bên ký.</div>
+                                        </div>
+                                    }
+                                    <div class="col-12">
+                                        <label class="form-label fw-semibold small">Nội dung xác nhận / Lý do ký</label>
+                                        <input type="text" name="SigningReason" class="form-control" value="Tôi đồng ý với toàn bộ điều khoản của hợp đồng điện tử" />
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check small">
+                                            <input class="form-check-input" type="checkbox" id="chkConsentSign" required />
+                                            <label class="form-check-label text-muted" for="chkConsentSign">
+                                                Tôi xác nhận đã đọc kỹ nội dung tài liệu và đồng ý ký kết bằng phương thức điện tử có giá trị pháp lý.
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-vs-primary w-100">Xác nhận &amp; Ký hợp đồng</button>
+                                    </div>
+                                </form>
+
+                                <form method="post" action="/ESign/ShowModalPopupPartySign_QRCode">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
+                                    <input type="hidden" name="UserCodeSign" value="@Model.UserCodeSysSign" />
+                                    <input type="hidden" name="PartyCode" value="@Model.PartyCode" />
+                                    <input type="hidden" name="ChannelType" value="EMAIL" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-vs-outline w-100 btn-sm">Gửi lại mã OTP xác thực</button>
+                                </form>
+                            }
+                            else if (Model.Status == Wave3SigningStatus.Signed || Model.Status == Wave3SigningStatus.Finished)
+                            {
+                                <div class="text-center py-3">
+                                    <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" class="mb-2" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />
+                                    </svg>
+                                    <h2 class="h6 fw-bold text-success mb-1">@statusText</h2>
+                                    <p class="small text-muted mb-3">Chữ ký điện tử của bạn đã được ghi nhận an toàn trên hệ thống VinaSign.</p>
+                                    <div class="d-grid gap-2">
+                                        <a href="/ESign/Success?contractCode=@Uri.EscapeDataString(Model.ContractCode)&partyName=@Uri.EscapeDataString(Model.UserNameSign)" class="btn btn-vs-primary btn-sm">Xem chứng nhận hoàn tất</a>
+                                        <a href="@safeFileUrl" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-vs-outline btn-sm">Tải bản PDF hợp đồng</a>
+                                    </div>
+                                </div>
                             }
                             else
                             {
-                                foreach (var el in Model.ContractElementList)
-                                {
-                                    <tr>
-                                        <td class="font-monospace small">@el.ElementId</td>
-                                        <td class="small">@el.PartyCode</td>
-                                        <td class="small">@el.ElementType</td>
-                                        <td class="text-center">@el.PageIdx</td>
-                                        <td><span class="badge @(el.ElementSignStatus == "CONFIRMED" ? "bg-success" : "bg-warning text-dark")">@el.ElementSignStatus</span></td>
-                                    </tr>
-                                }
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-5">
-            <div class="card">
-                <div class="card-header bg-light fw-semibold small">Thực hiện ký hợp đồng</div>
-                <div class="card-body">
-                    @if (Model.Status == Wave3SigningStatus.Pending)
-                    {
-                        <form method="post" action="/ESign/CustomerSign" class="row g-2 mb-3">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="UserToken" value="@Model.UserToken" />
-                            <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
-                            <div class="col-12">
-                                <label class="form-label small fw-semibold">Hình thức ký</label>
-                                <select name="SignType" class="form-select form-select-sm">
-                                    <option value="ELECTRONIC">Ký điện tử (OTP)</option>
-                                    <option value="USBTOKEN">Ký số USB Token</option>
-                                    <option value="SERVER">Ký số Server</option>
-                                </select>
-                            </div>
-                            @if (Model.CheckOTP)
-                            {
-                                <div class="col-12">
-                                    <label class="form-label small fw-semibold">Mã OTP xác thực <span class="text-danger">*</span></label>
-                                    <input type="text" name="OtpCode" class="form-control form-control-sm" placeholder="Nhập mã OTP (VD: @(Model.LatestOtp?.OtpCode ?? "A1B2C3"))" required />
+                                <div class="alert alert-info border-0 mb-3 small">
+                                    <strong>Trạng thái hiện tại:</strong> @statusText. Vui lòng chờ các bên theo thứ tự ký hoặc liên hệ đơn vị phát hành.
                                 </div>
+                                <a href="https://minisso.onrender.com/customer" class="btn btn-outline-secondary btn-vs-outline w-100 btn-sm">Về Cổng Khách hàng</a>
                             }
-                            <div class="col-12">
-                                <label class="form-label small fw-semibold">Lý do ký</label>
-                                <input type="text" name="SigningReason" class="form-control form-control-sm" value="Đồng ý nội dung hợp đồng" />
-                            </div>
-                            <div class="col-12 mt-2">
-                                <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-pen-fill me-1"></i>Hoàn thành ký hợp đồng</button>
-                            </div>
-                        </form>
-
-                        <form method="post" action="/ESign/ShowModalPopupPartySign_QRCode">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="ContractCode" value="@Model.ContractCode" />
-                            <input type="hidden" name="UserCodeSign" value="@Model.UserCodeSysSign" />
-                            <input type="hidden" name="PartyCode" value="@Model.PartyCode" />
-                            <input type="hidden" name="ChannelType" value="EMAIL" />
-                            <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Gửi lại mã OTP mới</button>
-                        </form>
-                    }
-                    else
-                    {
-                        <div class="alert alert-info mb-0 small">
-                            Trạng thái hiện tại: <strong>@Model.Status</strong>.
                         </div>
-                    }
+                    </div>
                 </div>
             </div>
-        </div>
-    </div>
-}
+        }
+    </main>
+
+    <footer class="container py-4 text-center small text-muted" style="max-width: 1120px;">
+        VinaSign · Cổng Ký Hợp đồng Điện tử · Bảo mật giao dịch và lưu vết pháp lý toàn vẹn
+    </footer>
+</body>
+</html>

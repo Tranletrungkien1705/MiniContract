@@ -1,6 +1,6 @@
 @model Contract?
 @{
-    ViewData["Title"] = "Đối tác ký số từ xa (RemoteSigning)";
+    ViewData["Title"] = "Đối tác ký số từ xa";
     var allContracts = ViewBag.AllContracts as List<Contract> ?? [];
     var party = ViewBag.TargetParty as ContractParty;
     var remoteCfg = ViewBag.RemoteConfig as OrgSignConfig;
@@ -11,13 +11,12 @@
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h1 class="h4 fw-bold mb-1">
-            Cổng ký số đối tác từ xa (Remote Signing)
-            <small class="text-muted fw-normal fs-6">(port 1:1 ESign/RemoteSigning.cshtml — Contract_ContractParty)</small>
+            Cổng ký số đối tác từ xa
         </h1>
         <div class="small text-muted">
             @if (Model != null)
             {
-                <span>HĐ: <strong>@Model.DisplayNo</strong> (<code>@Model.Code</code>) · Phiên bản file: <code>@Model.ContractFileVersion</code></span>
+                <span>HĐ: <strong>@Model.DisplayNo</strong> (<code>@Model.Code</code>) · Phiên bản tài liệu: <code>@Model.ContractFileVersion</code></span>
             }
         </div>
     </div>
@@ -66,41 +65,41 @@ else
 
                         <div class="row g-2 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Chọn đối tác / UserToken <span class="text-danger">*</span></label>
+                                <label class="form-label small fw-semibold">Chọn bên ký đối tác <span class="text-danger">*</span></label>
                                 <select name="UserToken" id="selPartyUserToken" class="form-select form-select-sm" required>
                                     @foreach (var p in Model.Parties.OrderBy(x => x.SignOrder))
                                     {
                                         <option value="@p.UserToken" selected="@(party?.Id == p.Id)">
-                                            @p.Name (@p.PartyCode · @(p.HasSigned ? "Đã ký" : "Chờ ký") · @p.UserToken)
+                                            @p.Name (@(p.HasSigned ? "Đã ký" : "Chờ ký"))
                                         </option>
                                     }
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">AccessKey (nếu HĐ yêu cầu)</label>
-                                <input type="text" name="AccessKey" class="form-control form-control-sm" value="@party?.AccessKey" placeholder="Nhập AccessKey nếu có" />
+                                <label class="form-label small fw-semibold">Mã truy cập (nếu hợp đồng yêu cầu)</label>
+                                <input type="text" name="AccessKey" class="form-control form-control-sm" value="@party?.AccessKey" placeholder="Nhập mã truy cập nếu có" />
                             </div>
                         </div>
 
                         <div class="row g-2 mb-3">
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Nhà cung cấp CTS (SupplierCode)</label>
+                                <label class="form-label small fw-semibold">Nhà cung cấp chứng thư số</label>
                                 <select name="SupplierCode" class="form-select form-select-sm">
-                                    <option value="VNPT-SMARTCA" selected="@(remoteCfg?.SupplierCode == "VNPT-SMARTCA")">VNPT-SMARTCA</option>
-                                    <option value="VIETTEL-MY-SIGN" selected="@(remoteCfg?.SupplierCode == "VIETTEL-MY-SIGN")">VIETTEL-MY-SIGN</option>
-                                    <option value="EFYCA" selected="@(remoteCfg?.SupplierCode == "EFYCA")">EFYCA</option>
-                                    <option value="MISA-ESIGN" selected="@(remoteCfg?.SupplierCode == "MISA-ESIGN")">MISA-ESIGN</option>
+                                    <option value="VNPT-SMARTCA" selected="@(remoteCfg?.SupplierCode == "VNPT-SMARTCA")">VNPT SmartCA</option>
+                                    <option value="VIETTEL-MY-SIGN" selected="@(remoteCfg?.SupplierCode == "VIETTEL-MY-SIGN")">Viettel MySign</option>
+                                    <option value="EFYCA" selected="@(remoteCfg?.SupplierCode == "EFYCA")">EFY-CA</option>
+                                    <option value="MISA-ESIGN" selected="@(remoteCfg?.SupplierCode == "MISA-ESIGN")">MISA eSign</option>
                                 </select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Agreement UUID</label>
+                                <label class="form-label small fw-semibold">Mã thỏa thuận ký từ xa</label>
                                 <input type="text" name="RemoteSignAgreementUUID" class="form-control form-control-sm" value="@(remoteCfg?.RemoteSignAgreementUUID ?? "agr-party-remote-2026")" />
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">AuthenCode</label>
+                                <label class="form-label small fw-semibold">Phương thức xác thực CA</label>
                                 <select name="AuthenCode" class="form-select form-select-sm">
-                                    <option value="EXPLICIT/PIN" selected="@(remoteCfg?.AuthenCode == "EXPLICIT/PIN")">EXPLICIT/PIN</option>
-                                    <option value="OTP-SMS" selected="@(remoteCfg?.AuthenCode == "OTP-SMS")">OTP-SMS</option>
+                                    <option value="EXPLICIT/PIN" selected="@(remoteCfg?.AuthenCode == "EXPLICIT/PIN")">Xác nhận PIN / App</option>
+                                    <option value="OTP-SMS" selected="@(remoteCfg?.AuthenCode == "OTP-SMS")">OTP SMS</option>
                                 </select>
                             </div>
                         </div>
@@ -133,7 +132,7 @@ else
                         </div>
 
                         <button type="submit" id="btnSignRemoteParty" class="btn btn-sm btn-primary btnSignRemote RemoteSign">
-                            <i class="bi bi-shield-check me-1"></i>Xác nhận ký số từ xa (PartySign)
+                            <i class="bi bi-shield-check me-1"></i>Xác nhận ký số từ xa
                         </button>
                     </form>
 
@@ -157,15 +156,15 @@ else
                 <div class="card-header bg-white fw-bold">Trạng thái ký các bên (@Model.Parties.Count)</div>
                 <div class="card-body p-0">
                     <table class="table table-sm mb-0">
-                        <thead class="table-light"><tr><th>Thứ tự</th><th>Bên ký</th><th>UserToken</th><th>Trạng thái</th></tr></thead>
+                        <thead class="table-light"><tr><th>Thứ tự</th><th>Bên ký</th><th>Vai trò</th><th>Trạng thái</th></tr></thead>
                         <tbody>
                         @foreach (var p in Model.Parties.OrderBy(x => x.SignOrder))
                         {
                             <tr>
                                 <td>#@p.SignOrder</td>
                                 <td><b>@p.Name</b><div class="small text-muted">@p.Email</div></td>
-                                <td class="small"><code>@p.UserToken</code></td>
-                                <td><span class="badge bg-@(p.HasSigned ? "success" : "warning text-dark")">@(p.HasSigned ? "CONFIRMED" : p.UserSignStatus)</span></td>
+                                <td class="small">@(p.Role == PartyRole.PartyA ? "Bên A" : p.Role == PartyRole.Witness ? "Làm chứng" : "Bên B")</td>
+                                <td><span class="badge bg-@(p.HasSigned ? "success" : "warning text-dark")">@(p.HasSigned ? "Đã ký" : "Chờ ký")</span></td>
                             </tr>
                         }
                         </tbody>

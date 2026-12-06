@@ -49,7 +49,7 @@ export const REPORTS_CATALOG = [
   {
     id: 'rpt-refno',
     code: 'RPT_REFNO',
-    title: 'Báo cáo Hợp đồng gốc & Phụ lục (RefNo)',
+    title: 'Báo cáo Hợp đồng gốc & Phụ lục',
     path: '/contracts/ref-no',
     defaultParams: { onlyProcessing: false, page: 0, pageSize: 100 },
     filters: [
@@ -69,7 +69,7 @@ export const REPORTS_CATALOG = [
   {
     id: 'rpt-contract-types',
     code: 'RPT_CONTRACT_TYPES',
-    title: 'Báo cáo Loại hợp đồng (Mst_ContractType)',
+    title: 'Báo cáo Loại hợp đồng',
     path: '/contract-types',
     exportHref: '/ContractType/Export',
     defaultParams: { page: 0, pageSize: 100 },
@@ -96,7 +96,7 @@ export const REPORTS_CATALOG = [
   {
     id: 'rpt-order-pos',
     code: 'RPT_ORDER_PO',
-    title: 'Báo cáo Đơn hàng PO (Ord_OrderPO)',
+    title: 'Báo cáo Đơn hàng PO',
     path: '/order-pos',
     exportHref: '/Mst_Product/OrderPOExport',
     defaultParams: { page: 0, pageSize: 100 },
@@ -120,7 +120,7 @@ export const REPORTS_CATALOG = [
   {
     id: 'rpt-users',
     code: 'RPT_USERS',
-    title: 'Báo cáo Tài khoản người dùng (Sys_User)',
+    title: 'Báo cáo Tài khoản người dùng',
     path: '/users',
     exportHref: '/User/Export',
     defaultParams: { page: 0, pageSize: 100 },

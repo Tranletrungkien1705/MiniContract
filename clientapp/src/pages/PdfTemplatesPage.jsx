@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
-import { Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
 
 export default function PdfTemplatesPage() {
   const [tab, setTab] = useState('sig')
@@ -9,6 +9,7 @@ export default function PdfTemplatesPage() {
   const [contractCode, setContractCode] = useState('')
   const [sigModal, setSigModal] = useState(null)
   const [paramModal, setParamModal] = useState(null)
+  const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -47,8 +48,8 @@ export default function PdfTemplatesPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">Template Ô ký PDF & Tham số Hợp đồng (Scripts_Pdf_Multi / Template)</h1>
-          <div className="muted">Cấu hình mẫu chữ ký số, tham số động & liên kết tọa độ ô ký trên tài liệu PDF.</div>
+          <h1 className="card-title">Mẫu Ô ký PDF &amp; Tham số Hợp đồng</h1>
+          <div className="muted">Cấu hình mẫu chữ ký số, tham số động &amp; liên kết tọa độ ô ký trên tài liệu PDF.</div>
         </div>
         <div className="row">
           <div style={{ width: 220 }}>
@@ -78,14 +79,14 @@ export default function PdfTemplatesPage() {
               <thead><tr><th>Mã mẫu</th><th>Họ tên</th><th>Chức vụ</th><th>Đơn vị</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {(data.signatureTemplates || []).map(s => (
-                  <tr key={s.templateCode}>
+                  <tr key={s.templateCode} className="clickable" onClick={() => setDetailRow({ type: 'sig', title: `Mẫu chữ ký — ${s.fullName}`, row: s })}>
                     <td className="mono">{s.templateCode}</td>
                     <td><b>{s.fullName}</b></td>
                     <td>{s.position || '—'}</td>
                     <td>{s.workUnit || '—'}</td>
                     <td>{s.elementType}</td>
                     <td><StatusBadge value={s.flagActive} /></td>
-                    <td>
+                    <td onClick={e => e.stopPropagation()}>
                       <div className="row">
                         <button type="button" className="btn ghost xs" onClick={() => setSigModal({ ...s, _edit: true })}>Sửa</button>
                         <button type="button" className="btn danger xs" onClick={async () => { await api.deleteSigTemplate(s.templateCode); flash(true, 'Đã xóa mẫu chữ ký!'); load() }}>Xóa</button>
@@ -109,13 +110,13 @@ export default function PdfTemplatesPage() {
               <thead><tr><th>Mã tham số</th><th>Tên tham số</th><th>Kiểu dữ liệu</th><th>Mô tả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {(data.paramElements || []).map(p => (
-                  <tr key={p.paramContractCode}>
+                  <tr key={p.paramContractCode} className="clickable" onClick={() => setDetailRow({ type: 'param', title: `Tham số — ${p.paramContractName}`, row: p })}>
                     <td className="mono">{p.paramContractCode}</td>
                     <td><b>{p.paramContractName}</b></td>
                     <td>{p.paramContractType}</td>
                     <td>{p.paramContractDes || '—'}</td>
                     <td><StatusBadge value={p.flagActive} /></td>
-                    <td><button type="button" className="btn ghost xs" onClick={() => setParamModal({ ...p, _edit: true })}>Sửa</button></td>
+                    <td onClick={e => e.stopPropagation()}><button type="button" className="btn ghost xs" onClick={() => setParamModal({ ...p, _edit: true })}>Sửa</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -130,7 +131,7 @@ export default function PdfTemplatesPage() {
             <thead><tr><th>Mã HĐ</th><th>ElementID</th><th>Loại ô</th><th>Bên ký</th><th>Kích thước trang</th><th>Trạng thái</th></tr></thead>
             <tbody>
               {(pdfData?.pdfElements || []).map((e, i) => (
-                <tr key={i}>
+                <tr key={i} className="clickable" onClick={() => setDetailRow({ type: 'pdf', title: `Vị trí ô ký PDF — ${e.elementID}`, row: e })}>
                   <td className="mono">{e.contractCode}</td>
                   <td className="mono">{e.elementID}</td>
                   <td>{e.elementType}</td>
@@ -169,6 +170,26 @@ export default function PdfTemplatesPage() {
             <div><label>Mô tả</label><input value={paramModal.paramContractDes || ''} onChange={e => setParamModal(p => ({ ...p, paramContractDes: e.target.value }))} /></div>
           </form>
         </Modal>
+      )}
+
+      {detailRow && (
+        <DetailDrawer
+          title={detailRow.title}
+          onClose={() => setDetailRow(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>
+              {detailRow.type === 'sig' && (
+                <button type="button" className="btn sm" onClick={() => { const r = detailRow.row; setDetailRow(null); setSigModal({ ...r, _edit: true }) }}>Chỉnh sửa</button>
+              )}
+              {detailRow.type === 'param' && (
+                <button type="button" className="btn sm" onClick={() => { const r = detailRow.row; setDetailRow(null); setParamModal({ ...r, _edit: true }) }}>Chỉnh sửa</button>
+              )}
+            </>
+          }
+        >
+          <DetailFieldGrid record={detailRow.row} />
+        </DetailDrawer>
       )}
     </div>
   )

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
-import { Flash, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
 
 export default function SystemAccessPage() {
   const [tab, setTab] = useState('channels')
@@ -15,6 +15,7 @@ export default function SystemAccessPage() {
   const [licenses, setLicenses] = useState([])
   const [newLicense, setNewLicense] = useState({ mst: '', licensePackage: 'PRO', totalQty: 500 })
   const [pwdForm, setPwdForm] = useState({ userCode: 'ADMIN', oldPassword: '', newPassword: '', confirmPassword: '' })
+  const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -54,15 +55,15 @@ export default function SystemAccessPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">Quản trị Kênh gửi, Phân quyền, Thông báo & License</h1>
-          <div className="muted">Cấu hình Mst_Channel, Sys_Group, Sys_Access, Map_UserInNotifyType & Dashboard License.</div>
+          <h1 className="card-title">Quản trị Kênh gửi, Phân quyền, Thông báo &amp; License</h1>
+          <div className="muted">Cấu hình kênh gửi hợp đồng, nhóm quyền người dùng, ma trận thông báo &amp; hạn mức License.</div>
         </div>
       </div>
 
       <Flash msg={msg} onClose={() => setMsg(null)} />
 
       <div className="tabs">
-        <button type="button" className={`tab-btn ${tab === 'channels' ? 'active' : ''}`} onClick={() => setTab('channels')}>Kênh gửi (Mst_Channel)</button>
+        <button type="button" className={`tab-btn ${tab === 'channels' ? 'active' : ''}`} onClick={() => setTab('channels')}>Kênh gửi mặc định</button>
         <button type="button" className={`tab-btn ${tab === 'groups' ? 'active' : ''}`} onClick={() => setTab('groups')}>Nhóm & Phân quyền ({groups.length})</button>
         <button type="button" className={`tab-btn ${tab === 'notify' ? 'active' : ''}`} onClick={() => setTab('notify')}>Ma trận Thông báo</button>
         <button type="button" className={`tab-btn ${tab === 'license' ? 'active' : ''}`} onClick={() => setTab('license')}>License & Bảo mật</button>
@@ -105,7 +106,7 @@ export default function SystemAccessPage() {
       )}
 
       {tab === 'groups' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: 16 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '280px minmax(0, 1fr)', gap: 16 }}>
           <div className="table-wrap">
             <table>
               <thead><tr><th>Mã nhóm</th><th>Tên nhóm</th></tr></thead>
@@ -120,14 +121,14 @@ export default function SystemAccessPage() {
               </tbody>
             </table>
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div className="section-h" style={{ marginTop: 0 }}>Chức năng / Object trong nhóm {selectedGroup}</div>
             <div className="table-wrap" style={{ maxHeight: 260, overflowY: 'auto', marginBottom: 14 }}>
               <table>
                 <thead><tr><th>Mã Object</th><th>Tên chức năng</th><th>Loại</th></tr></thead>
                 <tbody>
                   {(groupObjData?.assignedAccesses || groupObjData?.allObjects || []).slice(0, 30).map((o, i) => (
-                    <tr key={i}><td className="mono">{o.objectCode || o.so_ObjectCode}</td><td>{o.objectName || o.so_ObjectName}</td><td>{o.objectType || o.so_ObjectType}</td></tr>
+                    <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Chức năng — ${o.objectName || o.so_ObjectName || o.objectCode}`, row: o })}><td className="mono">{o.objectCode || o.so_ObjectCode}</td><td>{o.objectName || o.so_ObjectName}</td><td>{o.objectType || o.so_ObjectType}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -138,7 +139,7 @@ export default function SystemAccessPage() {
                 <thead><tr><th>Mã User</th><th>Họ tên</th><th>Email</th></tr></thead>
                 <tbody>
                   {(groupUserData?.usersInGroup || []).map((u, i) => (
-                    <tr key={i}><td className="mono">{u.userCode}</td><td>{u.userName || '—'}</td><td>{u.eMail || '—'}</td></tr>
+                    <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Tài khoản — ${u.userName || u.userCode}`, row: u })}><td className="mono">{u.userCode}</td><td>{u.userName || '—'}</td><td>{u.eMail || '—'}</td></tr>
                   ))}
                   {(!groupUserData?.usersInGroup || groupUserData.usersInGroup.length === 0) && <tr><td colSpan={3} className="center muted">Chưa có user trong nhóm.</td></tr>}
                 </tbody>
@@ -159,7 +160,7 @@ export default function SystemAccessPage() {
             </thead>
             <tbody>
               {(notifyMatrix.users || []).map(u => (
-                <tr key={u.userCode}>
+                <tr key={u.userCode} className="clickable" onClick={() => setDetailRow({ title: `Phân quyền thông báo — ${u.userName}`, row: u })}>
                   <td><b>{u.userName}</b> <span className="mono muted">({u.userCode})</span></td>
                   {(notifyMatrix.notifyTypes || []).map(t => {
                     const m = (notifyMatrix.mappings || []).find(x => x.userCode === u.userCode && x.notifyType === t.notifyType)
@@ -187,7 +188,7 @@ export default function SystemAccessPage() {
               <thead><tr><th>MST</th><th>Gói</th><th>Tổng cấp</th><th>Đã dùng</th><th>Còn lại</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {licenses.map((l, i) => (
-                  <tr key={i}><td className="mono">{l.mst}</td><td>{l.licensePackage}</td><td>{l.totalQty}</td><td>{l.totalQtyUsed}</td><td><b>{l.qtyRemain}</b></td><td><StatusBadge value={l.flagActive} /></td></tr>
+                  <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Hạn mức License — ${l.mst}`, row: l })}><td className="mono">{l.mst}</td><td>{l.licensePackage}</td><td>{l.totalQty}</td><td>{l.totalQtyUsed}</td><td><b>{l.qtyRemain}</b></td><td><StatusBadge value={l.flagActive} /></td></tr>
                 ))}
               </tbody>
             </table>
@@ -202,6 +203,16 @@ export default function SystemAccessPage() {
             }}>Đổi mật khẩu</button>
           </div>
         </>
+      )}
+
+      {detailRow && (
+        <DetailDrawer
+          title={detailRow.title}
+          onClose={() => setDetailRow(null)}
+          footer={<button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>}
+        >
+          <DetailFieldGrid record={detailRow.row} />
+        </DetailDrawer>
       )}
     </div>
   )

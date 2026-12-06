@@ -1,25 +1,34 @@
 import React, { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, fmtDateTime } from '../api'
-import { Flash, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, PickerField, StatusBadge } from '../components/UiKit'
 
 export default function ESignPortalPage() {
+  const [sp] = useSearchParams()
+  const initialTok = sp.get('token') || sp.get('contractCode') || ''
   const [tab, setTab] = useState('portal')
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState(initialTok)
   const [signVm, setSignVm] = useState(null)
+  const [signType, setSignType] = useState('REMOTE')
   const [otpInput, setOtpInput] = useState('')
-  const [contractCode, setContractCode] = useState('')
+  const [signingReason, setSigningReason] = useState('Đồng ý ký xác nhận hợp đồng điện tử')
+  const [contractCode, setContractCode] = useState(sp.get('contractCode') || '')
   const [otps, setOtps] = useState([])
   const [genForm, setGenForm] = useState({ contractCode: '', partyCode: 'PARTY_B', channelType: 'EMAIL', recipient: '' })
   const [notifs, setNotifs] = useState([])
   const [newNotif, setNewNotif] = useState({ contractCode: '', partyCode: 'PARTY_B', message: '' })
+  const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  const loadPortal = async () => {
+  const loadPortal = async (tok = token) => {
     try {
-      const r = await api.customerSign(token || undefined)
+      const r = await api.customerSign(tok || undefined)
       setSignVm(r)
+      if (r?.contractCode) {
+        setGenForm(p => ({ ...p, contractCode: p.contractCode || r.contractCode }))
+      }
     } catch (e) { flash(false, e.message) }
   }
 
@@ -37,52 +46,140 @@ export default function ESignPortalPage() {
     } catch (e) { flash(false, e.message) }
   }
 
-  useEffect(() => { loadPortal(); loadOtps(); loadNotifs() }, [])
+  useEffect(() => {
+    const qTok = sp.get('token') || sp.get('contractCode') || ''
+    if (qTok && qTok !== token) setToken(qTok)
+    loadPortal(qTok || token)
+    loadOtps()
+    loadNotifs()
+  }, [sp])
+
+  const isCompleted = signVm?.status === 'Signed' || signVm?.status === 'Finished'
 
   return (
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">Cổng ký Đối tác & Xác thực OTP / QR (ESign Portal)</h1>
-          <div className="muted">Đối tác ký từ xa bằng Token, tạo/xác thực mã OTP QR & quản lý thông báo ESign.</div>
+          <h1 className="card-title">Cổng Ký Đối tác &amp; Xác thực OTP / QR</h1>
+          <div className="muted">Đối tác ký từ xa an toàn bằng mã phiên, cấp &amp; xác thực OTP/QR và theo dõi thông báo phiên ký.</div>
         </div>
+        {signVm?.userToken && (
+          <a
+            href={`/ESign/CustomerSign?token=${encodeURIComponent(signVm.userToken)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn ghost sm"
+          >
+            Mở trang ký công khai ↗
+          </a>
+        )}
       </div>
 
       <Flash msg={msg} onClose={() => setMsg(null)} />
 
       <div className="tabs">
-        <button type="button" className={`tab-btn ${tab === 'portal' ? 'active' : ''}`} onClick={() => setTab('portal')}>Cổng ký Đối tác (Token)</button>
-        <button type="button" className={`tab-btn ${tab === 'otp' ? 'active' : ''}`} onClick={() => setTab('otp')}>Cấp & Xác thực OTP / QR ({otps.length})</button>
-        <button type="button" className={`tab-btn ${tab === 'notif' ? 'active' : ''}`} onClick={() => setTab('notif')}>Thông báo ESign ({notifs.length})</button>
+        <button type="button" className={`tab-btn ${tab === 'portal' ? 'active' : ''}`} onClick={() => setTab('portal')}>Cổng ký Đối tác</button>
+        <button type="button" className={`tab-btn ${tab === 'otp' ? 'active' : ''}`} onClick={() => setTab('otp')}>Cấp &amp; Xác thực OTP / QR ({otps.length})</button>
+        <button type="button" className={`tab-btn ${tab === 'notif' ? 'active' : ''}`} onClick={() => setTab('notif')}>Thông báo phiên ký ({notifs.length})</button>
       </div>
 
       {tab === 'portal' && (
         <>
           <div className="filter-bar">
             <div className="f-item" style={{ flex: 1 }}>
-              <label>UserToken ký hợp đồng</label>
-              <input value={token} placeholder="Nhập UserToken hoặc để trống lấy hợp đồng mới nhất..." onChange={e => setToken(e.target.value)} />
+              <label>Mã phiên ký hoặc Mã hợp đồng</label>
+              <input value={token} placeholder="Nhập mã phiên ký hoặc để trống lấy hợp đồng đang chờ ký..." onChange={e => setToken(e.target.value)} />
             </div>
-            <button type="button" className="btn sm" onClick={loadPortal}>Tải hồ sơ ký</button>
+            <button type="button" className="btn sm" onClick={() => loadPortal(token)}>Tải hồ sơ ký</button>
           </div>
           {signVm && (
             <div className="card" style={{ background: '#f8fafc' }}>
+              {isCompleted && (
+                <div className="cert-card">
+                  <div className="cert-header" style={{ marginBottom: 4 }}>
+                    <div className="cert-seal">
+                      <svg width="32" height="32" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <rect width="48" height="48" rx="12" fill="#059669" />
+                        <path d="M18.5 24.5L22.2 28.2L30 20.4" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <div>
+                        <div style={{ fontWeight: 800, color: '#065f46', fontSize: 13.5 }}>ĐÃ HOÀN TẤT KÝ XÁC NHẬN ĐIỆN TỬ</div>
+                        <div className="muted">Hợp đồng {signVm.contractCode} · Người ký: {signVm.userNameSign}</div>
+                      </div>
+                    </div>
+                    <a
+                      href={`/ESign/Success?contractCode=${encodeURIComponent(signVm.contractCode || '')}&partyName=${encodeURIComponent(signVm.userNameSign || '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn success sm"
+                    >
+                      Xem Chứng nhận Ký số
+                    </a>
+                  </div>
+                </div>
+              )}
+
               <div className="dl">
                 <div className="dl-item"><span className="k">Hợp đồng</span><span className="v">{signVm.contractCode} — {signVm.contractTitle}</span></div>
+                <div className="dl-item"><span className="k">Số hợp đồng</span><span className="v mono">{signVm.contractNo || '—'}</span></div>
                 <div className="dl-item"><span className="k">Người ký / Bên</span><span className="v">{signVm.userNameSign} ({signVm.partyCode})</span></div>
                 <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={signVm.status} /></span></div>
-                <div className="dl-item"><span className="k">Yêu cầu OTP</span><span className="v">{signVm.checkOTP ? 'Có' : 'Không'}</span></div>
+                <div className="dl-item"><span className="k">Yêu cầu OTP</span><span className="v">{signVm.checkOTP ? 'Bắt buộc OTP' : 'Không bắt buộc'}</span></div>
               </div>
-              <div className="row" style={{ gap: 8 }}>
-                <input style={{ maxWidth: 220 }} placeholder="Mã OTP (nếu có)..." value={otpInput} onChange={e => setOtpInput(e.target.value)} />
-                <button type="button" className="btn success sm" onClick={async () => {
-                  try {
-                    const r = await api.submitCustomerSign({ userToken: signVm.userToken, contractCode: signVm.contractCode, otpCode: otpInput, signType: 'REMOTE' })
-                    flash(true, r.msg || 'Đã ký thành công!')
-                    loadPortal()
-                  } catch (e) { flash(false, e.message) }
-                }}>Xác nhận Ký Remote</button>
-              </div>
+
+              {!isCompleted && signVm.status !== 'Canceled' && (
+                <div className="filter-bar" style={{ background: '#fff', marginBottom: 14 }}>
+                  <div className="f-item">
+                    <label>Phương thức ký</label>
+                    <select value={signType} onChange={e => setSignType(e.target.value)}>
+                      <option value="REMOTE">Remote CA</option>
+                      <option value="ELECTRONIC">Ký điện tử (OTP)</option>
+                      <option value="USBTOKEN">USB Token</option>
+                      <option value="SERVER">Server HSM</option>
+                    </select>
+                  </div>
+                  <div className="f-item">
+                    <label>Mã OTP {signVm.checkOTP ? '*' : '(nếu có)'}</label>
+                    <input placeholder="Nhập mã OTP..." value={otpInput} onChange={e => setOtpInput(e.target.value)} />
+                  </div>
+                  <div className="f-item" style={{ flex: 1.5 }}>
+                    <label>Lý do ký</label>
+                    <input value={signingReason} onChange={e => setSigningReason(e.target.value)} />
+                  </div>
+                  <button type="button" className="btn success sm" onClick={async () => {
+                    try {
+                      const r = await api.submitCustomerSign({
+                        userToken: signVm.userToken,
+                        contractCode: signVm.contractCode,
+                        otpCode: otpInput,
+                        signType,
+                        signingReason,
+                      })
+                      flash(true, r.msg || 'Đã hoàn tất ký hợp đồng!')
+                      await loadPortal(signVm.userToken)
+                    } catch (e) { flash(false, e.message) }
+                  }}>Xác nhận Ký hợp đồng</button>
+                </div>
+              )}
+
+              {(signVm.elements || []).length > 0 && (
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Vị trí ký</th><th>Loại ký</th><th>Trang</th><th>Trạng thái</th><th>Thời gian ký</th></tr></thead>
+                    <tbody>
+                      {signVm.elements.map((el, i) => (
+                        <tr key={i} className="clickable" onClick={() => setDetailRow({ title: 'Chi tiết vị trí ký', row: el })}>
+                          <td className="mono">{el.elementId}</td>
+                          <td>{el.elementType}</td>
+                          <td>Trang {el.pageIdx}</td>
+                          <td><StatusBadge value={el.elementSignStatus === 'CONFIRMED' ? 'SIGNED' : 'PENDING'} /></td>
+                          <td>{el.timeOfSigning ? fmtDateTime(el.timeOfSigning) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
         </>
@@ -108,19 +205,18 @@ export default function ESignPortalPage() {
           </div>
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Mã HĐ</th><th>Mã Bên</th><th>OTP</th><th>Kênh</th><th>Người nhận</th><th>Trạng thái</th></tr></thead>
+              <thead><tr><th>Mã HĐ</th><th>Bên ký</th><th>Kênh</th><th>Người nhận</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {otps.map((o, i) => (
-                  <tr key={i}>
+                  <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Chi tiết phiên OTP — ${o.contractCode}`, row: o })}>
                     <td className="mono">{o.contractCode}</td>
                     <td className="mono">{o.partyCode}</td>
-                    <td className="mono"><b>{o.otpCode}</b></td>
                     <td>{o.channelType}</td>
                     <td>{o.recipient || '—'}</td>
                     <td><StatusBadge value={o.flagVerified ? 'APPROVED' : 'PENDING'} /></td>
                   </tr>
                 ))}
-                {otps.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có mã OTP.</td></tr>}
+                {otps.length === 0 && <tr><td colSpan={5} className="center muted">Chưa có phiên OTP.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -136,14 +232,14 @@ export default function ESignPortalPage() {
                 onPickRow={c => setNewNotif(p => ({ ...p, contractCode: c.code }))} />
             </div>
             <div className="f-item" style={{ flex: 1 }}>
-              <label>Nội dung thông báo ESign</label>
+              <label>Nội dung thông báo phiên ký</label>
               <input value={newNotif.message} onChange={e => setNewNotif(p => ({ ...p, message: e.target.value }))} />
             </div>
             <button type="button" className="btn sm" onClick={async () => {
               try {
                 await api.createESignNotification(newNotif)
                 setNewNotif(p => ({ ...p, message: '' }))
-                flash(true, 'Đã tạo thông báo ESign!')
+                flash(true, 'Đã tạo thông báo phiên ký!')
                 loadNotifs()
               } catch (e) { flash(false, e.message) }
             }}>+ Gửi thông báo</button>
@@ -153,20 +249,26 @@ export default function ESignPortalPage() {
               <thead><tr><th>Mã HĐ</th><th>Bên</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {notifs.map(n => (
-                  <tr key={n.id}>
+                  <tr key={n.id} className="clickable" onClick={() => setDetailRow({ title: `Thông báo phiên ký — ${n.contractCode}`, row: n })}>
                     <td className="mono">{n.contractCode}</td>
                     <td>{n.partyCode || '—'}</td>
-                    <td>{n.message}</td>
+                    <td>{n.messageText || n.message}</td>
                     <td>{fmtDateTime(n.createdAt || n.logLUDTimeUTC)}</td>
                     <td><StatusBadge value={n.isResolved ? 'APPROVED' : 'PENDING'} /></td>
-                    <td>{!n.isResolved && <button type="button" className="btn success xs" onClick={async () => { await api.resolveESignNotification(n.id); flash(true, 'Đã xử lý!'); loadNotifs() }}>Xử lý</button>}</td>
+                    <td onClick={e => e.stopPropagation()}>{!n.isResolved && <button type="button" className="btn success xs" onClick={async () => { await api.resolveESignNotification(n.id); flash(true, 'Đã xử lý!'); loadNotifs() }}>Xử lý</button>}</td>
                   </tr>
                 ))}
-                {notifs.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có thông báo ESign.</td></tr>}
+                {notifs.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có thông báo phiên ký.</td></tr>}
               </tbody>
             </table>
           </div>
         </>
+      )}
+
+      {detailRow && (
+        <DetailDrawer title={detailRow.title} onClose={() => setDetailRow(null)} footer={<button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>}>
+          <DetailFieldGrid record={detailRow.row} />
+        </DetailDrawer>
       )}
     </div>
   )

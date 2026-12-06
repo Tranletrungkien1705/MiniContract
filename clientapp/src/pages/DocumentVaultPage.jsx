@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from 'react'
 import { api, exportRowsToCsv, fmtDateTime, fmtNum } from '../api'
 import { Icon, SkeletonRows } from '../components/EnterprisePrimitives'
-import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
 
 const DEFAULT_FOLDERS = ['/', '/HopDong', '/MauHopDong', '/PhuLuc', '/ChungThuSo']
 
@@ -24,6 +24,7 @@ export default function DocumentVaultPage() {
   const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState(null)
   const [modal, setModal] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [selectedIds, setSelectedIds] = useState([])
 
   const flash = (ok, text) => {
@@ -84,7 +85,7 @@ export default function DocumentVaultPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Kho Tài liệu Hợp đồng &amp; Chứng từ (CKFinder Vault)</h1>
+            <h1 className="card-title">Kho Tài liệu Hợp đồng &amp; Chứng từ</h1>
             <div className="muted">Lưu trữ tập trung bản PDF hợp đồng, phụ lục, mẫu biểu và chứng thư số công cộng.</div>
           </div>
           <div className="row">
@@ -182,8 +183,8 @@ export default function DocumentVaultPage() {
                 <tr><td colSpan={10} className="center muted" style={{ padding: 24 }}>Không có tài liệu nào trong thư mục này.</td></tr>
               )}
               {!loading && rows.map(r => (
-                <tr key={r.id}>
-                  <td className="center">
+                <tr key={r.id} className="clickable" onClick={() => setDetail(r)}>
+                  <td className="center" onClick={e => e.stopPropagation()}>
                     <input type="checkbox" checked={selectedIds.includes(r.id)} onChange={() => togglePick(r.id)} />
                   </td>
                   <td className="mono">{r.assetCode}</td>
@@ -197,7 +198,7 @@ export default function DocumentVaultPage() {
                   <td className="right tnum">{fmtNum(Math.max(1, Math.round((r.sizeBytes || 0) / 1024)))} KB</td>
                   <td>{fmtDateTime(r.createdAt)}</td>
                   <td><StatusBadge value={r.flagPublic ? 'ACTIVE' : 'PENDING'} /></td>
-                  <td>
+                  <td onClick={e => e.stopPropagation()}>
                     <div className="row">
                       <a className="btn ghost xs" href={r.fileUrl} target="_blank" rel="noreferrer">Mở</a>
                       <button type="button" className="btn gray xs" onClick={() => setModal({ ...r })}>Sửa</button>
@@ -282,6 +283,25 @@ export default function DocumentVaultPage() {
             </label>
           </form>
         </Modal>
+      )}
+
+      {detail && (
+        <DetailDrawer
+          title={`${detail.assetCode} — ${detail.fileName}`}
+          subtitle={`Thư mục: ${detail.folderPath} · Phân loại: ${detail.refType}`}
+          onClose={() => setDetail(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetail(null)}>Đóng</button>
+              {detail.fileUrl && (
+                <a className="btn ghost sm" href={detail.fileUrl} target="_blank" rel="noreferrer">Mở tài liệu</a>
+              )}
+              <button type="button" className="btn sm" onClick={() => { const r = detail; setDetail(null); setModal({ ...r }) }}>Chỉnh sửa</button>
+            </>
+          }
+        >
+          <DetailFieldGrid record={detail} />
+        </DetailDrawer>
       )}
     </div>
   )

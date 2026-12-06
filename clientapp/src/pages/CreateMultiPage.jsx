@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, downloadCsv, fmtMoney } from '../api'
-import { Flash, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
 const emptyRow = () => ({
   contractNo: '',
@@ -16,6 +17,7 @@ const emptyRow = () => ({
 })
 
 export default function CreateMultiPage() {
+  const nav = useNavigate()
   const [f, setF] = useState({
     tContractCode: '',
     typeId: '',
@@ -32,12 +34,13 @@ export default function CreateMultiPage() {
     partyAName: 'Công ty Cổ phần HTC',
     partyATaxCode: '0100112233',
     partyAEmail: 'htc@corp.vn',
-    body: 'Hợp đồng điện tử tạo hàng loạt qua MiniContract SPA.',
+    body: 'Hợp đồng điện tử được khởi tạo hàng loạt.',
   })
   const [rows, setRows] = useState([emptyRow(), emptyRow()])
   const [pickRowIdx, setPickRowIdx] = useState(null)
   const [multiPicker, setMultiPicker] = useState(false)
   const [batchRes, setBatchRes] = useState(null)
+  const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -93,8 +96,8 @@ export default function CreateMultiPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Tạo Hợp đồng hàng loạt (CreateMulti & Batch Process)</h1>
-            <div className="muted">Chọn mẫu/loại HĐ, sinh dải số tự động, chọn nhiều đối tác từ popup & xử lý theo lô.</div>
+            <h1 className="card-title">Tạo Hợp đồng hàng loạt theo lô</h1>
+            <div className="muted">Chọn mẫu/loại HĐ, sinh dải số tự động, chọn nhiều đối tác &amp; xử lý phát hành theo lô.</div>
           </div>
           <div className="row">
             <button type="button" className="btn ghost sm" disabled={busy} onClick={genSeqNos}>Sinh dải số HĐ</button>
@@ -176,7 +179,7 @@ export default function CreateMultiPage() {
               <thead><tr><th>STT</th><th>Số HĐ</th><th>Mã HĐ</th><th>Khách hàng</th><th>Kết quả</th><th>Ghi chú</th></tr></thead>
               <tbody>
                 {(batchRes.items || []).map((it, idx) => (
-                  <tr key={idx}>
+                  <tr key={idx} className="clickable" onClick={() => setDetailRow(it)}>
                     <td>{idx + 1}</td>
                     <td className="mono">{it.contractNo || '—'}</td>
                     <td className="mono">{it.contractCode || '—'}</td>
@@ -229,6 +232,23 @@ export default function CreateMultiPage() {
             setRows(prev => [...prev.filter(x => x.customerName.trim()), ...added])
           }}
         />
+      )}
+
+      {detailRow && (
+        <DetailDrawer
+          title={`Kết quả tạo HĐ — ${detailRow.contractNo || detailRow.contractCode || 'Chi tiết'}`}
+          onClose={() => setDetailRow(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>
+              {detailRow.contractId && (
+                <button type="button" className="btn sm" onClick={() => nav(`/contracts?open=${detailRow.contractId}`)}>Mở Hợp đồng</button>
+              )}
+            </>
+          }
+        >
+          <DetailFieldGrid record={detailRow} />
+        </DetailDrawer>
       )}
     </div>
   )

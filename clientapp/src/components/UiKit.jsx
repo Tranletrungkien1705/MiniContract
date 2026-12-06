@@ -83,7 +83,7 @@ export function getPropCI(obj, key) {
 
 export const PICKER_CONFIGS = {
   contractType: {
-    title: 'Chọn Loại hợp đồng (Mst_ContractType)',
+    title: 'Chọn Loại hợp đồng',
     fetch: lookups.contractTypes,
     keyField: 'id',
     labelField: 'name',
@@ -96,7 +96,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   tempContract: {
-    title: 'Chọn Mẫu hợp đồng (Contract_TempContract)',
+    title: 'Chọn Mẫu hợp đồng',
     fetch: lookups.tempContracts,
     keyField: 'tContractCode',
     labelField: 'tContracName',
@@ -108,7 +108,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   customer: {
-    title: 'Chọn Đối tác / Khách hàng (Mst_Customer)',
+    title: 'Chọn Đối tác / Khách hàng',
     fetch: lookups.customers,
     keyField: 'customerCode',
     labelField: 'customerName',
@@ -121,7 +121,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   contract: {
-    title: 'Chọn Hợp đồng (Contract_Contract)',
+    title: 'Chọn Hợp đồng',
     fetch: lookups.contracts,
     keyField: 'contractNo',
     labelField: 'title',
@@ -134,19 +134,19 @@ export const PICKER_CONFIGS = {
     ]
   },
   sysUser: {
-    title: 'Chọn Người dùng (Sys_User)',
+    title: 'Chọn Người dùng hệ thống',
     fetch: lookups.sysUsers,
     keyField: 'userCode',
     labelField: 'userName',
     cols: [
-      { k: 'userCode', l: 'UserCode' },
+      { k: 'userCode', l: 'Mã TK' },
       { k: 'userName', l: 'Họ tên' },
       { k: 'eMail', l: 'Email' },
       { k: 'position', l: 'Chức vụ' },
     ]
   },
   orgBranch: {
-    title: 'Chọn Chi nhánh / Tổ chức (Mst_NNT)',
+    title: 'Chọn Chi nhánh / Tổ chức',
     fetch: lookups.orgBranches,
     keyField: 'mst',
     labelField: 'nntFullName',
@@ -158,7 +158,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   product: {
-    title: 'Chọn Hàng hóa / Dịch vụ (Mst_Product)',
+    title: 'Chọn Hàng hóa / Dịch vụ',
     fetch: lookups.products,
     keyField: 'productCode',
     labelField: 'productName',
@@ -170,7 +170,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   province: {
-    title: 'Chọn Tỉnh / Thành phố (Mst_Province)',
+    title: 'Chọn Tỉnh / Thành phố',
     fetch: lookups.provinces,
     keyField: 'provinceCode',
     labelField: 'provinceName',
@@ -180,7 +180,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   district: {
-    title: 'Chọn Quận / Huyện (Mst_District)',
+    title: 'Chọn Quận / Huyện',
     fetch: lookups.districts,
     keyField: 'districtCode',
     labelField: 'districtName',
@@ -191,7 +191,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   ward: {
-    title: 'Chọn Phường / Xã (Mst_Ward)',
+    title: 'Chọn Phường / Xã',
     fetch: lookups.wards,
     keyField: 'wardCode',
     labelField: 'wardName',
@@ -202,7 +202,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   area: {
-    title: 'Chọn Khu vực (Mst_Area)',
+    title: 'Chọn Khu vực',
     fetch: lookups.areas,
     keyField: 'areaCode',
     labelField: 'areaName',
@@ -212,7 +212,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   customerGroup: {
-    title: 'Chọn Nhóm khách hàng (Mst_CustomerGroup)',
+    title: 'Chọn Nhóm khách hàng',
     fetch: lookups.customerGroups,
     keyField: 'customerGrpCode',
     labelField: 'customerGrpName',
@@ -222,7 +222,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   customerSource: {
-    title: 'Chọn Nguồn khách hàng (Mst_CustomerSource)',
+    title: 'Chọn Nguồn khách hàng',
     fetch: lookups.customerSources,
     keyField: 'customerSourceCode',
     labelField: 'customerSourceName',
@@ -232,7 +232,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   govIdType: {
-    title: 'Chọn Loại giấy tờ (Mst_GovIDType)',
+    title: 'Chọn Loại giấy tờ',
     fetch: lookups.govIdTypes,
     keyField: 'govIDType',
     labelField: 'govIDTypeName',
@@ -242,7 +242,7 @@ export const PICKER_CONFIGS = {
     ]
   },
   finishedReason: {
-    title: 'Chọn Lý do kết thúc HĐ (Mst_FinishedContractReason)',
+    title: 'Chọn Lý do kết thúc hợp đồng',
     fetch: lookups.finishedReasons,
     keyField: 'contractFinishReasonCode',
     labelField: 'contractFinishReasonName',
@@ -326,7 +326,7 @@ export function PopupPickerModal({ type, multi = false, onSelect, onClose, title
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Đang tải dữ liệu thực từ API...</td></tr>}
+            {loading && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Đang tải dữ liệu...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={cfg.cols.length + 1} className="muted center" style={{ padding: 18 }}>Không có dữ liệu phù hợp.</td></tr>}
             {!loading && rows.map((row, idx) => {
               const kv = String(getPropCI(row, cfg.keyField) ?? idx)
@@ -383,6 +383,58 @@ export function PickerField({ label, type, value, onChange, onPickRow, placehold
           }}
         />
       )}
+    </div>
+  )
+}
+
+export function DetailDrawer({ title, subtitle, onClose, wide = false, footer, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="drawer-bg" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`drawer ${wide ? 'wide' : ''}`} onClick={e => e.stopPropagation()}>
+        <div className="drawer-head">
+          <div>
+            <h2 className="drawer-title">{title}</h2>
+            {subtitle && <div className="drawer-sub">{subtitle}</div>}
+          </div>
+          <button type="button" className="btn gray sm" onClick={onClose}>Đóng</button>
+        </div>
+        <div className="drawer-body">{children}</div>
+        {footer && <div className="drawer-foot">{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+const SKIP_DETAIL_KEYS = new Set(['orgId', 'orgID', 'networkID', 'codeGuid', 'passwordHash'])
+
+export function DetailFieldGrid({ record, labels = {} }) {
+  if (!record || typeof record !== 'object') return null
+  const entries = Object.entries(record).filter(([k, v]) => {
+    if (SKIP_DETAIL_KEYS.has(k)) return false
+    if (v !== null && typeof v === 'object') return false
+    return true
+  })
+  return (
+    <div className="dl">
+      {entries.map(([k, v]) => {
+        const label = labels[k] || k
+        let content = v === null || v === undefined || v === '' ? '—' : String(v)
+        if (typeof v === 'boolean' || k.toLowerCase().includes('status') || k.toLowerCase() === 'flagactive') {
+          content = <StatusBadge value={v} />
+        }
+        return (
+          <div className="dl-item" key={k}>
+            <span className="k">{label}</span>
+            <span className="v">{content}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }

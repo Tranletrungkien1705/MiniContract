@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, buildQs, downloadCsv, exportRowsToCsv, extractList, reqData } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
-import { Flash, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, PickerField, StatusBadge } from '../components/UiKit'
 
 function detectRptPicker(name = '') {
   const n = name.toLowerCase()
@@ -11,12 +12,14 @@ function detectRptPicker(name = '') {
 }
 
 export default function ReportsHubPage() {
+  const nav = useNavigate()
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState(REPORTS_CATALOG[0]?.id || '')
   const [filters, setFilters] = useState({})
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
+  const [detailRow, setDetailRow] = useState(null)
 
   const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -72,7 +75,7 @@ export default function ReportsHubPage() {
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 16, alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
       <div className="card" style={{ padding: 12, position: 'sticky', top: 68, maxHeight: 'calc(100vh - 90px)', display: 'flex', flexDirection: 'column' }}>
         <h3 className="card-title" style={{ marginBottom: 8 }}>Trung tâm Báo cáo ({filteredList.length})</h3>
         <input
@@ -101,13 +104,13 @@ export default function ReportsHubPage() {
         </div>
       </div>
 
-      <div>
+      <div style={{ minWidth: 0 }}>
         {active && (
           <div className="card">
             <div className="card-header">
               <div>
-                <h1 className="card-title">{active.title} <span className="pill">{active.code}</span></h1>
-                <div className="muted">API: <span className="mono">/api/v1{active.path}</span></div>
+                <h1 className="card-title">{active.title}</h1>
+                <div className="muted">Mã báo cáo: <span className="mono">{active.code}</span> · Nhấp vào dòng dữ liệu để xem chi tiết</div>
               </div>
               <div className="row">
                 <button type="button" className="btn sm" onClick={() => runReport(active, filters)}>Chạy báo cáo</button>
@@ -172,7 +175,7 @@ export default function ReportsHubPage() {
                     </td></tr>
                   )}
                   {rows.slice(0, 100).map((r, i) => (
-                    <tr key={i}>
+                    <tr key={i} className="clickable" onClick={() => setDetailRow(r)}>
                       {cols.map(c => {
                         const v = r[c]
                         if (typeof v === 'boolean' || c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive') {
@@ -188,6 +191,26 @@ export default function ReportsHubPage() {
           </div>
         )}
       </div>
+
+      {detailRow && (
+        <DetailDrawer
+          title={`Chi tiết dòng dữ liệu — ${active?.title || 'Báo cáo'}`}
+          subtitle={`Mã báo cáo: ${active?.code || ''}`}
+          onClose={() => setDetailRow(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>
+              {active?.id === 'rpt-contracts' && detailRow.id && (
+                <button type="button" className="btn sm" onClick={() => nav(`/contracts?open=${detailRow.id}`)}>
+                  Mở Hợp đồng
+                </button>
+              )}
+            </>
+          }
+        >
+          <DetailFieldGrid record={detailRow} />
+        </DetailDrawer>
+      )}
     </div>
   )
 }

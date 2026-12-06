@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api, fmtDate, fmtMoney } from '../api'
-import { Flash, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, Flash, StatusBadge } from '../components/UiKit'
 
 export default function SignMultiPage() {
+  const nav = useNavigate()
   const [rows, setRows] = useState([])
   const [sel, setSel] = useState({})
   const [signType, setSignType] = useState('USBTOKEN')
   const [reason, setReason] = useState('Ký duyệt hợp đồng điện tử theo lô')
   const [res, setRes] = useState(null)
+  const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -34,20 +37,24 @@ export default function SignMultiPage() {
     setBusy(true)
     try {
       const r = await fn()
-      setRes(r)
+      setRes({ label, ...r })
       flash(true, `${label}: đã xử lý ${selectedIds.length} hợp đồng.`)
       await load()
     } catch (e) { flash(false, e.message) }
     finally { setBusy(false) }
   }
 
+  const resultItems = res?.items || res?.results || []
+  const okCount = res?.successContract ?? res?.successCount ?? resultItems.filter(x => x.ok || x.success).length
+  const failCount = res?.failedContract ?? res?.failedCount ?? Math.max(0, resultItems.length - okCount)
+
   return (
     <div>
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Ký & Gửi nhiều Hợp đồng (SignMulti / ESignMulti / SendMulti)</h1>
-            <div className="muted">Chọn nhiều hợp đồng để gửi ký, ký số USBToken, Server CA hoặc Remote CA theo lô.</div>
+            <h1 className="card-title">Ký số &amp; Gửi ký nhiều Hợp đồng theo lô</h1>
+            <div className="muted">Chọn nhiều hợp đồng để gửi ký, ký số USB Token, Server HSM hoặc Remote CA cùng lúc.</div>
           </div>
           <div className="row">
             <button type="button" className="btn ghost sm" onClick={load}>Làm mới</button>
@@ -60,9 +67,9 @@ export default function SignMultiPage() {
           <div className="f-item">
             <label>Phương thức ký lô</label>
             <select value={signType} onChange={e => setSignType(e.target.value)}>
-              <option value="USBTOKEN">USBTOKEN</option>
-              <option value="SERVER">SERVER CA</option>
-              <option value="REMOTE">REMOTE CA</option>
+              <option value="USBTOKEN">USB Token</option>
+              <option value="SERVER">Server HSM / CA</option>
+              <option value="REMOTE">Remote CA</option>
             </select>
           </div>
           <div className="f-item" style={{ flex: 1 }}>
@@ -78,12 +85,12 @@ export default function SignMultiPage() {
             Ký lô ({selectedIds.length})
           </button>
           <button type="button" className="btn success sm" disabled={busy}
-            onClick={() => execBatch(() => api.esignMulti({ contractIds: selectedIds, signType, signingReason: reason }), 'ESign USB lô')}>
-            ESign USB Lô
+            onClick={() => execBatch(() => api.esignMulti({ contractIds: selectedIds, signType, signingReason: reason }), 'Ký số USB lô')}>
+            Ký số USB Lô
           </button>
           <button type="button" className="btn warning sm" disabled={busy}
-            onClick={() => execBatch(() => api.esignMultiRemote({ contractIds: selectedIds, signType: 'REMOTE', signingReason: reason }), 'ESign Remote lô')}>
-            ESign Remote Lô
+            onClick={() => execBatch(() => api.esignMultiRemote({ contractIds: selectedIds, signType: 'REMOTE', signingReason: reason }), 'Ký số Remote lô')}>
+            Ký số Remote Lô
           </button>
         </div>
 
@@ -103,7 +110,7 @@ export default function SignMultiPage() {
             </thead>
             <tbody>
               {rows.map(c => (
-                <tr key={c.id} className="clickable" onClick={() => setSel(p => ({ ...p, [c.id]: !p[c.id] }))}>
+                <tr key={c.id} className="clickable" onClick={() => setDetailRow(c)}>
                   <td className="center" onClick={e => e.stopPropagation()}>
                     <input type="checkbox" checked={Boolean(sel[c.id])} onChange={e => setSel(p => ({ ...p, [c.id]: e.target.checked }))} />
                   </td>
@@ -124,11 +131,95 @@ export default function SignMultiPage() {
 
       {res && (
         <div className="card">
-          <h2 className="card-title">Kết quả xử lý hàng loạt</h2>
-          <pre style={{ background: '#f8fafc', padding: 12, borderRadius: 6, overflow: 'auto', fontSize: 12 }}>
-            {JSON.stringify(res, null, 2)}
-          </pre>
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">Kết quả xử lý hàng loạt · {res.label || 'Lô ký số'}</h2>
+              <div className="muted">
+                {res.batchGuid ? <>Mã lô: <span className="mono">{res.batchGuid}</span> · </> : null}
+                Thành công: <b>{okCount}</b> · Thất bại: <b>{failCount}</b>
+              </div>
+            </div>
+            <div className="row">
+              <span className="badge success">Thành công: {okCount}</span>
+              {failCount > 0 && <span className="badge danger">Lỗi: {failCount}</span>}
+            </div>
+          </div>
+
+          {resultItems.length > 0 ? (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>STT</th>
+                    <th>ID / Mã HĐ</th>
+                    <th>Số HĐ</th>
+                    <th>Kết quả</th>
+                    <th>Chi tiết xử lý</th>
+                    <th>Mở hồ sơ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {resultItems.map((it, idx) => {
+                    const isOk = Boolean(it.ok ?? it.success ?? it.message === 'OK')
+                    const cid = it.contractId ?? it.id
+                    return (
+                      <tr key={idx} className="clickable" onClick={() => cid && nav(`/contracts?open=${cid}`)}>
+                        <td>{idx + 1}</td>
+                        <td className="mono">{it.contractCode || it.code || (cid ? `#${cid}` : '—')}</td>
+                        <td className="mono">{it.contractNo || '—'}</td>
+                        <td><StatusBadge value={isOk ? 'APPROVED' : 'CANCELED'} /></td>
+                        <td>{it.message || it.errorDetail || (isOk ? 'Đã xử lý thành công' : 'Không thành công')}</td>
+                        <td onClick={e => e.stopPropagation()}>
+                          {cid ? (
+                            <button type="button" className="btn ghost xs" onClick={() => nav(`/contracts?open=${cid}`)}>Xem chi tiết</button>
+                          ) : '—'}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="dl" style={{ marginBottom: 0 }}>
+              <div className="dl-item"><span className="k">Thông điệp</span><span className="v">{res.msg || res.message || 'Đã hoàn tất xử lý lô'}</span></div>
+              <div className="dl-item"><span className="k">Tổng xử lý</span><span className="v">{res.total ?? selectedIds.length} hợp đồng</span></div>
+              <div className="dl-item"><span className="k">Thành công</span><span className="v">{okCount}</span></div>
+            </div>
+          )}
         </div>
+      )}
+
+      {detailRow && (
+        <DetailDrawer
+          title={`${detailRow.code} — ${detailRow.title}`}
+          subtitle={`Số HĐ: ${detailRow.contractNo || 'Chưa cấp số'} · Ký ${detailRow.signed}/${detailRow.parties} bên`}
+          onClose={() => setDetailRow(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>
+              <button type="button" className="btn ghost sm" onClick={() => {
+                setSel(p => ({ ...p, [detailRow.id]: !p[detailRow.id] }))
+                setDetailRow(null)
+              }}>
+                {sel[detailRow.id] ? 'Bỏ chọn khỏi lô' : 'Chọn vào lô ký'}
+              </button>
+              <button type="button" className="btn sm" onClick={() => nav(`/contracts?open=${detailRow.id}`)}>
+                Mở chi tiết &amp; Ký ngay
+              </button>
+            </>
+          }
+        >
+          <div className="dl">
+            <div className="dl-item"><span className="k">Mã hợp đồng</span><span className="v mono">{detailRow.code}</span></div>
+            <div className="dl-item"><span className="k">Số hợp đồng</span><span className="v mono">{detailRow.contractNo || '—'}</span></div>
+            <div className="dl-item"><span className="k">Giá trị</span><span className="v">{fmtMoney(detailRow.value, detailRow.currencyCode)}</span></div>
+            <div className="dl-item"><span className="k">Tiến độ ký</span><span className="v">{detailRow.signed}/{detailRow.parties} bên</span></div>
+            <div className="dl-item"><span className="k">Phương thức ký</span><span className="v">{detailRow.signType || 'USBTOKEN'}</span></div>
+            <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={detailRow.status} /></span></div>
+            <div className="dl-item"><span className="k">Ngày tạo</span><span className="v">{fmtDate(detailRow.createdAt)}</span></div>
+          </div>
+        </DetailDrawer>
       )}
     </div>
   )

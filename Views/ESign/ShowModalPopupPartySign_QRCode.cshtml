@@ -1,25 +1,24 @@
 @model PartyOtpModalVm
 @{
-    ViewData["Title"] = "Xác thực OTP & QR Ký đối tác (ShowModalPopupPartySign_QRCode)";
+    ViewData["Title"] = "Xác thực OTP & Mã QR Ký đối tác";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h1 class="h4 fw-bold mb-1">
-            Xác thực OTP &amp; Mã QR ký đối tác
-            <small class="text-muted fw-normal fs-6">(port 1:1 ShowModalPopupPartySign_QRCode.cshtml — Contract_ContractVerifyOtp)</small>
+            Xác thực OTP &amp; Mã QR Ký đối tác
         </h1>
-        <div class="small text-muted">Hợp đồng: <code>@Model.ContractCode</code> · Người ký: <code>@Model.UserCodeSign</code></div>
+        <div class="small text-muted">Hợp đồng: <code>@Model.ContractCode</code> · Người ký: <strong>@Model.UserCodeSign</strong></div>
     </div>
-    <a href="/ESign/CustomerSign?contractCode=@Model.ContractCode" class="btn btn-sm btn-outline-primary">Mở cổng CustomerSign</a>
+    <a href="/ESign/CustomerSign?contractCode=@Uri.EscapeDataString(Model.ContractCode)" class="btn btn-sm btn-outline-primary">Mở cổng Ký Đối tác</a>
 </div>
 
 <div class="row g-3">
     <div class="col-md-5">
         <div class="card mb-3">
-            <div class="card-header bg-light fw-semibold small">Phát hành OTP / QR mới</div>
+            <div class="card-header bg-light fw-semibold small">Phát hành mã OTP / QR mới</div>
             <div class="card-body">
-                <p class="small text-muted mb-2">Mã OTP được gửi về tin nhắn SMS hoặc email của bạn (hiệu lực 2 phút).</p>
+                <p class="small text-muted mb-2">Mã OTP được gửi về tin nhắn SMS, Zalo hoặc email của người ký (hiệu lực 2 phút).</p>
                 <form method="post" action="/ESign/ShowModalPopupPartySign_QRCode" class="row g-2">
                     @Html.AntiForgeryToken()
                     <div class="col-12">
@@ -32,19 +31,19 @@
                         </select>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small fw-semibold">Người ký (UserCodeSign)</label>
+                        <label class="form-label small fw-semibold">Người thực hiện ký</label>
                         <input type="text" name="UserCodeSign" value="@Model.UserCodeSign" class="form-control form-control-sm" />
                     </div>
                     <div class="col-md-6">
                         <label class="form-label small fw-semibold">Kênh gửi</label>
                         <select name="ChannelType" class="form-select form-select-sm">
-                            <option value="EMAIL">EMAIL</option>
-                            <option value="SMS">SMS</option>
-                            <option value="ZALO">ZALO</option>
+                            <option value="EMAIL">Email</option>
+                            <option value="SMS">Tin nhắn SMS</option>
+                            <option value="ZALO">Zalo</option>
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Người nhận</label>
+                        <label class="form-label small fw-semibold">Địa chỉ nhận</label>
                         <input type="text" name="Recipient" value="@Model.UserCodeSign" class="form-control form-control-sm" />
                     </div>
                     <div class="col-12 mt-2">
@@ -62,8 +61,8 @@
                     <input type="hidden" name="contractCode" value="@Model.ContractCode" />
                     <input type="hidden" name="userCodeSign" value="@Model.UserCodeSign" />
                     <div class="col-12">
-                        <label class="form-label small fw-semibold">Mã OTP / QRCode *</label>
-                        <input type="text" name="otpCode" value="@Model.ActiveOtp?.OtpCode" class="form-control form-control-sm font-monospace" required />
+                        <label class="form-label small fw-semibold">Mã OTP / Mã QR <span class="text-danger">*</span></label>
+                        <input type="text" name="otpCode" autocomplete="one-time-code" placeholder="Nhập mã OTP đã nhận qua email/SMS" class="form-control form-control-sm font-monospace" required />
                     </div>
                     <div class="col-12 mt-2">
                         <button type="submit" id="btnSignClientOTP" class="btn btn-sm btn-success w-100"><i class="bi bi-shield-check me-1"></i>Ký điện tử (Xác thực OTP)</button>
@@ -75,37 +74,33 @@
 
     <div class="col-md-7">
         <div class="card">
-            <div class="card-header bg-light fw-semibold small">Danh sách OTP đã phát hành (@Model.Otps.Count)</div>
+            <div class="card-header bg-light fw-semibold small">Lịch sử phiên OTP đã phát hành (@Model.Otps.Count)</div>
             <div class="card-body p-0">
                 <table class="table table-sm table-bordered table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>OtpID</th>
-                            <th>OtpCode</th>
-                            <th>ContractCode</th>
-                            <th>UserCodeSign</th>
-                            <th>Kênh</th>
-                            <th>QRCodePayload</th>
-                            <th>Hiệu lực</th>
+                            <th>Mã phiên</th>
+                            <th>Mã hợp đồng</th>
+                            <th>Người ký</th>
+                            <th>Kênh gửi</th>
+                            <th>Trạng thái</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (Model.Otps.Count == 0)
                         {
-                            <tr><td colspan="7" class="text-center text-muted py-4">Chưa có mã OTP nào.</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted py-4">Chưa có phiên OTP nào.</td></tr>
                         }
                         else
                         {
                             foreach (var o in Model.Otps)
                             {
                                 <tr>
-                                    <td class="text-center">@o.OtpID</td>
-                                    <td class="font-monospace fw-bold">@o.OtpCode</td>
+                                    <td class="text-center font-monospace">#@o.OtpID</td>
                                     <td class="font-monospace small">@o.ContractCode</td>
                                     <td class="small">@o.UserCodeSign</td>
                                     <td class="small">@o.ChannelType</td>
-                                    <td class="font-monospace small text-muted">@o.QRCodePayload</td>
-                                    <td><span class="badge @(o.FlagActive ? "bg-success" : "bg-secondary")">@(o.FlagActive ? "Active" : "Used/Closed")</span></td>
+                                    <td><span class="badge @(o.FlagActive ? "bg-success" : "bg-secondary")">@(o.FlagActive ? "Đang hiệu lực" : "Đã sử dụng")</span></td>
                                 </tr>
                             }
                         }

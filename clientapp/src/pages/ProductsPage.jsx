@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv, fmtMoney } from '../api'
-import { Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 export default function ProductsPage() {
   const [rows, setRows] = useState([])
@@ -10,6 +10,7 @@ export default function ProductsPage() {
   const [lookups, setLookups] = useState(null)
   const [modal, setModal] = useState(null)
   const [bomModal, setBomModal] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -67,8 +68,8 @@ export default function ProductsPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">Quản lý Hàng hóa & Thành phần BOM (Mst_Product)</h1>
-          <div className="muted">Quản lý danh mục hàng hóa/dịch vụ, đơn giá, thuế VAT & cấu trúc BOM đa dòng.</div>
+          <h1 className="card-title">Quản lý Hàng hóa &amp; Định mức Thành phần</h1>
+          <div className="muted">Quản lý danh mục hàng hóa/dịch vụ, đơn giá, thuế VAT &amp; cấu trúc định mức đa dòng.</div>
         </div>
         <div className="row">
           <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Product/Export', { keyword: kw })}>Xuất CSV</button>
@@ -94,7 +95,7 @@ export default function ProductsPage() {
           <thead><tr><th>Mã HH</th><th>Tên hàng hóa</th><th>Loại</th><th>Nhóm</th><th>ĐVT</th><th className="right">Giá bán</th><th>VAT</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {rows.map(p => (
-              <tr key={p.id}>
+              <tr key={p.id} className="clickable" onClick={() => setDetail(p)}>
                 <td className="mono">{p.productCodeUser || p.productCode}</td>
                 <td><b>{p.productName}</b></td>
                 <td>{p.productTypeName || p.productType}</td>
@@ -103,7 +104,7 @@ export default function ProductsPage() {
                 <td className="right">{fmtMoney(p.upSell)}</td>
                 <td>{p.vatRateCode || '—'}%</td>
                 <td><StatusBadge value={p.flagActive} /></td>
-                <td>
+                <td onClick={e => e.stopPropagation()}>
                   <div className="row">
                     <button type="button" className="btn ghost xs" onClick={() => setModal({ ...p })}>Sửa</button>
                     <button type="button" className="btn ghost xs" onClick={() => openBom(p)}>BOM</button>
@@ -159,6 +160,23 @@ export default function ProductsPage() {
             </table>
           </div>
         </Modal>
+      )}
+
+      {detail && (
+        <DetailDrawer
+          title={`${detail.productCodeUser || detail.productCode} — ${detail.productName}`}
+          subtitle={`ĐVT: ${detail.unitCode || '—'} · Giá bán: ${fmtMoney(detail.upSell)}`}
+          onClose={() => setDetail(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetail(null)}>Đóng</button>
+              <button type="button" className="btn ghost sm" onClick={() => { const p = detail; setDetail(null); openBom(p) }}>Xem BOM</button>
+              <button type="button" className="btn sm" onClick={() => { const p = detail; setDetail(null); setModal({ ...p }) }}>Chỉnh sửa</button>
+            </>
+          }
+        >
+          <DetailFieldGrid record={detail} />
+        </DetailDrawer>
       )}
     </div>
   )

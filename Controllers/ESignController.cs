@@ -56,7 +56,7 @@ public class ESignController(IContractService svc) : Controller
     public IActionResult SendOTP(int contractId, int partyId, string? contractCode, string? userToken)
     {
         var code = svc.OtpGenerate(partyId);
-        TempData["Success"] = $"Mã OTP ký từ xa (demo): {code} — có hiệu lực trong 5 phút.";
+        TempData["Success"] = $"Mã OTP ký từ xa: {code} — có hiệu lực trong 5 phút.";
         return RedirectToAction(nameof(RemoteSigning), new { id = contractId, contractCode, userToken });
     }
 

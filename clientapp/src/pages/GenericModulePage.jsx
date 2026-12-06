@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, downloadCsv, exportRowsToCsv } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
-import { Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 
 function detectPickerType(fieldName = '') {
   const n = fieldName.toLowerCase()
@@ -30,11 +30,12 @@ export default function GenericModulePage() {
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [editModal, setEditModal] = useState(null)
+  const [detailRow, setDetailRow] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
   useEffect(() => {
-    setPage(0); setFilters({}); setMsg(null); setEditModal(null)
+    setPage(0); setFilters({}); setMsg(null); setEditModal(null); setDetailRow(null)
   }, [mod?.id])
 
   const load = async (p = page, f = filters) => {
@@ -103,8 +104,8 @@ export default function GenericModulePage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">{mod.title} <span className="pill">{mod.code}</span></h1>
-          <div className="muted">API: <span className="mono">/api/v1{mod.path}</span> · Nhóm: {mod.group}</div>
+          <h1 className="card-title">{mod.title}</h1>
+          <div className="muted">Nhóm danh mục: {mod.group} · Nhấp vào từng dòng để xem chi tiết</div>
         </div>
         <div className="row">
           {mod.hasExport && <button type="button" className="btn ghost sm" onClick={doExport}>Xuất CSV</button>}
@@ -169,7 +170,7 @@ export default function GenericModulePage() {
             {loading && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
             {!loading && rows.map((row, idx) => (
-              <tr key={getRowKey(row) + '_' + idx}>
+              <tr key={getRowKey(row) + '_' + idx} className="clickable" onClick={() => setDetailRow(row)}>
                 {cols.map(c => {
                   const val = row[c]
                   if (typeof val === 'boolean' || c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive') {
@@ -178,8 +179,9 @@ export default function GenericModulePage() {
                   return <td key={c} className={c.toLowerCase().endsWith('code') || c.toLowerCase().endsWith('no') ? 'mono' : ''}>{val === null || val === undefined || val === '' ? '—' : String(val)}</td>
                 })}
                 {(mod.canEdit || mod.canDelete || (mod.actions && mod.actions.length > 0)) && (
-                  <td>
+                  <td onClick={e => e.stopPropagation()}>
                     <div className="row">
+                      <button type="button" className="btn ghost xs" onClick={() => setDetailRow(row)}>Chi tiết</button>
                       {mod.canEdit && (
                         <button type="button" className="btn ghost xs" onClick={() => setEditModal({ mode: 'edit', row, key: getRowKey(row) })}>Sửa</button>
                       )}
@@ -208,6 +210,38 @@ export default function GenericModulePage() {
           onClose={() => setEditModal(null)}
           onSaved={(text) => { setEditModal(null); flash(true, text); load(page, filters) }}
         />
+      )}
+
+      {detailRow && (
+        <DetailDrawer
+          title={`Chi tiết ${mod.title} — ${getRowKey(detailRow) || '#'}`}
+          subtitle={mod.group}
+          onClose={() => setDetailRow(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>
+              {(mod.actions || []).map(act => (
+                <button key={act.code} type="button" className={`btn ${act.cls || 'success'} sm`} onClick={() => { doAction(detailRow, act); setDetailRow(null) }}>
+                  {act.label}
+                </button>
+              ))}
+              {mod.canEdit && (
+                <button type="button" className="btn sm" onClick={() => {
+                  const r = detailRow
+                  setDetailRow(null)
+                  setEditModal({ mode: 'edit', row: r, key: getRowKey(r) })
+                }}>
+                  Chỉnh sửa
+                </button>
+              )}
+            </>
+          }
+        >
+          <DetailFieldGrid
+            record={detailRow}
+            labels={Object.fromEntries((mod.fields || []).map(f => [f.name, f.label]))}
+          />
+        </DetailDrawer>
       )}
     </div>
   )

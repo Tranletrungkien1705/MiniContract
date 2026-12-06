@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, fmtDate, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
-import { StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, StatusBadge } from '../components/UiKit'
 
 /**
  * Trang Tổng quan điều hành hợp đồng điện tử.
@@ -21,6 +21,7 @@ export default function DashboardPage() {
   const [counts, setCounts] = useState(null)
   const [recent, setRecent] = useState([])
   const [chartMode, setChartMode] = useState('type')
+  const [licenseDetail, setLicenseDetail] = useState(null)
   const [err, setErr] = useState('')
 
   /** Tải toàn bộ số liệu tổng quan, phân tích biểu đồ và danh sách chờ ký */
@@ -181,7 +182,7 @@ export default function DashboardPage() {
               <thead><tr><th>MST</th><th>Gói dịch vụ</th><th className="right">Cấp</th><th className="right">Đã dùng</th><th className="right">Còn lại</th></tr></thead>
               <tbody>
                 {licenses.map((l, i) => (
-                  <tr key={i}>
+                  <tr key={i} className="clickable" onClick={() => setLicenseDetail(l)}>
                     <td className="mono">{l.mst}</td>
                     <td>{l.licensePackage || 'Enterprise'}</td>
                     <td className="right tnum">{fmtNum(l.totalQty)}</td>
@@ -224,6 +225,21 @@ export default function DashboardPage() {
           </table>
         </div>
       </div>
+
+      {licenseDetail && (
+        <DetailDrawer
+          title={`Chi tiết Hạn mức License — ${licenseDetail.mst}`}
+          onClose={() => setLicenseDetail(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setLicenseDetail(null)}>Đóng</button>
+              <button type="button" className="btn sm" onClick={() => { setLicenseDetail(null); nav('/system-ops') }}>Quản lý License</button>
+            </>
+          }
+        >
+          <DetailFieldGrid record={licenseDetail} />
+        </DetailDrawer>
+      )}
     </div>
   )
 }

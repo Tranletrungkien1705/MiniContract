@@ -4,7 +4,6 @@
    - Clean Light White Collapsible Left Sub-Sidebar (236px) showing ONLY active module items
    - Spacious Crisp Workspace (#f6f8fb) + Executive Cards, SVG Charts, Workflow Stepper
    ============================================================================ */
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
   --brand: #4338ca;
@@ -187,7 +186,7 @@ body {
 .kpi-sub, .kpi .s { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .delta-up { color: var(--ok); background: var(--ok-bg); padding: 1px 6px; border-radius: 99px; font-weight: 700; font-size: 11px; }
 .delta-down { color: var(--err); background: var(--err-bg); padding: 1px 6px; border-radius: 99px; font-weight: 700; font-size: 11px; }
-.charts-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; margin-bottom: 18px; }
+.charts-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; margin-bottom: 18px; }
 @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 8px; border: 1px solid transparent; background: var(--brand); color: #fff; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .14s; white-space: nowrap; text-decoration: none; }
@@ -288,6 +287,28 @@ tbody tr.clickable { cursor: pointer; }
 
 .legal-print-sheet { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 34px; box-shadow: var(--shadow-sm); color: #0f172a; line-height: 1.65; }
 .legal-print-header { text-align: center; border-bottom: 2px solid var(--brand); padding-bottom: 14px; margin-bottom: 18px; }
+
+/* ── Slide-Over Detail Drawer & Signed Certificate ─────────────────────── */
+.drawer-bg { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42); backdrop-filter: blur(2px); display: flex; justify-content: flex-end; z-index: 70; }
+.drawer { width: min(640px, 100vw); height: 100%; background: #fff; box-shadow: -12px 0 36px rgba(15, 23, 42, 0.18); display: flex; flex-direction: column; border-left: 1px solid var(--border); animation: drawerIn .16s ease-out; }
+.drawer.wide { width: min(820px, 100vw); }
+@keyframes drawerIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.drawer-head { padding: 16px 20px; border-bottom: 1px solid var(--border); background: #fafbfd; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.drawer-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.drawer-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+.drawer-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
+.drawer-foot { padding: 13px 20px; border-top: 1px solid var(--border); background: #fafbfd; display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+.cert-card {
+  background: linear-gradient(135deg, #f0fdf4 0%, #eef2ff 100%);
+  border: 1.5px solid #a7f3d0;
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.cert-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.cert-seal { display: inline-flex; align-items: center; gap: 10px; }
+.lock-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; font-size: 11.5px; font-weight: 600; }
 
 .skel { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }

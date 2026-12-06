@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api, downloadCsv } from '../api'
-import { Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
 
 export default function OrgAndUsersPage() {
   const [rows, setRows] = useState([])
@@ -9,6 +9,7 @@ export default function OrgAndUsersPage() {
   const [kw, setKw] = useState('')
   const [modal, setModal] = useState(null)
   const [signModal, setSignModal] = useState(null)
+  const [detail, setDetail] = useState(null)
   const [newOrgName, setNewOrgName] = useState('')
   const [msg, setMsg] = useState(null)
 
@@ -45,8 +46,8 @@ export default function OrgAndUsersPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Chi nhánh, Tổ chức & Cấu hình Chữ ký số (Mst_NNT / Mst_OrgSignConfig)</h1>
-            <div className="muted">Quản lý đơn vị phát hành hợp đồng, chứng thư số USBToken / Server CA / Remote CA.</div>
+            <h1 className="card-title">Chi nhánh, Tổ chức &amp; Cấu hình Chữ ký số</h1>
+            <div className="muted">Quản lý đơn vị phát hành hợp đồng, chứng thư số USB Token / Server CA / Remote CA.</div>
           </div>
           <div className="row">
             <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Org/Export', { name: kw })}>Xuất CSV</button>
@@ -85,7 +86,7 @@ export default function OrgAndUsersPage() {
             <thead><tr><th>MST</th><th>Tên đơn vị / Chi nhánh</th><th>Người đại diện</th><th>Email</th><th>Kiểu CKS</th><th>Số cấu hình CKS</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
             <tbody>
               {rows.map(b => (
-                <tr key={b.id}>
+                <tr key={b.id} className="clickable" onClick={() => setDetail(b)}>
                   <td className="mono">{b.mst}</td>
                   <td><b>{b.nntFullName}</b></td>
                   <td>{b.presentBy || b.contactName || '—'}</td>
@@ -93,7 +94,7 @@ export default function OrgAndUsersPage() {
                   <td><span className="pill">{b.signType || 'USBTOKEN'}</span></td>
                   <td className="center">{b.signConfigs?.length || 0}</td>
                   <td><StatusBadge value={b.flagActive} /></td>
-                  <td>
+                  <td onClick={e => e.stopPropagation()}>
                     <div className="row">
                       <button type="button" className="btn ghost xs" onClick={() => setModal({ ...b })}>Sửa</button>
                       <button type="button" className="btn ghost xs" onClick={() => setSignModal({ branchId: b.id, signType: b.signType || 'USBTOKEN', caNumber: '', caOrg: '', flagActive: true })}>+ CKS</button>
@@ -145,6 +146,38 @@ export default function OrgAndUsersPage() {
             <div><label>Remote Agreement UUID</label><input value={signModal.remoteSignAgreementUUID || ''} onChange={e => setSignModal(p => ({ ...p, remoteSignAgreementUUID: e.target.value }))} /></div>
           </form>
         </Modal>
+      )}
+
+      {detail && (
+        <DetailDrawer
+          title={`${detail.mst} — ${detail.nntFullName}`}
+          subtitle={`Phương thức CKS mặc định: ${detail.signType || 'USBTOKEN'}`}
+          onClose={() => setDetail(null)}
+          footer={
+            <>
+              <button type="button" className="btn gray sm" onClick={() => setDetail(null)}>Đóng</button>
+              <button type="button" className="btn ghost sm" onClick={() => { const b = detail; setDetail(null); setSignModal({ branchId: b.id, signType: b.signType || 'USBTOKEN', caNumber: '', caOrg: '', flagActive: true }) }}>+ Thêm CKS</button>
+              <button type="button" className="btn sm" onClick={() => { const b = detail; setDetail(null); setModal({ ...b }) }}>Chỉnh sửa</button>
+            </>
+          }
+        >
+          <DetailFieldGrid record={detail} />
+          {(detail.signConfigs || []).length > 0 && (
+            <>
+              <div className="section-h">Cấu hình Chữ ký số ({detail.signConfigs.length})</div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Loại</th><th>Serial CA</th><th>Tổ chức cấp</th><th>Trạng thái</th></tr></thead>
+                  <tbody>
+                    {detail.signConfigs.map((sc, i) => (
+                      <tr key={i}><td>{sc.signType}</td><td className="mono">{sc.caNumber || '—'}</td><td>{sc.caOrg || '—'}</td><td><StatusBadge value={sc.flagActive} /></td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </DetailDrawer>
       )}
     </div>
   )

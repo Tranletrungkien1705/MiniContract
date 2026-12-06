@@ -3,7 +3,7 @@
  * thanh tiến trình WorkflowStepper và bản xem trước in hợp đồng pháp lý.
  */
 import React, { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, downloadCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
@@ -87,8 +87,8 @@ export default function ContractsPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">Quản lý Hợp đồng điện tử (QContract)</h1>
-          <div className="muted">Lập hợp đồng đa dòng · Popup chọn Mẫu/Loại/Đối tác · Gửi ký & Ký số CKS / OTP / Remote.</div>
+          <h1 className="card-title">Quản lý Hợp đồng Điện tử</h1>
+          <div className="muted">Lập hợp đồng từ mẫu chuẩn · Chọn đối tác · Gửi ký &amp; Ký số CKS / OTP / Remote.</div>
         </div>
         <div className="row">
           <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Contract/Export', { q: filters.q, contractNo: filters.contractNo, status: filters.status })}>
@@ -398,17 +398,17 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
     >
       {err && <Flash msg={{ ok: false, text: err }} onClose={() => setErr('')} />}
 
-      <div className="section-h" style={{ marginTop: 0 }}>1. Thông tin chung & Chọn Mẫu / Loại hợp đồng</div>
+      <div className="section-h" style={{ marginTop: 0 }}>1. Thông tin chung &amp; Chọn Mẫu / Loại hợp đồng</div>
       <div className="form-grid">
-        <PickerField label="Mẫu hợp đồng (TempContract)" type="tempContract" value={f.tContractCode}
+        <PickerField label="Mẫu hợp đồng" type="tempContract" value={f.tContractCode}
           onChange={v => up('tContractCode', v)} onPickRow={onPickTemplate} />
-        <PickerField label="Loại hợp đồng (Mst_ContractType)" type="contractType" value={f.typeId}
+        <PickerField label="Loại hợp đồng" type="contractType" value={f.typeId}
           onChange={v => up('typeId', v)} onPickRow={onPickType} />
         <div>
           <label>Số hợp đồng</label>
           <div className="picker-box">
             <input value={f.contractNo} onChange={e => up('contractNo', e.target.value)} placeholder="Tự sinh hoặc nhập..." />
-            <button type="button" className="btn gray sm" onClick={checkDupNo}>Check</button>
+            <button type="button" className="btn gray sm" onClick={checkDupNo}>Kiểm tra</button>
           </div>
           {noStatus && <div style={{ fontSize: 11.5, marginTop: 2, color: noStatus.ok ? 'var(--success)' : 'var(--danger)' }}>{noStatus.text}</div>}
         </div>
@@ -594,7 +594,7 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
       )}
 
       {vaultOpen && (
-        <Modal title="Chọn tệp từ Kho tài liệu (CKFinder)" size="wide" top onClose={() => setVaultOpen(false)}>
+        <Modal title="Chọn tệp từ Kho lưu trữ tài liệu" size="wide" top onClose={() => setVaultOpen(false)}>
           <div className="table-wrap" style={{ maxHeight: 340, overflowY: 'auto' }}>
             <table>
               <thead><tr><th>Mã</th><th>Thư mục</th><th>Tên tệp</th><th>Mô tả</th><th></th></tr></thead>
@@ -622,6 +622,7 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
 }
 
 function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
+  const nav = useNavigate()
   const [c, setC] = useState(null)
   const [md, setMd] = useState(null)
   const [tab, setTab] = useState('info')
@@ -667,6 +668,9 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
   const checkers = md?.checkers || []
   const sendHists = md?.sendHists || []
   const stepIdx = c.status === 0 ? 0 : c.status === 1 ? 1 : c.status === 2 ? 2 : c.status === 3 ? 4 : 0
+  const sortedParties = [...(c.parties || [])].sort((a, b) => (a.signOrder || 0) - (b.signOrder || 0) || a.id - b.id)
+  const nextUnsignedParty = sortedParties.find(p => !p.hasSigned)
+  const isCompleted = c.status === 3
 
   return (
     <Modal
@@ -677,7 +681,7 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
         <>
           <button type="button" className="btn ghost sm" onClick={() => setTab('print')}>
             <Icon name="printer" size={14} />
-            <span>Xem bản in</span>
+            <span>{isCompleted ? 'Chứng nhận & Bản in' : 'Xem bản in'}</span>
           </button>
           <a className="btn ghost sm" href={`/Contract/Pdf/${c.id}`} target="_blank" rel="noreferrer">Xem PDF</a>
           {c.status === 0 && <button type="button" className="btn ghost sm" onClick={() => onEdit(c)}>Sửa HĐ</button>}
@@ -727,11 +731,38 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
 
       {tab === 'info' && (
         <>
+          {isCompleted && (
+            <div className="cert-card">
+              <div className="cert-header">
+                <div className="cert-seal">
+                  <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <rect width="48" height="48" rx="12" fill="#059669" />
+                    <path d="M24 9L36 14V23C36 30.7 30.8 37.5 24 39.5C17.2 37.5 12 30.7 12 23V14L24 9Z" fill="#ecfdf5" fillOpacity="0.22" stroke="#ffffff" strokeWidth="2" />
+                    <path d="M18.5 24.5L22.2 28.2L30 20.4" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <div>
+                    <div style={{ fontWeight: 800, color: '#065f46', fontSize: 14 }}>CHỨNG NHẬN HOÀN TẤT KÝ SỐ HỢP ĐỒNG</div>
+                    <div className="muted">Mã chứng nhận: <span className="mono">CERT-{c.code}</span> · Hoàn tất lúc {fmtDateTime(c.completedAt)}</div>
+                  </div>
+                </div>
+                <div className="row">
+                  <button type="button" className="btn success sm" onClick={() => setTab('print')}>Xem Bản in Chứng nhận</button>
+                  <a className="btn ghost sm" href={`/ESign/Success?contractId=${c.id}&contractCode=${encodeURIComponent(c.code)}`} target="_blank" rel="noreferrer">Trang Chứng nhận</a>
+                </div>
+              </div>
+              <div className="dl" style={{ marginBottom: 0 }}>
+                <div className="dl-item"><span className="k">Số hợp đồng</span><span className="v mono">{c.contractNo || c.code}</span></div>
+                <div className="dl-item"><span className="k">Tổng chữ ký xác thực</span><span className="v">{c.signatures?.length || sortedParties.filter(p => p.hasSigned).length}/{sortedParties.length} bên</span></div>
+                <div className="dl-item"><span className="k">Toàn vẹn pháp lý</span><span className="v"><StatusBadge value="COMPLETED" /></span></div>
+              </div>
+            </div>
+          )}
+
           <div className="dl">
             <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={c.status} /></span></div>
             <div className="dl-item"><span className="k">Loại hợp đồng</span><span className="v">{c.type || '—'}</span></div>
             <div className="dl-item"><span className="k">Giá trị hợp đồng</span><span className="v">{fmtMoney(c.value, c.currencyCode)}</span></div>
-            <div className="dl-item"><span className="k">Kênh gửi / Kiểu ký</span><span className="v">{c.channelTypeContract} / {c.signType}</span></div>
+            <div className="dl-item"><span className="k">Kênh gửi / Kiểu ký</span><span className="v">{c.channelTypeContract} / {c.signType} {c.flagCheckOrderSign ? '· Ký theo thứ tự' : ''}</span></div>
             <div className="dl-item"><span className="k">Ngày lập / Hiệu lực</span><span className="v">{fmtDate(c.contractDate || c.createdAt)} · {fmtDate(c.effDateStart)} → {fmtDate(c.effDateEnd)}</span></div>
             <div className="dl-item"><span className="k">Số HĐ gốc / Mẫu</span><span className="v">{c.contractRefNo || '—'} / {c.tContractCode || '—'}</span></div>
           </div>
@@ -741,30 +772,44 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
             </div>
           )}
 
-          <div className="section-h">Các bên tham gia & Thực hiện ký ({c.parties?.length || 0})</div>
+          <div className="section-h">
+            <span>Các bên tham gia &amp; Thực hiện ký ({sortedParties.length})</span>
+            {c.flagCheckOrderSign && <span className="pill">Khóa thứ tự ký tuần tự đang bật</span>}
+          </div>
           <div className="table-wrap" style={{ marginBottom: 12 }}>
             <table>
               <thead><tr><th>TT</th><th>Bên tham gia</th><th>MST</th><th>Email / SĐT</th><th>Vai trò</th><th>Trạng thái ký</th><th>Thao tác ký</th></tr></thead>
               <tbody>
-                {(c.parties || []).map(p => (
-                  <tr key={p.id}>
-                    <td className="center">{p.signOrder || 1}</td>
-                    <td><b>{p.name}</b><div className="muted" style={{ fontSize: 11 }}>{p.partyCode || p.customerCode || ''}</div></td>
-                    <td className="mono">{p.taxCode || '—'}</td>
-                    <td>{p.email || '—'}<div className="muted" style={{ fontSize: 11 }}>{p.phone || ''}</div></td>
-                    <td>{p.role}</td>
-                    <td>{p.hasSigned ? <StatusBadge value="SIGNED" /> : <StatusBadge value="PENDING" />} {p.signedAt ? <div className="muted" style={{ fontSize: 11 }}>{fmtDateTime(p.signedAt)}</div> : null}</td>
-                    <td>
-                      {!p.hasSigned && (c.status === 1 || c.status === 2) && (
-                        <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                          <button type="button" className="btn xs" onClick={() => act(() => api.signCks(id, p.id))}>Ký CKS</button>
-                          <button type="button" className="btn ghost xs" onClick={() => reqOtp(p.id)}>Lấy OTP</button>
-                          <button type="button" className="btn success xs" onClick={() => act(() => api.esign(id, { partyId: p.id, signType: 'USBTOKEN', signingReason: 'Ký qua SPA' }))}>ESign</button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {sortedParties.map(p => {
+                  const lockedByOrder = Boolean(c.flagCheckOrderSign && !p.hasSigned && nextUnsignedParty && p.id !== nextUnsignedParty.id)
+                  const signTok = p.userToken || c.code
+                  return (
+                    <tr key={p.id}>
+                      <td className="center">{p.signOrder || 1}</td>
+                      <td><b>{p.name}</b><div className="muted" style={{ fontSize: 11 }}>{p.partyCode || p.customerCode || ''}</div></td>
+                      <td className="mono">{p.taxCode || '—'}</td>
+                      <td>{p.email || '—'}<div className="muted" style={{ fontSize: 11 }}>{p.phone || ''}</div></td>
+                      <td>{p.role}</td>
+                      <td>{p.hasSigned ? <StatusBadge value="SIGNED" /> : <StatusBadge value="PENDING" />} {p.signedAt ? <div className="muted" style={{ fontSize: 11 }}>{fmtDateTime(p.signedAt)}</div> : null}</td>
+                      <td>
+                        {!p.hasSigned && (c.status === 1 || c.status === 2) && (
+                          lockedByOrder ? (
+                            <span className="lock-pill" title={`Cần bên #${nextUnsignedParty?.signOrder || 1} (${nextUnsignedParty?.name}) ký trước`}>
+                              Chờ lượt #{nextUnsignedParty?.signOrder || 1}
+                            </span>
+                          ) : (
+                            <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                              <button type="button" className="btn xs" onClick={() => act(() => api.signCks(id, p.id))}>Ký CKS</button>
+                              <button type="button" className="btn ghost xs" onClick={() => reqOtp(p.id)}>Lấy OTP</button>
+                              <button type="button" className="btn success xs" onClick={() => act(() => api.esign(id, { partyId: p.id, signType: 'USBTOKEN', signingReason: 'Ký qua cổng nội bộ' }))}>ESign</button>
+                              <button type="button" className="btn ghost xs" onClick={() => { onClose(); nav(`/esign-portal?token=${encodeURIComponent(signTok)}`) }}>Mở Cổng Ký</button>
+                            </div>
+                          )
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -810,7 +855,7 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
         <>
           <div className="filter-bar">
             <div className="f-item" style={{ minWidth: 180 }}>
-              <PickerField label="Người kiểm tra (Sys_User)" type="sysUser" value={newChecker.userCode}
+              <PickerField label="Người kiểm tra" type="sysUser" value={newChecker.userCode}
                 onChange={v => setNewChecker(p => ({ ...p, userCode: v }))}
                 onPickRow={u => setNewChecker(p => ({ ...p, userCode: u.userCode, userName: u.userName, email: u.eMail || '' }))} />
             </div>
@@ -929,8 +974,29 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
               </div>
             </div>
             <div style={{ whiteSpace: 'pre-wrap', marginBottom: 20 }}>{c.body || 'Nội dung hợp đồng theo mẫu chuẩn đã phê duyệt.'}</div>
+
+            {(c.elements || []).length > 0 && (
+              <div style={{ marginTop: 18, marginBottom: 18 }}>
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: '#334155' }}>Vị trí ký &amp; Xác thực tài liệu ({c.elements.length})</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                  {c.elements.map(el => (
+                    <div key={el.id} style={{ border: '1px dashed var(--border-strong)', borderRadius: 8, padding: '10px 12px', background: '#f8fafc' }}>
+                      <div style={{ fontWeight: 700, fontSize: 12.5 }}>{el.elementName || el.elementCode || 'Vị trí ký'}</div>
+                      <div className="muted" style={{ fontSize: 11.5 }}>
+                        {el.elementType === 'ELECTRONIC' ? 'Ký điện tử (OTP)' : el.elementType === 'DIGITAL' ? 'Chữ ký số' : el.elementType} · Trang {el.pageIdx} · {el.partyCode || 'Tất cả bên'}
+                      </div>
+                      <div style={{ marginTop: 6 }}>
+                        <StatusBadge value={el.elementSignStatus === 'CONFIRMED' ? 'SIGNED' : 'PENDING'} />
+                        {el.timeOfSigning && <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>{fmtDateTime(el.timeOfSigning)}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginTop: 24 }}>
-              {(c.parties || []).map(p => (
+              {sortedParties.map(p => (
                 <div key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 14, textAlign: 'center' }}>
                   <div style={{ fontWeight: 700, fontSize: 13 }}>{p.role?.toUpperCase()} — {p.name}</div>
                   <div className="muted" style={{ fontSize: 11.5 }}>MST: {p.taxCode || '—'} · Đại diện: {p.representName || '—'}</div>
@@ -940,6 +1006,33 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
                 </div>
               ))}
             </div>
+
+            {isCompleted && (
+              <div className="cert-card" style={{ marginTop: 22, marginBottom: 0 }}>
+                <div className="cert-header">
+                  <div className="cert-seal">
+                    <svg width="32" height="32" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                      <rect width="48" height="48" rx="12" fill="#059669" />
+                      <path d="M18.5 24.5L22.2 28.2L30 20.4" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <div>
+                      <div style={{ fontWeight: 800, color: '#065f46', fontSize: 13.5 }}>CHỨNG THƯ XÁC NHẬN HOÀN TẤT KÝ SỐ</div>
+                      <div className="muted">Mã chứng nhận: <span className="mono">CERT-{c.code}</span> · Thời điểm hoàn tất: {fmtDateTime(c.completedAt)}</div>
+                    </div>
+                  </div>
+                  <StatusBadge value="COMPLETED" />
+                </div>
+                {(c.signatures || []).length > 0 && (
+                  <div style={{ fontSize: 12, color: '#334155' }}>
+                    {(c.signatures || []).map((s, idx) => (
+                      <div key={idx} style={{ padding: '4px 0', borderTop: idx > 0 ? '1px solid #d1fae5' : 'none' }}>
+                        <b>{s.signerName}</b> · {s.method} ({s.signType || 'USBTOKEN'}) · Serial: <span className="mono">{s.serialNumberCA || s.certSubject || 'Đã xác thực'}</span> · {fmtDateTime(s.signedAt)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

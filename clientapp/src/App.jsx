@@ -31,7 +31,7 @@ import ReportsHubPage from './pages/ReportsHubPage'
 
 const GROUP_ICONS = {
   'Danh mục Hợp đồng & Kênh gửi': 'layers',
-  'Danh mục LoadData (Địa chính & KH)': 'folder',
+  'Danh mục Địa chính & Khách hàng': 'folder',
   'Hàng hóa, Đối tác & Đơn hàng': 'warehouse',
   'Hệ thống & Phân quyền': 'shield',
 }
@@ -80,7 +80,7 @@ function buildTopModules() {
             { to: '/contracts/sign-multi', label: 'Ký & Gửi nhiều HĐ', icon: 'signature' },
             { to: '/contract-parties', label: 'Các bên ký', icon: 'users' },
             { to: '/esign-portal', label: 'Cổng Ký ESign', icon: 'qr' },
-            { to: '/esign-workbench', label: 'ESign Workbench', icon: 'activity' },
+            { to: '/esign-workbench', label: 'Kiểm thử & Tiến trình Ký số', icon: 'activity' },
           ],
         },
       ],
@@ -95,7 +95,7 @@ function buildTopModules() {
           items: [
             { to: '/temp-contracts', label: 'Mẫu hợp đồng', icon: 'fileCheck' },
             { to: '/pdf-templates', label: 'Mẫu PDF & Ô ký', icon: 'wrench' },
-            { to: '/document-vault', label: 'Kho tài liệu CKFinder', icon: 'folder' },
+            { to: '/document-vault', label: 'Kho lưu trữ tài liệu', icon: 'folder' },
           ],
         },
       ],
@@ -110,7 +110,7 @@ function buildTopModules() {
           title: 'Đối tác, Hàng hóa & Hệ thống',
           items: [
             { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
-            { to: '/products', label: 'Hàng hóa & BOM', icon: 'warehouse' },
+            { to: '/products', label: 'Hàng hóa & Định mức', icon: 'warehouse' },
             { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
             { to: '/system-ops', label: 'Phân quyền · Kênh gửi · License', icon: 'settings' },
             { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
@@ -321,7 +321,7 @@ function Shell() {
             type="button"
             className="ecore-top-btn"
             onClick={() => setLoginModal(true)}
-            title="Chuyển đổi Sys_User"
+            title="Chuyển đổi tài khoản vận hành"
           >
             <Icon name="users" size={14} />
             <span>{operator.userCode}</span>
@@ -378,7 +378,7 @@ function Shell() {
           </nav>
 
           <div className="ecore-sidebar-foot">
-            <a href="/Legacy">Giao diện cổ điển</a>
+            <a href="/ESign/CustomerSign" target="_blank" rel="noreferrer">Cổng Ký Đối tác</a>
             <button type="button" onClick={() => setLoginModal(true)}>{operator.userName}</button>
           </div>
         </aside>
@@ -413,7 +413,7 @@ function Shell() {
       />
 
       {loginModal && (
-        <Modal title="Chuyển đổi phiên người dùng hệ thống (Sys_User)" onClose={() => setLoginModal(false)}>
+        <Modal title="Chuyển đổi Tài khoản Vận hành" onClose={() => setLoginModal(false)}>
           {loginMsg && <Flash msg={loginMsg} onClose={() => setLoginMsg(null)} />}
           <div className="toolbar">
             <input placeholder="Nhập mã người dùng..." value={loginCode} onChange={e => setLoginCode(e.target.value)} />

@@ -5,7 +5,7 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmtDateTime } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { Flash, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
 
 /**
  * Trang Bàn kiểm thử chứng thư số, Giám sát hàng đợi ký số và Chẩn đoán hệ thống.
@@ -16,6 +16,7 @@ export default function ESignWorkbenchPage() {
   const [logs, setLogs] = useState([])
   const [jobs, setJobs] = useState([])
   const [health, setHealth] = useState(null)
+  const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
   const [testForm, setTestForm] = useState({ testMode: 'DIGITAL', contractCode: 'HD2605-0005', serialNumber: '', certTaxCode: '0100112233' })
   const [jobForm, setJobForm] = useState({ contractCode: 'HD2605-0006', fileName: 'HD2605-0006_Viettel.pdf', signType: 'USBTOKEN', progressPercent: 100 })
@@ -82,7 +83,7 @@ export default function ESignWorkbenchPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Bàn Kiểm thử Ký số &amp; Giám sát Tiến trình (eSign Workbench)</h1>
+            <h1 className="card-title">Kiểm thử Ký số &amp; Giám sát Tiến trình</h1>
             <div className="muted">Kiểm tra chứng thư USB Token / Server HSM / Remote CA, theo dõi tiến trình ký số và sức khỏe dịch vụ.</div>
           </div>
           <button type="button" className="btn ghost sm" onClick={load}>Làm mới dữ liệu</button>
@@ -149,7 +150,7 @@ export default function ESignWorkbenchPage() {
                 </thead>
                 <tbody>
                   {logs.map(l => (
-                    <tr key={l.id}>
+                    <tr key={l.id} className="clickable" onClick={() => setDetailRow({ title: `Phiên kiểm thử — ${l.testCode}`, row: l })}>
                       <td className="mono">{l.testCode}</td>
                       <td><span className="pill">{l.testMode}</span></td>
                       <td className="mono">{l.contractCode || '—'}</td>
@@ -209,7 +210,7 @@ export default function ESignWorkbenchPage() {
                 </thead>
                 <tbody>
                   {jobs.map(j => (
-                    <tr key={j.id}>
+                    <tr key={j.id} className="clickable" onClick={() => setDetailRow({ title: `Tiến trình ký — ${j.jobCode}`, row: j })}>
                       <td className="mono">{j.jobCode}</td>
                       <td className="mono">{j.contractCode}</td>
                       <td><b>{j.fileName}</b><div className="muted" style={{ fontSize: 11 }}>{j.resultMessage}</div></td>
@@ -221,7 +222,7 @@ export default function ESignWorkbenchPage() {
                         <div className="muted" style={{ fontSize: 11.5 }}>{j.percentageLabel}</div>
                       </td>
                       <td><StatusBadge value={j.status === 'Completed' ? 'COMPLETED' : 'PENDING'} /></td>
-                      <td>
+                      <td onClick={e => e.stopPropagation()}>
                         {j.progressPercent < 100 && (
                           <button
                             type="button"
@@ -254,6 +255,16 @@ export default function ESignWorkbenchPage() {
           </div>
         )}
       </div>
+
+      {detailRow && (
+        <DetailDrawer
+          title={detailRow.title}
+          onClose={() => setDetailRow(null)}
+          footer={<button type="button" className="btn gray sm" onClick={() => setDetailRow(null)}>Đóng</button>}
+        >
+          <DetailFieldGrid record={detailRow.row} />
+        </DetailDrawer>
+      )}
     </div>
   )
 }
