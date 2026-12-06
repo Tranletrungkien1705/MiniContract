@@ -1,156 +1,224 @@
-import React, { useEffect, useState } from 'react'
-import { Routes, Route, NavLink, Outlet } from 'react-router-dom'
-import { api, fmtMoney, fmtDate, fmtDateTime, STATUS, ROLES } from './api'
+import React, { useEffect, useMemo, useState } from 'react'
+import { NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { api } from './api'
+import { CATALOG_REGISTRY } from './data/catalogRegistry'
+import { REPORTS_CATALOG } from './data/reportsCatalog'
+import { Flash, Modal } from './components/UiKit'
+import DashboardPage from './pages/DashboardPage'
+import ContractsPage from './pages/ContractsPage'
+import CreateMultiPage from './pages/CreateMultiPage'
+import SignMultiPage from './pages/SignMultiPage'
+import ContractPartiesPage from './pages/ContractPartiesPage'
+import TempContractsPage from './pages/TempContractsPage'
+import PdfTemplatesPage from './pages/PdfTemplatesPage'
+import ESignPortalPage from './pages/ESignPortalPage'
+import CustomersPage from './pages/CustomersPage'
+import ProductsPage from './pages/ProductsPage'
+import OrgAndUsersPage from './pages/OrgAndUsersPage'
+import SystemAccessPage from './pages/SystemAccessPage'
+import SurveysAndContentPage from './pages/SurveysAndContentPage'
+import GenericModulePage from './pages/GenericModulePage'
+import ReportsHubPage from './pages/ReportsHubPage'
 
-function Badge({ text, css }) { return <span className={`badge ${css || 'secondary'}`}>{text}</span> }
-function Flash({ msg }) { return msg ? <div className={`flash ${msg.ok ? 'ok' : 'err'}`}>{msg.text}</div> : null }
-function Modal({ title, onClose, wide, children }) {
-  return (
-    <div className="modal-bg" onClick={onClose}>
-      <div className="modal" style={wide ? { maxWidth: 760 } : undefined} onClick={e => e.stopPropagation()}>
-        <div className="row" style={{ marginBottom: 12 }}><h2 style={{ flex: 1, margin: 0 }}>{title}</h2>
-          <button className="btn gray sm" style={{ flex: 'none' }} onClick={onClose}>Đóng</button></div>
-        {children}
-      </div>
-    </div>
-  )
-}
-function Field({ label, children }) { return <div style={{ flex: 1 }}><label>{label}</label>{children}</div> }
-
-function Layout() {
-  return (
-    <>
-      <nav className="nav"><span className="brand">📝 MiniContract</span>
-        <NavLink to="/" end>Tổng quan</NavLink><NavLink to="/contracts">Hợp đồng</NavLink></nav>
-      <div className="wrap"><Outlet /></div>
-    </>
-  )
-}
-
-function Dashboard() {
-  const [d, setD] = useState(null); const [cache, setCache] = useState('')
-  useEffect(() => { api.dashboard().then(r => { setD(r.data); setCache(r.cache) }) }, [])
-  if (!d) return <p className="muted">Đang tải…</p>
-  return (
-    <>
-      <h1>Tổng quan hợp đồng {cache && <span className="pill">cache: {cache}</span>}</h1>
-      <div className="grid kpis">
-        <div className="kpi"><div className="v">{d.total}</div><div className="l">Tổng hợp đồng</div></div>
-        <div className="kpi"><div className="v">{d.draft}</div><div className="l">Nháp</div></div>
-        <div className="kpi"><div className="v" style={{ color: 'var(--warning)' }}>{d.awaitingSign}</div><div className="l">Chờ ký</div></div>
-        <div className="kpi"><div className="v" style={{ color: 'var(--success)' }}>{d.completed}</div><div className="l">Hoàn tất</div></div>
-        <div className="kpi"><div className="v" style={{ fontSize: 18, color: 'var(--success)' }}>{fmtMoney(d.totalValue)}</div><div className="l">Giá trị đã ký</div></div>
-      </div>
-    </>
-  )
-}
-
-function Contracts() {
-  const [rows, setRows] = useState([]); const [status, setStatus] = useState(''); const [q, setQ] = useState('')
-  const [open, setOpen] = useState(null); const [creating, setCreating] = useState(false)
-  const load = () => api.contracts(status === '' ? null : Number(status), q).then(r => setRows(r.data))
-  useEffect(() => { load() }, [status])
-  return (
-    <>
-      <div className="toolbar"><h1 style={{ margin: 0, flex: 'none' }}>Hợp đồng</h1><div className="sp" />
-        <select style={{ maxWidth: 160 }} value={status} onChange={e => setStatus(e.target.value)}><option value="">— Trạng thái —</option>{STATUS.map((s, i) => <option key={i} value={i}>{s}</option>)}</select>
-        <input style={{ maxWidth: 200 }} placeholder="Tìm tiêu đề/mã…" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && load()} />
-        <button className="btn ghost sm" style={{ flex: 'none' }} onClick={load}>Tìm</button>
-        <button className="btn sm" style={{ flex: 'none' }} onClick={() => setCreating(true)}>+ Tạo HĐ</button></div>
-      <div className="card" style={{ padding: 0, overflow: 'auto' }}>
-        <table><thead><tr><th>Mã</th><th>Tiêu đề</th><th>Loại</th><th className="right">Giá trị</th><th className="right">Ký</th><th>Trạng thái</th></tr></thead>
-          <tbody>{rows.map(c => (
-            <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => setOpen(c.id)}>
-              <td>{c.code}</td><td>{c.title}</td><td>{c.type || '—'}</td><td className="right">{fmtMoney(c.value)}</td>
-              <td className="right">{c.signed}/{c.parties}</td><td><Badge text={c.statusText} css={c.statusCss} /></td></tr>))}
-            {rows.length === 0 && <tr><td colSpan={6} className="muted" style={{ padding: 20 }}>Không có hợp đồng.</td></tr>}</tbody></table>
-      </div>
-      {open && <ContractDetail id={open} onClose={() => setOpen(null)} onChanged={load} />}
-      {creating && <ContractForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load() }} />}
-    </>
-  )
-}
-
-function ContractDetail({ id, onClose, onChanged }) {
-  const [c, setC] = useState(null); const [msg, setMsg] = useState(null); const [otpFor, setOtpFor] = useState(null); const [otpCode, setOtpCode] = useState('')
-  const load = () => api.contract(id).then(r => setC(r.data))
-  useEffect(() => { load() }, [id])
-  const flash = (ok, text) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 3500) }
-  const act = async (fn, okmsg) => { try { const r = await fn(); flash(true, okmsg || r.data?.msg || 'OK'); load(); onChanged() } catch (e) { flash(false, e.message) } }
-  const reqOtp = async (pid) => { try { const r = await api.otp(id, pid); setOtpFor(pid); setOtpCode(r.data.code); flash(true, `Mã OTP demo: ${r.data.code}`) } catch (e) { flash(false, e.message) } }
-  if (!c) return <Modal title="…" onClose={onClose}><p className="muted">Đang tải…</p></Modal>
-  return (
-    <Modal title={`${c.code} — ${c.title}`} onClose={onClose} wide>
-      <Flash msg={msg} />
-      <div className="row" style={{ marginBottom: 8 }}><Badge text={c.statusText} css={c.statusCss} /><span className="pill" style={{ flex: 'none' }}>{fmtMoney(c.value)}</span></div>
-      {c.body && <div className="card" style={{ background: '#f8fafc', whiteSpace: 'pre-wrap', fontSize: 13, maxHeight: 160, overflow: 'auto' }}>{c.body}</div>}
-      <div className="section-t">Các bên tham gia</div>
-      <table><thead><tr><th>Bên</th><th>Vai trò</th><th>Ký</th><th></th></tr></thead>
-        <tbody>{c.parties.map(p => (
-          <tr key={p.id}><td>{p.name}{p.taxCode ? ` (${p.taxCode})` : ''}</td><td>{p.role}</td>
-            <td>{p.hasSigned ? <Badge text={`Đã ký · ${fmtDate(p.signedAt)}`} css="success" /> : <span className="muted">Chưa ký</span>}</td>
-            <td className="right">{!p.hasSigned && (c.status === 1 || c.status === 2) && (
-              <div className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
-                <button className="btn sm" style={{ flex: 'none' }} onClick={() => act(() => api.signCks(id, p.id))}>Ký CKS</button>
-                <button className="btn ghost sm" style={{ flex: 'none' }} onClick={() => reqOtp(p.id)}>OTP</button>
-              </div>)}</td></tr>))}</tbody></table>
-      {otpFor && (
-        <div className="card" style={{ background: '#fffbeb', marginTop: 10 }}>
-          <div className="row"><Field label={`Nhập OTP cho bên #${otpFor}`}><input value={otpCode} onChange={e => setOtpCode(e.target.value)} /></Field>
-            <div style={{ flex: 'none', alignSelf: 'flex-end' }}><button className="btn sm" onClick={() => act(async () => { const r = await api.signOtp(id, otpFor, otpCode); setOtpFor(null); return r })}>Ký OTP</button></div></div>
-        </div>
-      )}
-      {c.signatures.length > 0 && <><div className="section-t">Chữ ký</div><table><tbody>{c.signatures.map((s, i) => <tr key={i}><td>{s.signerName}</td><td>{s.method}</td><td className="muted">{s.certSubject || ''}</td><td>{fmtDateTime(s.signedAt)}</td></tr>)}</tbody></table></>}
-      <div className="row" style={{ gap: 6, marginTop: 14 }}>
-        {c.status === 0 && <button className="btn sm" onClick={() => act(() => api.send(id), 'Đã gửi ký.')}>Gửi ký</button>}
-        {c.status !== 3 && c.status !== 4 && <button className="btn gray sm" onClick={() => act(() => api.cancel(id), 'Đã hủy.')}>Hủy</button>}
-      </div>
-    </Modal>
-  )
-}
-
-function ContractForm({ onClose, onSaved }) {
-  const [types, setTypes] = useState([])
-  const [f, setF] = useState({ title: '', typeId: '', value: 0, body: '', note: '' })
-  const [parties, setParties] = useState([{ name: '', taxCode: '', role: 0 }, { name: '', taxCode: '', role: 1 }])
-  const [err, setErr] = useState('')
-  useEffect(() => { api.types().then(r => setTypes(r.data)) }, [])
-  const up = (k, v) => setF({ ...f, [k]: v })
-  const setP = (i, k, v) => setParties(parties.map((p, j) => j === i ? { ...p, [k]: v } : p))
-  const save = async () => {
-    try {
-      await api.create({ title: f.title, typeId: f.typeId ? Number(f.typeId) : null, value: Number(f.value), body: f.body, note: f.note,
-        parties: parties.filter(p => p.name).map(p => ({ ...p, role: Number(p.role) })) })
-      onSaved()
-    } catch (e) { setErr(e.message) }
+const CORE_GROUPS = [
+  {
+    key: 'contracts',
+    title: '1. Nghiệp vụ Hợp đồng (QContract)',
+    items: [
+      { to: '/', label: 'Tổng quan Hợp đồng', end: true },
+      { to: '/contracts', label: 'Quản lý Hợp đồng (Đa dòng)' },
+      { to: '/contracts/create-multi', label: 'Tạo HĐ hàng loạt (Batch)' },
+      { to: '/contracts/sign-multi', label: 'Ký & Gửi nhiều HĐ' },
+      { to: '/contract-parties', label: 'Các bên & Người ký' },
+      { to: '/temp-contracts', label: 'Mẫu hợp đồng (TempContract)' },
+      { to: '/pdf-templates', label: 'Template Ô ký PDF & Tham số' },
+      { to: '/esign-portal', label: 'Cổng ký Đối tác & OTP/QR' },
+      { to: '/reports', label: 'Trung tâm Báo cáo & CSV', count: REPORTS_CATALOG.length },
+    ]
+  },
+  {
+    key: 'business',
+    title: '2. Đối tác, Hàng hóa & Hệ thống',
+    items: [
+      { to: '/customers', label: 'Đối tác & Khách hàng' },
+      { to: '/products', label: 'Hàng hóa & BOM' },
+      { to: '/org-branches', label: 'Chi nhánh & Chứng thư số' },
+      { to: '/system-ops', label: 'Kênh gửi · Phân quyền · License' },
+      { to: '/surveys', label: 'Khảo sát Idealer & Mẫu Email' },
+    ]
   }
+]
+
+function Shell() {
+  const [navQuery, setNavQuery] = useState('')
+  const [openGroups, setOpenGroups] = useState({
+    contracts: true,
+    business: true,
+    'Danh mục Hợp đồng & Kênh gửi': true,
+    'Danh mục LoadData (Địa chính & KH)': false,
+    'Hàng hóa, Đối tác & Đơn hàng': false,
+    'Hệ thống & Phân quyền': false,
+  })
+  const [operator, setOperator] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('mc_operator') || 'null') || { userCode: 'ADMIN', userName: 'Quản trị viên' }
+    } catch { return { userCode: 'ADMIN', userName: 'Quản trị viên' } }
+  })
+  const [loginModal, setLoginModal] = useState(false)
+  const [sysUsers, setSysUsers] = useState([])
+  const [loginCode, setLoginCode] = useState('')
+  const [loginMsg, setLoginMsg] = useState(null)
+  const loc = useLocation()
+
+  useEffect(() => {
+    if (loginModal) {
+      api.users({ page: 0, pageSize: 50 }).then(r => setSysUsers(r.items || [])).catch(() => {})
+    }
+  }, [loginModal])
+
+  const dynamicGroups = useMemo(() => {
+    const map = new Map()
+    for (const m of CATALOG_REGISTRY) {
+      if (!map.has(m.group)) map.set(m.group, [])
+      map.get(m.group).push(m)
+    }
+    return Array.from(map.entries()).map(([title, items]) => ({
+      key: title,
+      title,
+      items: items.map(m => ({ to: `/catalog/${m.id}`, label: m.title, sub: m.code }))
+    }))
+  }, [])
+
+  const q = navQuery.trim().toLowerCase()
+  const filterItems = (items) => {
+    if (!q) return items
+    return items.filter(it => it.label.toLowerCase().includes(q) || (it.sub || '').toLowerCase().includes(q) || it.to.toLowerCase().includes(q))
+  }
+
+  const toggleGroup = (k) => setOpenGroups(p => ({ ...p, [k]: !p[k] }))
+
+  const doSignIn = (u) => {
+    const next = { userCode: u.userCode, userName: u.userName || u.userCode, eMail: u.eMail }
+    setOperator(next)
+    localStorage.setItem('mc_operator', JSON.stringify(next))
+    setLoginModal(false)
+  }
+
   return (
-    <Modal title="Tạo hợp đồng" onClose={onClose} wide>
-      {err && <Flash msg={{ ok: false, text: err }} />}
-      <div className="row"><Field label="Tiêu đề *"><input value={f.title} onChange={e => up('title', e.target.value)} /></Field>
-        <Field label="Loại HĐ"><select value={f.typeId} onChange={e => up('typeId', e.target.value)}><option value="">—</option>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
-        <Field label="Giá trị"><input type="number" value={f.value} onChange={e => up('value', e.target.value)} /></Field></div>
-      <Field label="Nội dung"><textarea rows={4} value={f.body} onChange={e => up('body', e.target.value)} /></Field>
-      <div className="section-t">Các bên tham gia</div>
-      {parties.map((p, i) => (
-        <div className="row" key={i} style={{ marginBottom: 6 }}>
-          <input placeholder="Tên" value={p.name} onChange={e => setP(i, 'name', e.target.value)} />
-          <input placeholder="MST/CCCD" value={p.taxCode} onChange={e => setP(i, 'taxCode', e.target.value)} />
-          <select value={p.role} onChange={e => setP(i, 'role', e.target.value)}>{ROLES.map((r, j) => <option key={j} value={j}>{r}</option>)}</select>
-          {parties.length > 1 && <button className="btn gray sm" style={{ flex: 'none' }} onClick={() => setParties(parties.filter((_, j) => j !== i))}>×</button>}
-        </div>))}
-      <button className="btn ghost sm" onClick={() => setParties([...parties, { name: '', taxCode: '', role: 1 }])}>+ Thêm bên</button>
-      <div style={{ marginTop: 16 }}><button className="btn" onClick={save}>Tạo (Nháp)</button></div>
-    </Modal>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="sidebar-brand">
+          <h1>MiniContract</h1>
+          <span>React SPA</span>
+        </div>
+        <div className="sidebar-search">
+          <input
+            placeholder="Tìm nhanh màn nghiệp vụ..."
+            value={navQuery}
+            onChange={e => setNavQuery(e.target.value)}
+          />
+        </div>
+        <nav className="sidebar-nav">
+          {[...CORE_GROUPS, ...dynamicGroups].map(g => {
+            const visible = filterItems(g.items)
+            if (visible.length === 0) return null
+            const isOpen = q ? true : Boolean(openGroups[g.key])
+            return (
+              <div key={g.key}>
+                <div className="nav-group-title" onClick={() => toggleGroup(g.key)}>
+                  <span>{g.title}</span>
+                  <span>{isOpen ? '▾' : '▸'} {visible.length}</span>
+                </div>
+                {isOpen && visible.map(it => (
+                  <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
+                    {it.count !== undefined && <span className="cnt">{it.count}</span>}
+                  </NavLink>
+                ))}
+              </div>
+            )
+          })}
+        </nav>
+        <div className="sidebar-footer">
+          <a href="/Legacy">Chế độ Razor cũ</a>
+          <button type="button" onClick={() => setLoginModal(true)}>Tài khoản ({operator.userCode})</button>
+        </div>
+      </aside>
+
+      <div className="main-col">
+        <header className="topbar">
+          <div className="topbar-title">
+            <span>Hệ thống Hợp đồng điện tử MiniContract (QContract)</span>
+            <span className="pill">{loc.pathname}</span>
+          </div>
+          <div className="topbar-actions">
+            <button type="button" className="btn gray sm" onClick={() => setLoginModal(true)}>
+              {operator.userName} ({operator.userCode})
+            </button>
+            <NavLink to="/contracts?new=1" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
+            <NavLink to="/contracts/sign-multi" className="btn ghost sm">Ký nhiều HĐ</NavLink>
+            <NavLink to="/reports" className="btn sm">{REPORTS_CATALOG.length} Báo cáo</NavLink>
+          </div>
+        </header>
+        <main className="content">
+          <Outlet />
+        </main>
+      </div>
+
+      {loginModal && (
+        <Modal title="Đăng nhập / Chuyển phiên người dùng (Sys_User)" onClose={() => setLoginModal(false)}>
+          {loginMsg && <Flash msg={loginMsg} onClose={() => setLoginMsg(null)} />}
+          <div className="toolbar">
+            <input placeholder="Nhập UserCode..." value={loginCode} onChange={e => setLoginCode(e.target.value)} />
+            <button type="button" className="btn sm" onClick={() => {
+              const found = sysUsers.find(x => x.userCode.toLowerCase() === loginCode.trim().toLowerCase())
+              if (found) doSignIn(found)
+              else if (loginCode.trim()) doSignIn({ userCode: loginCode.trim().toUpperCase(), userName: loginCode.trim() })
+              else setLoginMsg({ ok: false, text: 'Nhập UserCode hoặc chọn bên dưới.' })
+            }}>Đăng nhập</button>
+          </div>
+          <div className="table-wrap" style={{ maxHeight: 300, overflowY: 'auto' }}>
+            <table>
+              <thead><tr><th>UserCode</th><th>Họ tên</th><th>Email</th><th>Loại</th><th></th></tr></thead>
+              <tbody>
+                {sysUsers.map(u => (
+                  <tr key={u.id} className="clickable" onClick={() => doSignIn(u)}>
+                    <td className="mono">{u.userCode}</td>
+                    <td><b>{u.userName}</b></td>
+                    <td>{u.eMail || '—'}</td>
+                    <td>{u.userType}</td>
+                    <td><button type="button" className="btn xs">Chọn</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Modal>
+      )}
+    </div>
   )
 }
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Layout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="contracts" element={<Contracts />} />
+      <Route element={<Shell />}>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/contracts" element={<ContractsPage />} />
+        <Route path="/contracts/create-multi" element={<CreateMultiPage />} />
+        <Route path="/contracts/sign-multi" element={<SignMultiPage />} />
+        <Route path="/contract-parties" element={<ContractPartiesPage />} />
+        <Route path="/temp-contracts" element={<TempContractsPage />} />
+        <Route path="/pdf-templates" element={<PdfTemplatesPage />} />
+        <Route path="/esign-portal" element={<ESignPortalPage />} />
+        <Route path="/customers" element={<CustomersPage />} />
+        <Route path="/products" element={<ProductsPage />} />
+        <Route path="/org-branches" element={<OrgAndUsersPage />} />
+        <Route path="/system-ops" element={<SystemAccessPage />} />
+        <Route path="/surveys" element={<SurveysAndContentPage />} />
+        <Route path="/reports" element={<ReportsHubPage />} />
+        <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
+        <Route path="*" element={<DashboardPage />} />
       </Route>
     </Routes>
   )
