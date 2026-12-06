@@ -1,7 +1,8 @@
 /**
- * App.jsx — Khung ứng dụng QContract eSign Pro (Enterprise Legal Sign Shell).
- * Bao gồm Sidebar phân nhóm có icon SVG, Topbar cố định kèm Breadcrumb,
- * Hộp tìm nhanh toàn cục Ctrl+K (CommandPalette) và quản lý phiên đăng nhập.
+ * App.jsx — Khung ứng dụng QContract eSign Pro (eCore+ 2-Level Clean Enterprise Layout).
+ * - Top Navbar cố định màu Indigo (#4338ca) gồm 5 module chính + Ctrl+K + Cổng Khách hàng + Chuyển Sys_User.
+ * - Left Sub-Sidebar trắng sáng thu gọn được (236px -> 58px), chỉ hiển thị chức năng thuộc module đang chọn.
+ * - Giữ nguyên toàn bộ route nghiệp vụ, Command Palette (Ctrl+K) và Modal chuyển đổi Sys_User.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -28,37 +29,6 @@ import SurveysAndContentPage from './pages/SurveysAndContentPage'
 import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 
-const CORE_GROUPS = [
-  {
-    key: 'contracts',
-    title: 'Nghiệp vụ Hợp đồng',
-    items: [
-      { to: '/', label: 'Tổng quan điều hành', icon: 'dashboard', end: true },
-      { to: '/contracts', label: 'Quản lý Hợp đồng', icon: 'order' },
-      { to: '/contracts/create-multi', label: 'Lập hợp đồng hàng loạt', icon: 'layers' },
-      { to: '/contracts/sign-multi', label: 'Ký & Gửi hàng loạt', icon: 'signature' },
-      { to: '/contract-parties', label: 'Các bên & Người ký', icon: 'users' },
-      { to: '/temp-contracts', label: 'Mẫu hợp đồng chuẩn', icon: 'fileCheck' },
-      { to: '/pdf-templates', label: 'Khung chữ ký PDF & Tham số', icon: 'wrench' },
-      { to: '/esign-portal', label: 'Cổng ký Đối tác & QR', icon: 'qr' },
-      { to: '/document-vault', label: 'Kho tài liệu (CKFinder)', icon: 'folder' },
-      { to: '/esign-workbench', label: 'Kiểm thử & Tiến trình ký', icon: 'activity' },
-      { to: '/reports', label: 'Trung tâm Báo cáo & CSV', icon: 'chart', count: REPORTS_CATALOG.length },
-    ]
-  },
-  {
-    key: 'business',
-    title: 'Đối tác, Hàng hóa & Hệ thống',
-    items: [
-      { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
-      { to: '/products', label: 'Hàng hóa & Định mức BOM', icon: 'warehouse' },
-      { to: '/org-branches', label: 'Chi nhánh & Chứng thư số', icon: 'shield' },
-      { to: '/system-ops', label: 'Kênh gửi · Phân quyền · License', icon: 'settings' },
-      { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
-    ]
-  }
-]
-
 const GROUP_ICONS = {
   'Danh mục Hợp đồng & Kênh gửi': 'layers',
   'Danh mục LoadData (Địa chính & KH)': 'folder',
@@ -67,20 +37,146 @@ const GROUP_ICONS = {
 }
 
 /**
- * Khung giao diện chính gồm Sidebar, Topbar, Command Palette (Ctrl+K) và vùng nội dung.
+ * Xây dựng cấu trúc 5 Top-Level Tabs theo chuẩn eCore+ 2-Level Layout.
+ * @returns {Array<{key: string, label: string, icon: string, defaultTo: string, sections: Array<{title?: string, items: Array}>}>}
+ */
+function buildTopModules() {
+  const catalogByGroup = new Map()
+  for (const m of CATALOG_REGISTRY) {
+    if (!catalogByGroup.has(m.group)) catalogByGroup.set(m.group, [])
+    catalogByGroup.get(m.group).push({
+      to: `/catalog/${m.id}`,
+      label: m.title,
+      sub: m.code,
+      icon: GROUP_ICONS[m.group] || 'layers',
+    })
+  }
+
+  return [
+    {
+      key: 'overview',
+      label: 'Tổng quan',
+      icon: 'dashboard',
+      defaultTo: '/',
+      sections: [
+        {
+          items: [
+            { to: '/', label: 'Tổng quan điều hành', icon: 'dashboard', end: true },
+            { to: '/contracts/sign-multi', label: 'Hợp đồng chờ ký', icon: 'signature' },
+          ],
+        },
+      ],
+    },
+    {
+      key: 'contracts',
+      label: 'Hợp đồng & Ký số',
+      icon: 'signature',
+      defaultTo: '/contracts',
+      sections: [
+        {
+          items: [
+            { to: '/contracts', label: 'Quản lý Hợp đồng', icon: 'order', end: true },
+            { to: '/contracts/create-multi', label: 'Tạo hàng loạt', icon: 'layers' },
+            { to: '/contracts/sign-multi', label: 'Ký & Gửi nhiều HĐ', icon: 'signature' },
+            { to: '/contract-parties', label: 'Các bên ký', icon: 'users' },
+            { to: '/esign-portal', label: 'Cổng Ký ESign', icon: 'qr' },
+            { to: '/esign-workbench', label: 'ESign Workbench', icon: 'activity' },
+          ],
+        },
+      ],
+    },
+    {
+      key: 'templates',
+      label: 'Mẫu & Kho tài liệu',
+      icon: 'folder',
+      defaultTo: '/temp-contracts',
+      sections: [
+        {
+          items: [
+            { to: '/temp-contracts', label: 'Mẫu hợp đồng', icon: 'fileCheck' },
+            { to: '/pdf-templates', label: 'Mẫu PDF & Ô ký', icon: 'wrench' },
+            { to: '/document-vault', label: 'Kho tài liệu CKFinder', icon: 'folder' },
+          ],
+        },
+      ],
+    },
+    {
+      key: 'catalog',
+      label: 'Đối tác & Danh mục',
+      icon: 'users',
+      defaultTo: '/customers',
+      sections: [
+        {
+          title: 'Đối tác, Hàng hóa & Hệ thống',
+          items: [
+            { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
+            { to: '/products', label: 'Hàng hóa & BOM', icon: 'warehouse' },
+            { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
+            { to: '/system-ops', label: 'Phân quyền · Kênh gửi · License', icon: 'settings' },
+            { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
+          ],
+        },
+        ...Array.from(catalogByGroup.entries()).map(([groupTitle, items]) => ({
+          title: groupTitle,
+          items,
+        })),
+      ],
+    },
+    {
+      key: 'reports',
+      label: `Báo cáo (${REPORTS_CATALOG.length})`,
+      icon: 'chart',
+      defaultTo: '/reports',
+      sections: [
+        {
+          items: [
+            {
+              to: '/reports',
+              label: `Trung tâm ${REPORTS_CATALOG.length} báo cáo & Xuất CSV`,
+              icon: 'chart',
+              count: REPORTS_CATALOG.length,
+            },
+          ],
+        },
+      ],
+    },
+  ]
+}
+
+/**
+ * Xác định tab chính (canonical) tương ứng với đường dẫn hiện tại.
+ * @param {string} pathname
+ * @param {Array} modules
+ * @returns {string}
+ */
+function resolveCanonicalTabKey(pathname, modules) {
+  if (pathname === '/') return 'overview'
+  for (const mod of modules) {
+    if (mod.key === 'overview') continue
+    for (const sec of mod.sections) {
+      for (const it of sec.items) {
+        if (it.to === pathname) return mod.key
+      }
+    }
+  }
+  if (pathname.startsWith('/catalog/')) return 'catalog'
+  if (pathname.startsWith('/contracts')) return 'contracts'
+  return 'overview'
+}
+
+/**
+ * Khung giao diện eCore+ 2 cấp (Top Navbar 56px + Left Sub-Sidebar 236px + Workspace).
  * @returns {JSX.Element}
  */
 function Shell() {
+  const modules = useMemo(() => buildTopModules(), [])
+  const loc = useLocation()
+  const nav = useNavigate()
+
+  const [activeTabKey, setActiveTabKey] = useState(() => resolveCanonicalTabKey(loc.pathname, modules))
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
-  const [openGroups, setOpenGroups] = useState({
-    contracts: true,
-    business: true,
-    'Danh mục Hợp đồng & Kênh gửi': true,
-    'Danh mục LoadData (Địa chính & KH)': false,
-    'Hàng hóa, Đối tác & Đơn hàng': false,
-    'Hệ thống & Phân quyền': false,
-  })
   const [operator, setOperator] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('mc_operator') || 'null') || { userCode: 'ADMIN', userName: 'Quản trị viên' }
@@ -90,8 +186,14 @@ function Shell() {
   const [sysUsers, setSysUsers] = useState([])
   const [loginCode, setLoginCode] = useState('')
   const [loginMsg, setLoginMsg] = useState(null)
-  const loc = useLocation()
-  const nav = useNavigate()
+
+  useEffect(() => {
+    const currentMod = modules.find(m => m.key === activeTabKey)
+    const inCurrentTab = currentMod?.sections.some(s => s.items.some(it => it.to === loc.pathname))
+    if (!inCurrentTab) {
+      setActiveTabKey(resolveCanonicalTabKey(loc.pathname, modules))
+    }
+  }, [loc.pathname, modules, activeTabKey])
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -112,47 +214,60 @@ function Shell() {
     }
   }, [loginModal])
 
-  const dynamicGroups = useMemo(() => {
-    const map = new Map()
-    for (const m of CATALOG_REGISTRY) {
-      if (!map.has(m.group)) map.set(m.group, [])
-      map.get(m.group).push(m)
-    }
-    return Array.from(map.entries()).map(([title, items]) => ({
-      key: title,
-      title,
-      items: items.map(m => ({ to: `/catalog/${m.id}`, label: m.title, sub: m.code, icon: GROUP_ICONS[title] || 'layers' }))
-    }))
-  }, [])
-
-  const allGroups = useMemo(() => [...CORE_GROUPS, ...dynamicGroups], [dynamicGroups])
+  const activeModule = useMemo(
+    () => modules.find(m => m.key === activeTabKey) || modules[0],
+    [modules, activeTabKey]
+  )
 
   const commandItems = useMemo(() => {
     const list = []
-    for (const g of allGroups) {
-      for (const it of g.items) {
-        list.push({ label: it.label, group: g.title, path: it.to })
+    const seen = new Set()
+    for (const m of modules) {
+      for (const s of m.sections) {
+        for (const it of s.items) {
+          if (seen.has(it.to)) continue
+          seen.add(it.to)
+          list.push({ label: it.label, group: m.label, path: it.to })
+        }
       }
     }
     return list
-  }, [allGroups])
+  }, [modules])
 
   const activeBreadcrumb = useMemo(() => {
-    for (const g of allGroups) {
-      for (const it of g.items) {
-        if (it.to === loc.pathname) return { group: g.title, page: it.label }
+    for (const s of activeModule.sections) {
+      for (const it of s.items) {
+        if (it.to === loc.pathname) return { group: activeModule.label, page: it.label }
       }
     }
-    return { group: 'QContract eSign Pro', page: 'Chi tiết phân hệ' }
-  }, [allGroups, loc.pathname])
+    for (const m of modules) {
+      for (const s of m.sections) {
+        for (const it of s.items) {
+          if (it.to === loc.pathname) return { group: m.label, page: it.label }
+        }
+      }
+    }
+    return { group: activeModule.label, page: 'Chi tiết phân hệ' }
+  }, [activeModule, modules, loc.pathname])
 
   const q = navQuery.trim().toLowerCase()
   const filterItems = (items) => {
     if (!q) return items
-    return items.filter(it => it.label.toLowerCase().includes(q) || (it.sub || '').toLowerCase().includes(q) || it.to.toLowerCase().includes(q))
+    return items.filter(it =>
+      it.label.toLowerCase().includes(q) ||
+      (it.sub || '').toLowerCase().includes(q) ||
+      it.to.toLowerCase().includes(q)
+    )
   }
 
-  const toggleGroup = (k) => setOpenGroups(p => ({ ...p, [k]: !p[k] }))
+  const handleSelectTopTab = (mod) => {
+    setActiveTabKey(mod.key)
+    setNavQuery('')
+    const hasCurrent = mod.sections.some(s => s.items.some(it => it.to === loc.pathname))
+    if (!hasCurrent) {
+      nav(mod.defaultTo)
+    }
+  }
 
   const doSignIn = (u) => {
     const next = { userCode: u.userCode, userName: u.userName || u.userCode, eMail: u.eMail }
@@ -162,79 +277,132 @@ function Shell() {
   }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="sidebar-brand">
-          <div className="brand-mark">QC</div>
-          <div className="brand-info">
-            <div className="brand-title">QContract eSign Pro</div>
-            <div className="brand-sub">Hợp đồng điện tử doanh nghiệp</div>
+    <div className="ecore-shell">
+      <header className="ecore-topbar">
+        <NavLink to="/" className="ecore-brand" onClick={() => setActiveTabKey('overview')}>
+          <div className="ecore-brand-mark">QC</div>
+          <div>
+            <div className="ecore-brand-name">QContract eSign Pro</div>
+            <div className="ecore-brand-sub">Hợp đồng điện tử doanh nghiệp</div>
           </div>
-        </div>
-        <div className="sidebar-search">
-          <input
-            placeholder="Tìm nhanh chức năng..."
-            value={navQuery}
-            onChange={e => setNavQuery(e.target.value)}
-          />
-        </div>
-        <nav className="sidebar-nav">
-          {allGroups.map(g => {
-            const visible = filterItems(g.items)
-            if (visible.length === 0) return null
-            const isOpen = q ? true : Boolean(openGroups[g.key])
-            return (
-              <div key={g.key} className="nav-group">
-                <button type="button" className="nav-group-btn" onClick={() => toggleGroup(g.key)}>
-                  <span>{g.title}</span>
-                  <span>{isOpen ? '▾' : '▸'} {visible.length}</span>
-                </button>
-                {isOpen && visible.map(it => (
-                  <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                    <Icon name={it.icon || 'order'} size={15} />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
-                    {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
-                  </NavLink>
-                ))}
-              </div>
-            )
-          })}
-        </nav>
-        <div className="sidebar-footer">
-          <a href="/Legacy">Giao diện cổ điển</a>
-          <button type="button" onClick={() => setLoginModal(true)}>{operator.userCode}</button>
-        </div>
-      </aside>
+        </NavLink>
 
-      <div className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
+        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+          {modules.map(mod => (
+            <button
+              key={mod.key}
+              type="button"
+              className={`ecore-top-tab ${activeModule.key === mod.key ? 'active' : ''}`}
+              onClick={() => handleSelectTopTab(mod)}
+            >
+              <Icon name={mod.icon} size={15} />
+              <span>{mod.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="ecore-top-right">
+          <button type="button" className="ecore-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
+            <Icon name="search" size={14} />
+            <span>Tìm nhanh</span>
+            <span className="ecore-kbd">Ctrl+K</span>
+          </button>
+          <a
+            className="ecore-top-btn"
+            href="https://minisso.onrender.com/customer"
+            target="_blank"
+            rel="noreferrer"
+            title="Mở Cổng Khách hàng MiniSSO"
+          >
+            <Icon name="qr" size={14} />
+            <span>Cổng Khách hàng</span>
+          </a>
+          <button
+            type="button"
+            className="ecore-top-btn"
+            onClick={() => setLoginModal(true)}
+            title="Chuyển đổi Sys_User"
+          >
+            <Icon name="users" size={14} />
+            <span>{operator.userCode}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="ecore-body">
+        <aside className={`ecore-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+          <div className="ecore-sidebar-head">
+            <span className="ecore-sidebar-title">{activeModule.label}</span>
+            <button
+              type="button"
+              className="ecore-collapse-btn"
+              onClick={() => setSidebarCollapsed(v => !v)}
+              title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+              aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+            >
+              {sidebarCollapsed ? '›' : '‹'}
+            </button>
+          </div>
+
+          <div className="ecore-sidebar-search">
+            <input
+              placeholder="Lọc chức năng..."
+              value={navQuery}
+              onChange={e => setNavQuery(e.target.value)}
+            />
+          </div>
+
+          <nav className="ecore-subnav" aria-label="Chức năng phân hệ">
+            {activeModule.sections.map((sec, sIdx) => {
+              const visible = filterItems(sec.items)
+              if (visible.length === 0) return null
+              return (
+                <div key={sec.title || sIdx}>
+                  {sec.title && <div className="ecore-sub-group">{sec.title}</div>}
+                  {visible.map(it => (
+                    <NavLink
+                      key={it.to}
+                      to={it.to}
+                      end={it.end}
+                      title={sidebarCollapsed ? it.label : undefined}
+                      className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`}
+                    >
+                      <Icon name={it.icon || 'order'} size={15} />
+                      <span className="ecore-sublink-label">{it.label}</span>
+                      {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
+                    </NavLink>
+                  ))}
+                </div>
+              )
+            })}
+          </nav>
+
+          <div className="ecore-sidebar-foot">
+            <a href="/Legacy">Giao diện cổ điển</a>
+            <button type="button" onClick={() => setLoginModal(true)}>{operator.userName}</button>
+          </div>
+        </aside>
+
+        <div className="ecore-main">
+          <div className="ecore-subbar">
             <div className="breadcrumb">
               <span>{activeBreadcrumb.group}</span>
               <span>/</span>
               <strong>{activeBreadcrumb.page}</strong>
             </div>
+            <div className="row">
+              <NavLink to="/contracts?new=1" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
+              <NavLink to="/contracts/sign-multi" className="btn sm">
+                <Icon name="signature" size={14} />
+                <span>Ký nhiều HĐ</span>
+              </NavLink>
+            </div>
           </div>
-          <div className="topbar-right">
-            <button type="button" className="cmd-trigger" onClick={() => setCmdOpen(true)}>
-              <Icon name="search" size={14} />
-              <span>Tìm nhanh phân hệ...</span>
-              <span className="kbd">Ctrl+K</span>
-            </button>
-            <button type="button" className="btn gray sm" onClick={() => setLoginModal(true)}>
-              <Icon name="users" size={14} />
-              <span>{operator.userName}</span>
-            </button>
-            <NavLink to="/contracts?new=1" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
-            <NavLink to="/contracts/sign-multi" className="btn sm">
-              <Icon name="signature" size={14} />
-              <span>Ký nhiều HĐ</span>
-            </NavLink>
-          </div>
-        </header>
-        <main className="content-body">
-          <Outlet />
-        </main>
+
+          <main className="content-body">
+            <Outlet />
+          </main>
+        </div>
       </div>
 
       <CommandPalette
@@ -245,7 +413,7 @@ function Shell() {
       />
 
       {loginModal && (
-        <Modal title="Chuyển đổi phiên người dùng hệ thống" onClose={() => setLoginModal(false)}>
+        <Modal title="Chuyển đổi phiên người dùng hệ thống (Sys_User)" onClose={() => setLoginModal(false)}>
           {loginMsg && <Flash msg={loginMsg} onClose={() => setLoginMsg(null)} />}
           <div className="toolbar">
             <input placeholder="Nhập mã người dùng..." value={loginCode} onChange={e => setLoginCode(e.target.value)} />
