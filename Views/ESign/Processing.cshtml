@@ -1,0 +1,24 @@
+@model List<MiniContract.Models.ESignProcessingJob>
+@{
+    ViewData["Title"] = "Tiến trình ký số ESign";
+}
+<div class="card p-4">
+    <h1 class="h5 fw-bold mb-3">port 1:1 idn.ESign.Application/FrmProsessing.cs — ESignProcessingJob</h1>
+    <table class="table table-sm table-bordered">
+        <thead><tr><th>Mã phiên</th><th>Mã HĐ</th><th>Tệp PDF</th><th>Phương thức</th><th>Tiến độ</th><th>Trạng thái</th><th>Kết quả</th></tr></thead>
+        <tbody>
+            @foreach (var job in Model)
+            {
+                <tr>
+                    <td class="font-monospace">@job.JobCode</td>
+                    <td class="font-monospace">@job.ContractCode</td>
+                    <td>@job.FileName</td>
+                    <td>@job.SignType</td>
+                    <td>@job.PercentageLabel (@job.ProgressPercent%)</td>
+                    <td>@job.Status</td>
+                    <td>@job.ResultMessage</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

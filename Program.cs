@@ -36,6 +36,7 @@ builder.Services.AddScoped<ITurboBWave2Service, TurboBWave2Service>();
 builder.Services.AddScoped<ITurboBWave3Service, TurboBWave3Service>();
 builder.Services.AddScoped<ITurboBWave4Service, TurboBWave4Service>();
 builder.Services.AddScoped<ITurboBWave5Service, TurboBWave5Service>();
+builder.Services.AddScoped<IEnterpriseClosureService, EnterpriseClosureService>();
 builder.Services.AddFleetObs();
 builder.Services.AddControllersWithViews();
 

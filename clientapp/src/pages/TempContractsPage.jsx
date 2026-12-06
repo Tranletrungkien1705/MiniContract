@@ -1,7 +1,16 @@
+/**
+ * TempContractsPage.jsx — Thiết kế &amp; quản lý Mẫu Hợp đồng chuẩn (Contract_TempContract).
+ * Bao gồm thông tin chung, các bên ký mặc định và tọa độ ô ký / tham số PDF (Update - Copy).
+ */
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, downloadCsv, fmtDate } from '../api'
 import { Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+
+/**
+ * Trang Quản lý Mẫu hợp đồng chuẩn.
+ * @returns {JSX.Element}
+ */
 
 export default function TempContractsPage() {
   const nav = useNavigate()
@@ -36,6 +45,7 @@ export default function TempContractsPage() {
         flagCheckOrderSign: Boolean(d.flagCheckOrderSign),
         flagActive: d.flagActive ?? true,
         parties: d.parties?.length ? d.parties : [{ partyCode: 'PARTY_A', customerName: 'Công ty HTC', mst: '0100112233' }, { partyCode: 'PARTY_B', customerName: '', mst: '' }],
+        elements: d.elements || [],
       })
     } catch (e) { flash(false, e.message) }
   }
@@ -74,7 +84,11 @@ export default function TempContractsPage() {
           <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/TempContract/Export', { contractName: q })}>Xuất CSV</button>
           <button type="button" className="btn sm" onClick={() => setModal({
             tContractCode: '', tContracName: '', contractName: '', typeId: '', tContractBody: '', flagCheckOrderSign: false, flagActive: true,
-            parties: [{ partyCode: 'PARTY_A', customerName: 'Công ty HTC', mst: '0100112233' }, { partyCode: 'PARTY_B', customerName: '', mst: '' }]
+            parties: [{ partyCode: 'PARTY_A', customerName: 'Công ty HTC', mst: '0100112233' }, { partyCode: 'PARTY_B', customerName: '', mst: '' }],
+            elements: [
+              { elementType: 'DIGITAL', elementCode: 'SIGN_A', elementName: 'Chữ ký số Bên A', signByCode: 'PARTY_A', pageIdx: 1, elementX: 70, elementY: 630 },
+              { elementType: 'DIGITAL', elementCode: 'SIGN_B', elementName: 'Chữ ký số Bên B', signByCode: 'PARTY_B', pageIdx: 1, elementX: 330, elementY: 630 }
+            ]
           })}>+ Tạo Mẫu HĐ</button>
         </div>
       </div>
@@ -147,6 +161,35 @@ export default function TempContractsPage() {
                       <td>{modal.parties.length > 1 && <button type="button" className="btn danger xs" onClick={() => setModal(p => ({ ...p, parties: p.parties.filter((_, j) => j !== i) }))}>×</button>}</td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="section-h">
+              <span>Tọa độ ô ký &amp; Tham số PDF mẫu ({(modal.elements || []).length})</span>
+              <button type="button" className="btn ghost xs" onClick={() => setModal(p => ({ ...p, elements: [...(p.elements || []), { elementType: 'DIGITAL', elementCode: `SIGN_${(p.elements?.length || 0) + 1}`, elementName: 'Ô ký số mới', signByCode: 'PARTY_B', pageIdx: 1, elementX: 120, elementY: 600 }] }))}>+ Thêm ô ký PDF</button>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Loại ô</th><th>Tên ô ký</th><th>Bên ký</th><th>Trang</th><th>Tọa độ X / Y</th><th></th></tr></thead>
+                <tbody>
+                  {(modal.elements || []).map((el, i) => (
+                    <tr key={i}>
+                      <td>
+                        <select value={el.elementType || 'DIGITAL'} onChange={e => setModal(p => ({ ...p, elements: p.elements.map((x, j) => j === i ? { ...x, elementType: e.target.value } : x) }))}>
+                          <option value="DIGITAL">DIGITAL</option>
+                          <option value="ELECTRONIC">ELECTRONIC</option>
+                          <option value="CONTRACTNO">CONTRACTNO</option>
+                          <option value="CONTRACTDATE">CONTRACTDATE</option>
+                        </select>
+                      </td>
+                      <td><input value={el.elementName || ''} onChange={e => setModal(p => ({ ...p, elements: p.elements.map((x, j) => j === i ? { ...x, elementName: e.target.value } : x) }))} /></td>
+                      <td><input value={el.signByCode || ''} onChange={e => setModal(p => ({ ...p, elements: p.elements.map((x, j) => j === i ? { ...x, signByCode: e.target.value } : x) }))} /></td>
+                      <td><input type="number" value={el.pageIdx ?? 1} onChange={e => setModal(p => ({ ...p, elements: p.elements.map((x, j) => j === i ? { ...x, pageIdx: Number(e.target.value) } : x) }))} /></td>
+                      <td><input type="number" value={el.elementX ?? 70} onChange={e => setModal(p => ({ ...p, elements: p.elements.map((x, j) => j === i ? { ...x, elementX: Number(e.target.value) } : x) }))} /></td>
+                      <td><button type="button" className="btn danger xs" onClick={() => setModal(p => ({ ...p, elements: p.elements.filter((_, j) => j !== i) }))}>×</button></td>
+                    </tr>
+                  ))}
+                  {(modal.elements || []).length === 0 && <tr><td colSpan={6} className="center muted">Chưa có ô ký mẫu.</td></tr>}
                 </tbody>
               </table>
             </div>

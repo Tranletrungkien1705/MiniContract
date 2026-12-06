@@ -81,8 +81,13 @@ export const api = {
   remove: (path, key) => reqData(`${path}/${encodeURIComponent(key)}`, { method: 'DELETE' }),
   postAction: (path, body = {}) => reqData(path, { method: 'POST', body }),
 
-  // Dashboard & License
+  // Dashboard & License & Analytics
+  /** Tải chỉ số tổng quan hợp đồng */
   dashboard: () => req('/dashboard'),
+  /** Tải phân tích điều hành (theo loại, tháng, trạng thái, hộp thư chờ ký) */
+  dashboardAnalytics: () => reqData('/dashboard/analytics'),
+  /** Tải ảnh chụp sức khỏe hệ thống */
+  systemHealth: () => reqData('/system/health-snapshot'),
   dashboardSummary: (p = {}) => reqData('/dashboard/summary' + buildQs(p)),
   dashboardLicense: (p = {}) => reqData('/dashboard/license' + buildQs(p)),
   upsertLicense: (b) => reqData('/dashboard/license', { method: 'POST', body: b }),
@@ -261,6 +266,28 @@ export const api = {
   idealerSurvey: (dealerCode, p = {}) => reqData(`/idealer/surveys/${encodeURIComponent(dealerCode)}` + buildQs(p)),
   updateIdealerConfig: (dealerCode, b) => reqData(`/idealer/surveys/${encodeURIComponent(dealerCode)}/config`, { method: 'PUT', body: b }),
   dispatchIdealerSurvey: (dealerCode, b) => reqData(`/idealer/surveys/${encodeURIComponent(dealerCode)}/dispatch`, { method: 'POST', body: b }),
+
+  // Enterprise Closure: Kho tài liệu CKFinder, Tiến trình ký FrmProsessing & Kiểm thử SignTest
+  /** Truy vấn kho tài liệu CKFinder có lọc thư mục và từ khóa */
+  documents: (p = {}) => reqData('/documents' + buildQs(p)),
+  /** Truy vấn cổng connector CKFinder */
+  documentConnector: (p = {}) => reqData('/documents/connector' + buildQs(p)),
+  /** Thêm mới tài liệu vào kho CKFinder */
+  createDocument: (b) => reqData('/documents', { method: 'POST', body: b }),
+  /** Cập nhật tài liệu trong kho CKFinder */
+  updateDocument: (id, b) => reqData(`/documents/${id}`, { method: 'PUT', body: b }),
+  /** Xóa tài liệu khỏi kho CKFinder */
+  deleteDocument: (id) => reqData(`/documents/${id}`, { method: 'DELETE' }),
+  /** Danh sách phiên xử lý ký số (FrmProsessing) */
+  processingJobs: (contractCode) => reqData('/esign/processing-jobs' + buildQs({ contractCode })),
+  /** Tạo phiên xử lý ký số mới */
+  createProcessingJob: (b) => reqData('/esign/processing-jobs', { method: 'POST', body: b }),
+  /** Cập nhật phần trăm tiến độ ký số */
+  updateProcessingJob: (id, b) => reqData(`/esign/processing-jobs/${id}`, { method: 'PUT', body: b }),
+  /** Lịch sử kiểm thử chứng thư và ký số (SignTest) */
+  diagnosticLogs: (take = 30) => reqData('/esign/diagnostics' + buildQs({ take })),
+  /** Thực thi kiểm thử ký số (USB Token / Server HSM / Remote CA) */
+  runDiagnosticTest: (b) => reqData('/esign/test-sign', { method: 'POST', body: b }),
 }
 
 export const lookups = {

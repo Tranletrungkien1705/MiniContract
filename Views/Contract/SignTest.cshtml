@@ -1,0 +1,26 @@
+@using MiniContract.Models
+@{
+    ViewData["Title"] = "Kiểm thử Ký số (SignTest)";
+    var logs = ViewBag.Logs as List<ESignDiagnosticLog> ?? [];
+}
+<div class="card p-4">
+    <h1 class="h5 fw-bold mb-2">port 1:1 Contract_Contract/SignTest.cshtml — ESignDiagnosticLog</h1>
+    <p class="text-muted small">Bàn kiểm thử chứng thư số và luồng ký DIGITAL / SERVER_HSM / REMOTE_CA.</p>
+    <table class="table table-sm table-bordered">
+        <thead><tr><th>Mã phiên</th><th>Chế độ</th><th>Chủ thể CA</th><th>Serial</th><th>Nhà cung cấp</th><th>Độ trễ</th><th>Kết quả</th></tr></thead>
+        <tbody>
+            @foreach (var log in logs)
+            {
+                <tr>
+                    <td class="font-monospace">@log.TestCode</td>
+                    <td>@log.TestMode</td>
+                    <td>@log.CertSubjectCN</td>
+                    <td class="font-monospace">@log.SerialNumber</td>
+                    <td>@log.IssuerCN</td>
+                    <td>@log.LatencyMs ms</td>
+                    <td>@log.Message</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

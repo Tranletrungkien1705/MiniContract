@@ -1,6 +1,11 @@
+/**
+ * ContractsPage.jsx — Quản lý Hợp đồng điện tử đa dòng, luồng ký CKS/OTP/Remote,
+ * thanh tiến trình WorkflowStepper và bản xem trước in hợp đồng pháp lý.
+ */
 import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, downloadCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS } from '../api'
+import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
 const emptyParty = (role = 1) => ({
@@ -263,6 +268,8 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
     flagPublic: x.flagPublic ?? true
   })) || [])
   const [pickPartyIdx, setPickPartyIdx] = useState(null)
+  const [vaultOpen, setVaultOpen] = useState(false)
+  const [vaultDocs, setVaultDocs] = useState([])
   const [noStatus, setNoStatus] = useState(null)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -525,9 +532,24 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
 
       <div className="section-h">
         <span>3. Tệp đính kèm ({files.length})</span>
-        <button type="button" className="btn ghost xs" onClick={() => setFiles(prev => [...prev, { contractFileName: '', contractFilePath: '', contractFileDesc: '', flagPublic: true }])}>
-          + Thêm dòng tệp
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            className="btn ghost xs"
+            onClick={async () => {
+              setVaultOpen(true)
+              try {
+                const r = await api.documents({ page: 0, pageSize: 30 })
+                setVaultDocs(r.items || [])
+              } catch { setVaultDocs([]) }
+            }}
+          >
+            Chọn từ Kho tài liệu
+          </button>
+          <button type="button" className="btn ghost xs" onClick={() => setFiles(prev => [...prev, { contractFileName: '', contractFilePath: '', contractFileDesc: '', flagPublic: true }])}>
+            + Thêm dòng tệp
+          </button>
+        </div>
       </div>
       {files.length > 0 && (
         <div className="table-wrap">
@@ -569,6 +591,31 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
             setPickPartyIdx(null)
           }}
         />
+      )}
+
+      {vaultOpen && (
+        <Modal title="Chọn tệp từ Kho tài liệu (CKFinder)" size="wide" top onClose={() => setVaultOpen(false)}>
+          <div className="table-wrap" style={{ maxHeight: 340, overflowY: 'auto' }}>
+            <table>
+              <thead><tr><th>Mã</th><th>Thư mục</th><th>Tên tệp</th><th>Mô tả</th><th></th></tr></thead>
+              <tbody>
+                {vaultDocs.map(d => (
+                  <tr key={d.id} className="clickable" onClick={() => {
+                    setFiles(prev => [...prev, { contractFileName: d.fileName, contractFilePath: d.fileUrl, contractFileDesc: d.description || '', flagPublic: true }])
+                    setVaultOpen(false)
+                  }}>
+                    <td className="mono">{d.assetCode}</td>
+                    <td><span className="pill">{d.folderPath}</span></td>
+                    <td><b>{d.fileName}</b></td>
+                    <td className="muted">{d.description || '—'}</td>
+                    <td><button type="button" className="btn xs">Đính kèm</button></td>
+                  </tr>
+                ))}
+                {vaultDocs.length === 0 && <tr><td colSpan={5} className="center muted">Kho tài liệu trống.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Modal>
       )}
     </Modal>
   )
@@ -619,6 +666,7 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
 
   const checkers = md?.checkers || []
   const sendHists = md?.sendHists || []
+  const stepIdx = c.status === 0 ? 0 : c.status === 1 ? 1 : c.status === 2 ? 2 : c.status === 3 ? 4 : 0
 
   return (
     <Modal
@@ -627,6 +675,10 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
       onClose={onClose}
       footer={
         <>
+          <button type="button" className="btn ghost sm" onClick={() => setTab('print')}>
+            <Icon name="printer" size={14} />
+            <span>Xem bản in</span>
+          </button>
           <a className="btn ghost sm" href={`/Contract/Pdf/${c.id}`} target="_blank" rel="noreferrer">Xem PDF</a>
           {c.status === 0 && <button type="button" className="btn ghost sm" onClick={() => onEdit(c)}>Sửa HĐ</button>}
           {c.status === 0 && <button type="button" className="btn success sm" onClick={() => act(() => api.sendContract(id), 'Đã gửi hợp đồng đi ký!')}>Gửi ký</button>}
@@ -647,11 +699,14 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
     >
       <Flash msg={msg} onClose={() => setMsg(null)} />
 
+      <WorkflowStepper steps={['Soạn thảo', 'Gửi ký', 'Đang ký', 'Hoàn tất']} currentIdx={stepIdx} />
+
       <div className="tabs">
-        <button type="button" className={`tab-btn ${tab === 'info' ? 'active' : ''}`} onClick={() => setTab('info')}>Thông tin & Luồng ký</button>
-        <button type="button" className={`tab-btn ${tab === 'checkers' ? 'active' : ''}`} onClick={() => setTab('checkers')}>Kiểm tra & Quyền ({checkers.length})</button>
-        <button type="button" className={`tab-btn ${tab === 'elements' ? 'active' : ''}`} onClick={() => setTab('elements')}>Ô ký PDF & Tệp ({c.elements?.length || 0})</button>
+        <button type="button" className={`tab-btn ${tab === 'info' ? 'active' : ''}`} onClick={() => setTab('info')}>Thông tin &amp; Luồng ký</button>
+        <button type="button" className={`tab-btn ${tab === 'checkers' ? 'active' : ''}`} onClick={() => setTab('checkers')}>Kiểm tra &amp; Quyền ({checkers.length})</button>
+        <button type="button" className={`tab-btn ${tab === 'elements' ? 'active' : ''}`} onClick={() => setTab('elements')}>Ô ký PDF &amp; Tệp ({c.elements?.length || 0})</button>
         <button type="button" className={`tab-btn ${tab === 'hist' ? 'active' : ''}`} onClick={() => setTab('hist')}>Lịch sử gửi ({sendHists.length})</button>
+        <button type="button" className={`tab-btn ${tab === 'print' ? 'active' : ''}`} onClick={() => setTab('print')}>Xem bản in pháp lý</button>
       </div>
 
       {finishBox && (
@@ -852,6 +907,40 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
               {sendHists.length === 0 && <tr><td colSpan={6} className="center muted">Chưa có lịch sử gửi thông báo.</td></tr>}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {tab === 'print' && (
+        <div>
+          <div className="row no-print" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
+            <button type="button" className="btn sm" onClick={() => window.print()}>
+              <Icon name="printer" size={14} />
+              <span>In / Xuất PDF trình duyệt</span>
+            </button>
+          </div>
+          <div className="legal-print-sheet">
+            <div className="legal-print-header">
+              <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#475569' }}>
+                CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM · Độc lập - Tự do - Hạnh phúc
+              </div>
+              <h2 style={{ margin: '10px 0 4px', fontSize: 19, color: 'var(--brand)' }}>{c.title}</h2>
+              <div className="mono" style={{ fontSize: 12.5, color: '#475569' }}>
+                Số HĐ: {c.contractNo || c.code} · Ngày lập: {fmtDate(c.contractDate || c.createdAt)} · Giá trị: {fmtMoney(c.value, c.currencyCode)}
+              </div>
+            </div>
+            <div style={{ whiteSpace: 'pre-wrap', marginBottom: 20 }}>{c.body || 'Nội dung hợp đồng theo mẫu chuẩn đã phê duyệt.'}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginTop: 24 }}>
+              {(c.parties || []).map(p => (
+                <div key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 14, textAlign: 'center' }}>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{p.role?.toUpperCase()} — {p.name}</div>
+                  <div className="muted" style={{ fontSize: 11.5 }}>MST: {p.taxCode || '—'} · Đại diện: {p.representName || '—'}</div>
+                  <div style={{ marginTop: 14, padding: '8px 10px', borderRadius: 6, background: p.hasSigned ? 'var(--ok-bg)' : '#f8fafc', color: p.hasSigned ? 'var(--ok)' : '#64748b', fontWeight: 700, fontSize: 12 }}>
+                    {p.hasSigned ? `ĐÃ KÝ SỐ (${fmtDateTime(p.signedAt)})` : 'CHỜ KÝ XÁC NHẬN'}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </Modal>
