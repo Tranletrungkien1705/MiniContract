@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, downloadCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS } from '../api'
+import { api, contractPdfUrl, downloadCsv, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
@@ -91,6 +91,35 @@ export default function ContractsPage() {
           <div className="muted">Lập hợp đồng từ mẫu chuẩn · Chọn đối tác · Gửi ký &amp; Ký số CKS / OTP / Remote.</div>
         </div>
         <div className="row">
+          <a
+            className="btn ghost sm"
+            href={exportContractsXlsxUrl({
+              q: filters.q,
+              contractNo: filters.contractNo,
+              status: filters.status,
+              typeId: filters.typeId,
+              needToSign: filters.needToSign || undefined,
+            })}
+            download
+          >
+            <Icon name="excel" size={14} />
+            <span>Xuất Excel (.xlsx)</span>
+          </a>
+          <a
+            className="btn ghost sm"
+            href={exportContractsPdfUrl({
+              q: filters.q,
+              contractNo: filters.contractNo,
+              status: filters.status,
+              typeId: filters.typeId,
+              needToSign: filters.needToSign || undefined,
+            })}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="printer" size={14} />
+            <span>In / Tải PDF</span>
+          </a>
           <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Contract/Export', { q: filters.q, contractNo: filters.contractNo, status: filters.status })}>
             Xuất CSV
           </button>
@@ -170,6 +199,7 @@ export default function ContractsPage() {
                 <td onClick={e => e.stopPropagation()}>
                   <div className="row">
                     <button type="button" className="btn ghost xs" onClick={() => setOpenId(c.id)}>Chi tiết</button>
+                    <a className="btn ghost xs" href={contractPdfUrl(c.id)} target="_blank" rel="noreferrer" title="In / Tải PDF hợp đồng">PDF</a>
                     {c.status === 0 && (
                       <button type="button" className="btn success xs" onClick={e => quickAct(e, () => api.sendContract(c.id), `Đã gửi ký ${c.code}`)}>
                         Gửi ký
@@ -683,7 +713,10 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
             <Icon name="printer" size={14} />
             <span>{isCompleted ? 'Chứng nhận & Bản in' : 'Xem bản in'}</span>
           </button>
-          <a className="btn ghost sm" href={`/Contract/Pdf/${c.id}`} target="_blank" rel="noreferrer">Xem PDF</a>
+          <a className="btn ghost sm" href={contractPdfUrl(c.id)} target="_blank" rel="noreferrer">
+            <Icon name="printer" size={14} />
+            <span>In / Tải PDF</span>
+          </a>
           {c.status === 0 && <button type="button" className="btn ghost sm" onClick={() => onEdit(c)}>Sửa HĐ</button>}
           {c.status === 0 && <button type="button" className="btn success sm" onClick={() => act(() => api.sendContract(id), 'Đã gửi hợp đồng đi ký!')}>Gửi ký</button>}
           {(c.status === 1 || c.status === 2) && (

@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, fmtDate, fmtMoney, fmtNum } from '../api'
+import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, StatusBadge } from '../components/UiKit'
 
@@ -77,6 +77,14 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="row">
+            <a className="btn ghost sm" href={exportContractsXlsxUrl()} download>
+              <Icon name="excel" size={14} />
+              <span>Xuất Excel (.xlsx)</span>
+            </a>
+            <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer">
+              <Icon name="printer" size={14} />
+              <span>In / Tải PDF</span>
+            </a>
             <button type="button" className="btn sm" onClick={() => nav('/contracts?new=1')}>+ Lập Hợp đồng mới</button>
             <button type="button" className="btn ghost sm" onClick={() => nav('/contracts/create-multi')}>Lập hàng loạt</button>
             <button type="button" className="btn ghost sm" onClick={() => nav('/document-vault')}>Kho tài liệu</button>
@@ -151,7 +159,7 @@ export default function DashboardPage() {
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Mã HĐ</th><th>Tiêu đề hợp đồng</th><th>Phương thức</th><th className="right">Đã ký</th><th>Trạng thái</th></tr>
+                <tr><th>Mã HĐ</th><th>Tiêu đề hợp đồng</th><th>Phương thức</th><th className="right">Đã ký</th><th>Trạng thái</th><th>PDF</th></tr>
               </thead>
               <tbody>
                 {pendingInbox.map(item => (
@@ -161,9 +169,12 @@ export default function DashboardPage() {
                     <td><span className="pill">{item.signType}</span></td>
                     <td className="right tnum">{item.signedParties}/{item.totalParties}</td>
                     <td><StatusBadge value={item.statusText === 'Hoàn tất' ? 'COMPLETED' : item.statusText === 'Ký một phần' ? 'PARTIAL' : item.statusText === 'Chờ ký' ? 'PENDING' : 'DRAFT'} /></td>
+                    <td onClick={e => e.stopPropagation()}>
+                      <a className="btn ghost xs" href={contractPdfUrl(item.contractId)} target="_blank" rel="noreferrer">PDF</a>
+                    </td>
                   </tr>
                 ))}
-                {pendingInbox.length === 0 && <tr><td colSpan={5} className="center muted" style={{ padding: 18 }}>Tất cả hợp đồng đã được xử lý.</td></tr>}
+                {pendingInbox.length === 0 && <tr><td colSpan={6} className="center muted" style={{ padding: 18 }}>Tất cả hợp đồng đã được xử lý.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -205,7 +216,7 @@ export default function DashboardPage() {
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Mã HĐ</th><th>Số HĐ</th><th>Tiêu đề</th><th>Loại</th><th className="right">Giá trị</th><th className="right">Đã ký</th><th>Ngày tạo</th><th>Trạng thái</th></tr>
+              <tr><th>Mã HĐ</th><th>Số HĐ</th><th>Tiêu đề</th><th>Loại</th><th className="right">Giá trị</th><th className="right">Đã ký</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thao tác</th></tr>
             </thead>
             <tbody>
               {recent.map(c => (
@@ -218,9 +229,12 @@ export default function DashboardPage() {
                   <td className="right tnum">{c.signed}/{c.parties}</td>
                   <td>{fmtDate(c.createdAt)}</td>
                   <td><StatusBadge value={c.status} /></td>
+                  <td onClick={e => e.stopPropagation()}>
+                    <a className="btn ghost xs" href={contractPdfUrl(c.id)} target="_blank" rel="noreferrer">PDF</a>
+                  </td>
                 </tr>
               ))}
-              {recent.length === 0 && <tr><td colSpan={8} className="center muted" style={{ padding: 18 }}>Chưa có hợp đồng.</td></tr>}
+              {recent.length === 0 && <tr><td colSpan={9} className="center muted" style={{ padding: 18 }}>Chưa có hợp đồng.</td></tr>}
             </tbody>
           </table>
         </div>

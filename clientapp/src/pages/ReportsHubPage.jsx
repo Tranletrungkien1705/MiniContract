@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, buildQs, downloadCsv, exportRowsToCsv, extractList, reqData } from '../api'
+import { api, buildQs, downloadCsv, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, extractList, reqData } from '../api'
+import { Icon } from '../components/EnterprisePrimitives'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
 import { DetailDrawer, DetailFieldGrid, Flash, PickerField, StatusBadge } from '../components/UiKit'
 
@@ -114,6 +115,14 @@ export default function ReportsHubPage() {
               </div>
               <div className="row">
                 <button type="button" className="btn sm" onClick={() => runReport(active, filters)}>Chạy báo cáo</button>
+                <a className="btn ghost sm" href={exportContractsXlsxUrl(active?.id === 'rpt-contracts' ? filters : {})} download>
+                  <Icon name="excel" size={14} />
+                  <span>Xuất Excel (.xlsx)</span>
+                </a>
+                <a className="btn ghost sm" href={exportContractsPdfUrl(active?.id === 'rpt-contracts' ? filters : {})} target="_blank" rel="noreferrer">
+                  <Icon name="printer" size={14} />
+                  <span>In / Tải PDF</span>
+                </a>
                 <button type="button" className="btn ghost sm" onClick={handleExportCsv}>Xuất CSV</button>
               </div>
             </div>

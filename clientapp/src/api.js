@@ -72,6 +72,18 @@ export function downloadCsv(path, params = {}) {
   window.open(url, '_blank')
 }
 
+export function exportContractsXlsxUrl(params = {}) {
+  return `${BASE}/export/contracts.xlsx` + buildQs(params)
+}
+
+export function exportContractsPdfUrl(params = {}) {
+  return `${BASE}/export/contracts.pdf` + buildQs(params)
+}
+
+export function contractPdfUrl(id) {
+  return `/Contract/Pdf/${id}`
+}
+
 export const api = {
   // Generic CRUD for GenericModulePage (0-based paging in MiniContract)
   list: async (path, params = {}) => extractList(await reqData(path + buildQs(params))),

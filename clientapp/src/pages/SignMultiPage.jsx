@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, fmtDate, fmtMoney } from '../api'
+import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtMoney } from '../api'
+import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, Flash, StatusBadge } from '../components/UiKit'
 
 export default function SignMultiPage() {
@@ -57,6 +58,14 @@ export default function SignMultiPage() {
             <div className="muted">Chọn nhiều hợp đồng để gửi ký, ký số USB Token, Server HSM hoặc Remote CA cùng lúc.</div>
           </div>
           <div className="row">
+            <a className="btn ghost sm" href={exportContractsXlsxUrl()} download>
+              <Icon name="excel" size={14} />
+              <span>Xuất Excel (.xlsx)</span>
+            </a>
+            <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer">
+              <Icon name="printer" size={14} />
+              <span>In / Tải PDF</span>
+            </a>
             <button type="button" className="btn ghost sm" onClick={load}>Làm mới</button>
           </div>
         </div>
@@ -106,6 +115,7 @@ export default function SignMultiPage() {
                 <th className="right">Đã ký</th>
                 <th>Ngày tạo</th>
                 <th>Trạng thái</th>
+                <th>Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -121,9 +131,12 @@ export default function SignMultiPage() {
                   <td className="right">{c.signed}/{c.parties}</td>
                   <td>{fmtDate(c.createdAt)}</td>
                   <td><StatusBadge value={c.status} /></td>
+                  <td onClick={e => e.stopPropagation()}>
+                    <a className="btn ghost xs" href={contractPdfUrl(c.id)} target="_blank" rel="noreferrer">PDF</a>
+                  </td>
                 </tr>
               ))}
-              {rows.length === 0 && <tr><td colSpan={8} className="center muted">Chưa có hợp đồng.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={9} className="center muted">Chưa có hợp đồng.</td></tr>}
             </tbody>
           </table>
         </div>

@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { api } from './api'
+import { api, exportContractsPdfUrl, exportContractsXlsxUrl } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
@@ -391,6 +391,14 @@ function Shell() {
               <strong>{activeBreadcrumb.page}</strong>
             </div>
             <div className="row">
+              <a className="btn ghost sm" href={exportContractsXlsxUrl()} download>
+                <Icon name="excel" size={14} />
+                <span>Xuất Excel (.xlsx)</span>
+              </a>
+              <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer">
+                <Icon name="printer" size={14} />
+                <span>In / Tải PDF</span>
+              </a>
               <NavLink to="/contracts?new=1" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
               <NavLink to="/contracts/sign-multi" className="btn sm">
                 <Icon name="signature" size={14} />

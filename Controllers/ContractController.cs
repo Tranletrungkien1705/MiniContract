@@ -475,9 +475,12 @@ public class ContractController(IContractService svc, ICustomerService customerS
         return RedirectToAction(nameof(Detail), new { id });
     }
 
+    private static readonly string PdfFont = OperatingSystem.IsLinux() ? "DejaVu Sans" : "Arial";
+
     // Bản thể hiện PDF của hợp đồng (kèm trạng thái ký các bên)
     public async Task<IActionResult> Pdf(int id)
     {
+        QuestPDF.Settings.License = LicenseType.Community;
         var c = await svc.GetAsync(id);
         if (c == null) return NotFound();
         var (statusText, _) = Ui.Status(c.Status);
@@ -487,7 +490,7 @@ public class ContractController(IContractService svc, ICustomerService customerS
             {
                 page.Margin(40);
                 page.Size(PageSizes.A4);
-                page.DefaultTextStyle(t => t.FontSize(11).FontFamily("Arial"));
+                page.DefaultTextStyle(t => t.FontSize(11).FontFamily(PdfFont));
                 page.Header().Column(col =>
                 {
                     col.Item().Text("HỢP ĐỒNG").FontSize(20).Bold().AlignCenter();
