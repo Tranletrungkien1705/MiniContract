@@ -61,6 +61,36 @@ public sealed class ApiV1ExportController(IContractExportService exportSvc) : Co
             $"BaoCaoHopDong-{DateTime.Now:yyyyMMdd-HHmm}.pdf");
     }
 
+    /// <summary>
+    /// Xuất bảng dữ liệu Master hoặc màn hình 1:1 bất kỳ ra Excel (.xlsx).
+    /// </summary>
+    [HttpPost("table.xlsx")]
+    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public IActionResult ExportTableExcel([FromBody] TableExportRequest req)
+    {
+        var bytes = exportSvc.ExportTableExcel(req ?? new TableExportRequest());
+        var baseName = string.IsNullOrWhiteSpace(req?.FileName) ? "DanhMucMaster" : req!.FileName!.Trim();
+        return File(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"{baseName}-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
+    }
+
+    /// <summary>
+    /// Xuất bảng dữ liệu Master hoặc màn hình 1:1 bất kỳ ra PDF (.pdf).
+    /// </summary>
+    [HttpPost("table.pdf")]
+    [Produces("application/pdf")]
+    public IActionResult ExportTablePdf([FromBody] TableExportRequest req)
+    {
+        var bytes = exportSvc.ExportTablePdf(req ?? new TableExportRequest());
+        var baseName = string.IsNullOrWhiteSpace(req?.FileName) ? "DanhMucMaster" : req!.FileName!.Trim();
+        return File(
+            bytes,
+            "application/pdf",
+            $"{baseName}-{DateTime.Now:yyyyMMdd-HHmm}.pdf");
+    }
+
     private static ContractSearchFilter BuildFilter(
         ContractStatus? status,
         string? q,

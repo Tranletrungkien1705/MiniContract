@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
@@ -18,6 +19,27 @@ public interface IContractExportService
 
     /// <summary>Xuất báo cáo tổng hợp Hợp đồng điện tử ra PDF bằng QuestPDF.</summary>
     Task<byte[]> ExportContractsPdfAsync(ContractSearchFilter filter);
+
+    /// <summary>Xuất bảng dữ liệu Master/nghiệp vụ bất kỳ ra Excel (.xlsx).</summary>
+    byte[] ExportTableExcel(TableExportRequest req);
+
+    /// <summary>Xuất bảng dữ liệu Master/nghiệp vụ bất kỳ ra PDF (.pdf).</summary>
+    byte[] ExportTablePdf(TableExportRequest req);
+}
+
+public sealed class TableExportRequest
+{
+    public string? Title { get; set; }
+    public string? Subtitle { get; set; }
+    public string? FileName { get; set; }
+    public List<TableExportColumn>? Columns { get; set; }
+    public List<Dictionary<string, object?>>? Rows { get; set; }
+}
+
+public sealed class TableExportColumn
+{
+    public string Key { get; set; } = "";
+    public string? Label { get; set; }
 }
 
 /// <summary>
@@ -610,4 +632,198 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
         string Action,
         string Detail,
         string Status);
+
+    /// <inheritdoc />
+    public byte[] ExportTableExcel(TableExportRequest req)
+    {
+        var (cols, rows) = NormalizeTable(req);
+        using var wb = new XLWorkbook();
+        var sheetName = SanitizeSheetName(req.Title ?? "DuLieu");
+        var ws = wb.Worksheets.Add(sheetName);
+
+        var headers = new (string Title, double Width)[cols.Count + 1];
+        headers[0] = ("STT", 7);
+        for (var i = 0; i < cols.Count; i++)
+        {
+            var label = string.IsNullOrWhiteSpace(cols[i].Label) ? cols[i].Key : cols[i].Label!;
+            headers[i + 1] = (label, Math.Clamp(label.Length * 1.4 + 6, 16, 42));
+        }
+
+        ApplyTealHeader(ws, headers);
+
+        if (rows.Count == 0)
+        {
+            ws.Cell(2, 1).Value = 1;
+            ws.Cell(2, 2).Value = "Chưa có dữ liệu.";
+            StyleDataRow(ws, 2, headers.Length, false);
+        }
+        else
+        {
+            for (var rIdx = 0; rIdx < rows.Count; rIdx++)
+            {
+                var r = rIdx + 2;
+                var row = rows[rIdx];
+                ws.Cell(r, 1).Value = rIdx + 1;
+                ws.Cell(r, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                for (var cIdx = 0; cIdx < cols.Count; cIdx++)
+                {
+                    var val = LookupCI(row, cols[cIdx].Key);
+                    ws.Cell(r, cIdx + 2).Value = FormatTableCell(val);
+                }
+                StyleDataRow(ws, r, headers.Length, rIdx % 2 == 1);
+            }
+        }
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    /// <inheritdoc />
+    public byte[] ExportTablePdf(TableExportRequest req)
+    {
+        QuestPDF.Settings.License = LicenseType.Community;
+        var (cols, rows) = NormalizeTable(req);
+        var title = string.IsNullOrWhiteSpace(req.Title) ? "BÁO CÁO DỮ LIỆU DANH MỤC" : req.Title!.Trim();
+        var subtitle = string.IsNullOrWhiteSpace(req.Subtitle) ? $"Tổng số bản ghi: {rows.Count}" : req.Subtitle!.Trim();
+        var visibleCols = cols.Take(10).ToList();
+
+        var bytes = Document.Create(doc =>
+        {
+            doc.Page(page =>
+            {
+                page.Size(PageSizes.A4.Landscape());
+                page.Margin(22);
+                page.DefaultTextStyle(t => t.FontFamily(PdfFont).FontSize(8.5f).FontColor("#0F172A"));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Row(row =>
+                    {
+                        row.RelativeItem().Column(left =>
+                        {
+                            left.Item().Text(title.ToUpperInvariant()).FontSize(14f).Bold().FontColor(TealHeaderHex);
+                            left.Item().Text(subtitle).FontSize(9f).FontColor("#475569");
+                        });
+                        row.ConstantItem(210).AlignRight().Column(right =>
+                        {
+                            right.Item().AlignRight().Text("MiniContract — QContract eSign Pro").Bold().FontSize(9f).FontColor("#0F172A");
+                            right.Item().AlignRight().Text($"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8f).FontColor("#64748B");
+                        });
+                    });
+                    col.Item().PaddingTop(5).LineHorizontal(1.5f).LineColor(TealHeaderHex);
+                });
+
+                page.Content().PaddingVertical(10).Column(col =>
+                {
+                    col.Item().Table(table =>
+                    {
+                        table.ColumnsDefinition(c =>
+                        {
+                            c.ConstantColumn(28);
+                            foreach (var _ in visibleCols) c.RelativeColumn();
+                        });
+
+                        table.Header(h =>
+                        {
+                            h.Cell().Background(TealHeaderHex).Padding(5).AlignCenter().Text("STT").Bold().FontColor("#FFFFFF").FontSize(8f);
+                            foreach (var vc in visibleCols)
+                            {
+                                var lbl = string.IsNullOrWhiteSpace(vc.Label) ? vc.Key : vc.Label!;
+                                h.Cell().Background(TealHeaderHex).Padding(5).Text(lbl).Bold().FontColor("#FFFFFF").FontSize(8f);
+                            }
+                        });
+
+                        if (rows.Count == 0)
+                        {
+                            table.Cell().ColumnSpan((uint)(visibleCols.Count + 1)).Padding(12).AlignCenter()
+                                .Text("Chưa có dữ liệu phù hợp bộ lọc.").FontColor("#64748B");
+                        }
+                        else
+                        {
+                            for (var i = 0; i < rows.Count; i++)
+                            {
+                                var bg = i % 2 == 1 ? ZebraRowHex : "#FFFFFF";
+                                AddPdfCell(table, (i + 1).ToString(), bg, alignCenter: true);
+                                foreach (var vc in visibleCols)
+                                {
+                                    var text = FormatTableCell(LookupCI(rows[i], vc.Key));
+                                    AddPdfCell(table, string.IsNullOrEmpty(text) ? "—" : text, bg);
+                                }
+                            }
+                        }
+                    });
+                });
+
+                page.Footer().Row(f =>
+                {
+                    f.RelativeItem().Text($"MiniContract · Tổng bản ghi: {rows.Count}").FontSize(8f).FontColor("#64748B");
+                    f.ConstantItem(120).AlignRight().Text(x =>
+                    {
+                        x.Span("Trang ").FontSize(8f).FontColor("#64748B");
+                        x.CurrentPageNumber().FontSize(8f).FontColor("#64748B");
+                        x.Span(" / ").FontSize(8f).FontColor("#64748B");
+                        x.TotalPages().FontSize(8f).FontColor("#64748B");
+                    });
+                });
+            });
+        }).GeneratePdf();
+
+        return bytes;
+    }
+
+    private static (List<TableExportColumn> Cols, List<Dictionary<string, object?>> Rows) NormalizeTable(TableExportRequest req)
+    {
+        var rows = req.Rows ?? [];
+        var cols = (req.Columns ?? [])
+            .Where(c => !string.IsNullOrWhiteSpace(c.Key))
+            .ToList();
+
+        if (cols.Count == 0 && rows.Count > 0)
+        {
+            foreach (var k in rows[0].Keys)
+                cols.Add(new TableExportColumn { Key = k, Label = k });
+        }
+        if (cols.Count == 0)
+        {
+            cols.Add(new TableExportColumn { Key = "Info", Label = "Thông tin" });
+        }
+        return (cols, rows);
+    }
+
+    private static object? LookupCI(Dictionary<string, object?> row, string key)
+    {
+        if (row.TryGetValue(key, out var exact)) return exact;
+        foreach (var kv in row)
+            if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase))
+                return kv.Value;
+        return null;
+    }
+
+    private static string FormatTableCell(object? val)
+    {
+        if (val is null) return "";
+        if (val is JsonElement je)
+        {
+            return je.ValueKind switch
+            {
+                JsonValueKind.Null or JsonValueKind.Undefined => "",
+                JsonValueKind.True => "Có",
+                JsonValueKind.False => "Không",
+                JsonValueKind.String => je.GetString() ?? "",
+                JsonValueKind.Number => je.GetRawText(),
+                _ => je.GetRawText()
+            };
+        }
+        if (val is bool b) return b ? "Có" : "Không";
+        if (val is DateTime dt) return dt.ToString("dd/MM/yyyy HH:mm");
+        return Convert.ToString(val) ?? "";
+    }
+
+    private static string SanitizeSheetName(string name)
+    {
+        var cleaned = new string(name.Where(c => !":\\/?*[]".Contains(c)).ToArray()).Trim();
+        if (string.IsNullOrWhiteSpace(cleaned)) cleaned = "DuLieu";
+        return cleaned.Length > 31 ? cleaned[..31] : cleaned;
+    }
 }

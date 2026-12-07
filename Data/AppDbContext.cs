@@ -240,6 +240,7 @@ public partial class AppDbContext : DbContext
         OnModelCreatingTurboBWave4(b);
         OnModelCreatingTurboBWave5(b);
         OnModelCreatingEnterpriseClosure(b);
+        OnModelCreatingMasterCatalog(b);
     }
 
     public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }

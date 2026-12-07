@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Other — FrmProsessing.cs · MiniContract</title>
+  <link rel="stylesheet" href="/screens/_shared/screen-shell.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/screens/_shared/screen-shell.js"></script>
+  <script>
+    window.initQContractScreen({"screenName": "frmprosessing", "exactFile": "FrmProsessing.cs", "folder": "Other", "rawFolder": "idn.ESign.Application", "title": "Other — FrmProsessing.cs", "description": "Theo dõi tiến trình ký số nền (port 1:1 FrmProsessing.cs).", "provenance": "port 1:1 FrmProsessing.cs", "sourcePath": "2020.6.QContract/Dev/V10/ESign/idn.ESign/idn.ESign.Application/FrmProsessing.cs", "apiUrl": "/api/v1/esign/processing-jobs", "searchParam": null, "spaRoute": "/esign-workbench", "columns": [{"key": "jobCode", "label": "Mã phiên"}, {"key": "contractCode", "label": "Mã HĐ"}, {"key": "fileName", "label": "Tên tệp PDF"}, {"key": "signType", "label": "Loại ký"}, {"key": "progressPercent", "label": "Tiến độ (%)"}, {"key": "status", "label": "Trạng thái"}], "actionForm": {"title": "Tạo phiên xử lý ký số (FrmProsessing)", "endpoint": "/api/v1/esign/processing-jobs", "submitLabel": "Ghi nhận phiên xử lý", "fields": [{"name": "contractCode", "label": "Mã hợp đồng", "defaultVal": "HD2605-0005"}, {"name": "fileName", "label": "Tên tệp PDF", "defaultVal": "HD2605-0005.pdf"}, {"name": "signType", "label": "Loại ký", "defaultVal": "USBTOKEN"}, {"name": "progressPercent", "label": "Tiến độ (%)", "type": "number", "defaultVal": "100"}]}});
+  </script>
+</body>
+</html>

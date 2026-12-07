@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { api, downloadCsv, exportRowsToCsv } from '../api'
+import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
+import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 
 function detectPickerType(fieldName = '') {
@@ -51,15 +52,18 @@ export default function GenericModulePage() {
   useEffect(() => { load(page, filters) }, [mod?.id, page])
 
   const cols = useMemo(() => {
+    if (mod?.columns && mod.columns.length > 0) {
+      return mod.columns
+    }
     if (rows.length > 0) {
       const keys = Object.keys(rows[0]).filter(k => {
         const v = rows[0][k]
         if (v !== null && typeof v === 'object') return false
         return !['orgId', 'orgID', 'networkID', 'codeGuid', 'logLUDTimeUTC', 'logLUBy', 'updatedAt', 'createdAt', 'bodyTemplate'].includes(k)
       })
-      return keys.slice(0, 8)
+      return keys.slice(0, 8).map(k => ({ key: k, label: k }))
     }
-    return mod ? mod.fields.slice(0, 7).map(f => f.name) : []
+    return mod ? mod.fields.slice(0, 7).map(f => ({ key: f.name, label: f.label })) : []
   }, [rows, mod])
 
   if (!mod) return <div className="card">Không tìm thấy danh mục.</div>
@@ -90,25 +94,63 @@ export default function GenericModulePage() {
     } catch (e) { flash(false, e.message) }
   }
 
-  const doExport = () => {
-    if (mod.exportHref) {
-      downloadCsv(mod.exportHref, filters)
-      return
+  const [exporting, setExporting] = useState(false)
+
+  const buildExportPayload = async () => {
+    let exportRows = rows
+    try {
+      const res = await api.list(mod.path, { ...filters, page: 0, pageSize: 200 })
+      if (res.items && res.items.length > 0) exportRows = res.items
+    } catch { /* fallback to current page rows */ }
+    return {
+      title: `${mod.title} (${mod.code})`,
+      subtitle: `${mod.group} · Tổng số bản ghi: ${exportRows.length}`,
+      fileName: mod.code.replace(/[^a-zA-Z0-9_-]/g, '_'),
+      columns: cols.map(c => ({ key: c.key, label: c.label })),
+      rows: exportRows,
     }
-    if (!exportRowsToCsv(`${mod.code}.csv`, rows)) {
-      flash(false, 'Không có dữ liệu để xuất CSV.')
-    }
+  }
+
+  const doExportXlsx = async () => {
+    setExporting(true)
+    try {
+      await exportTableXlsx(await buildExportPayload())
+      flash(true, `Đã xuất Excel (.xlsx) cho ${mod.title}!`)
+    } catch (e) { flash(false, e.message) }
+    finally { setExporting(false) }
+  }
+
+  const doExportPdf = async () => {
+    setExporting(true)
+    try {
+      await exportTablePdf(await buildExportPayload())
+    } catch (e) { flash(false, e.message) }
+    finally { setExporting(false) }
   }
 
   return (
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="card-title">{mod.title}</h1>
-          <div className="muted">Nhóm danh mục: {mod.group} · Nhấp vào từng dòng để xem chi tiết</div>
+          <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+            <h1 className="card-title" style={{ margin: 0 }}>{mod.title}</h1>
+            <span className="nav-badge" style={{ background: '#eef2ff', color: '#3730a3' }}>{mod.code}</span>
+          </div>
+          <div className="muted">Danh mục Master QContract · {mod.group} · Tổng {total} bản ghi</div>
         </div>
         <div className="row">
-          {mod.hasExport && <button type="button" className="btn ghost sm" onClick={doExport}>Xuất CSV</button>}
+          {mod.hasExport && (
+            <>
+              <button type="button" className="btn ghost sm" disabled={exporting} onClick={doExportXlsx}>
+                <Icon name="excel" size={14} />
+                <span>Xuất Excel (.xlsx)</span>
+              </button>
+              <button type="button" className="btn ghost sm" disabled={exporting} onClick={doExportPdf}>
+                <Icon name="printer" size={14} />
+                <span>In / Tải PDF</span>
+              </button>
+            </>
+          )}
           {mod.canCreate && (
             <button type="button" className="btn sm" onClick={() => {
               const init = {}
@@ -162,7 +204,7 @@ export default function GenericModulePage() {
         <table>
           <thead>
             <tr>
-              {cols.map(c => <th key={c}>{c}</th>)}
+              {cols.map(c => <th key={c.key}>{c.label}</th>)}
               {(mod.canEdit || mod.canDelete || (mod.actions && mod.actions.length > 0)) && <th>Thao tác</th>}
             </tr>
           </thead>
@@ -172,11 +214,12 @@ export default function GenericModulePage() {
             {!loading && rows.map((row, idx) => (
               <tr key={getRowKey(row) + '_' + idx} className="clickable" onClick={() => setDetailRow(row)}>
                 {cols.map(c => {
-                  const val = row[c]
-                  if (typeof val === 'boolean' || c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive') {
-                    return <td key={c}><StatusBadge value={val} /></td>
+                  const val = getPropCI(row, c.key)
+                  if (typeof val === 'boolean' || c.key.toLowerCase().includes('status') || c.key.toLowerCase().startsWith('flag')) {
+                    return <td key={c.key}><StatusBadge value={val} /></td>
                   }
-                  return <td key={c} className={c.toLowerCase().endsWith('code') || c.toLowerCase().endsWith('no') ? 'mono' : ''}>{val === null || val === undefined || val === '' ? '—' : String(val)}</td>
+                  const isMono = c.key.toLowerCase().endsWith('code') || c.key.toLowerCase().endsWith('no') || c.key.toLowerCase() === 'mst'
+                  return <td key={c.key} className={isMono ? 'mono' : ''}>{val === null || val === undefined || val === '' ? '—' : String(val)}</td>
                 })}
                 {(mod.canEdit || mod.canDelete || (mod.actions && mod.actions.length > 0)) && (
                   <td onClick={e => e.stopPropagation()}>

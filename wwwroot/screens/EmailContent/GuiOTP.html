@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EmailContent — GuiOTP.cshtml · MiniContract</title>
+  <link rel="stylesheet" href="/screens/_shared/screen-shell.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/screens/_shared/screen-shell.js"></script>
+  <script>
+    window.initQContractScreen({"screenName": "guiotp", "exactFile": "GuiOTP.cshtml", "folder": "EmailContent", "rawFolder": "EmailContent", "title": "EmailContent — GuiOTP.cshtml", "description": "Biên tập & gửi mẫu Email hệ thống (GuiOTP.cshtml).", "provenance": "port 1:1 GuiOTP.cshtml", "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/EmailContent/GuiOTP.cshtml", "apiUrl": "/api/v1/email-contents/GuiOTP", "searchParam": null, "spaRoute": "/surveys", "columns": [{"key": "templateType", "label": "Loại mẫu"}, {"key": "contractCode", "label": "Mã HĐ"}, {"key": "recipientEmail", "label": "Email nhận"}, {"key": "subject", "label": "Tiêu đề"}, {"key": "dispatchStatus", "label": "Trạng thái gửi"}], "actionForm": {"title": "Gửi thử mẫu Email GuiOTP", "endpoint": "/api/v1/email-contents/dispatch", "submitLabel": "Gửi Email ngay", "fields": [{"name": "templateType", "label": "Loại mẫu", "defaultVal": "GuiOTP"}, {"name": "contractCode", "label": "Mã HĐ", "defaultVal": "HD2605-0005"}, {"name": "recipientEmail", "label": "Email người nhận", "defaultVal": "doitac@example.vn"}]}});
+  </script>
+</body>
+</html>

@@ -80,6 +80,43 @@ export function exportContractsPdfUrl(params = {}) {
   return `${BASE}/export/contracts.pdf` + buildQs(params)
 }
 
+async function downloadExportBlob(endpoint, payload, fallbackExt) {
+  const res = await fetch(`${BASE}${endpoint}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload || {})
+  })
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '')
+    throw new Error(txt || `Lỗi xuất file (${res.status})`)
+  }
+  const blob = await res.blob()
+  const baseName = (payload?.fileName || 'DanhMucMaster').replace(/[^a-zA-Z0-9_-]/g, '_')
+  const url = URL.createObjectURL(blob)
+  if (fallbackExt === 'pdf') {
+    window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    return true
+  }
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${baseName}.${fallbackExt}`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  return true
+}
+
+export function exportTableXlsx(payload) {
+  return downloadExportBlob('/export/table.xlsx', payload, 'xlsx')
+}
+
+export function exportTablePdf(payload) {
+  return downloadExportBlob('/export/table.pdf', payload, 'pdf')
+}
+
 export function contractPdfUrl(id) {
   return `/Contract/Pdf/${id}`
 }

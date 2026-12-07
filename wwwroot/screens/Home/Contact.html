@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Home — Contact.cshtml · MiniContract</title>
+  <link rel="stylesheet" href="/screens/_shared/screen-shell.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/screens/_shared/screen-shell.js"></script>
+  <script>
+    window.initQContractScreen({"screenName": "contact", "exactFile": "Contact.cshtml", "folder": "Home", "rawFolder": "Home", "title": "Home — Contact.cshtml", "description": "Trang thông tin liên hệ và tiếp nhận yêu cầu hỗ trợ doanh nghiệp.", "provenance": "port 1:1 Contact.cshtml", "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Home/Contact.cshtml", "apiUrl": "/api/v1/home/contact", "searchParam": null, "spaRoute": "/surveys", "columns": [{"key": "fullName", "label": "Họ tên"}, {"key": "email", "label": "Email"}, {"key": "phone", "label": "Điện thoại"}, {"key": "subject", "label": "Chủ đề"}, {"key": "inquiryStatus", "label": "Trạng thái"}], "actionForm": {"title": "Gửi yêu cầu liên hệ hỗ trợ", "endpoint": "/api/v1/home/contact", "submitLabel": "Gửi liên hệ", "fields": [{"name": "fullName", "label": "Họ tên", "defaultVal": "Nguyễn Văn An"}, {"name": "email", "label": "Email", "defaultVal": "an.nv@doanhnghiep.vn"}, {"name": "phone", "label": "Điện thoại", "defaultVal": "0912345678"}, {"name": "subject", "label": "Chủ đề", "defaultVal": "Tư vấn tích hợp ký số"}, {"name": "message", "label": "Nội dung", "defaultVal": "Cần hướng dẫn cấu hình Remote Signing"}]}});
+  </script>
+</body>
+</html>

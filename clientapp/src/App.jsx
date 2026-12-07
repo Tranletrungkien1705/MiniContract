@@ -1,7 +1,7 @@
 /**
- * App.jsx — Khung ứng dụng QContract eSign Pro (eCore+ 2-Level Clean Enterprise Layout).
- * - Top Navbar cố định màu Indigo (#4338ca) gồm 5 module chính + Ctrl+K + Cổng Khách hàng + Chuyển Sys_User.
- * - Left Sub-Sidebar trắng sáng thu gọn được (236px -> 58px), chỉ hiển thị chức năng thuộc module đang chọn.
+ * App.jsx — Khung ứng dụng QContract eSign Pro (Giao diện Doanh nghiệp 2 cấp).
+ * - Top Navbar cố định màu Indigo (#4338ca) gồm các phân hệ chính + Danh mục Master + Tất cả Màn hình 1:1 + Ctrl+K.
+ * - Left Sub-Sidebar trắng sáng thu gọn được, hiển thị chức năng thuộc module đang chọn.
  * - Giữ nguyên toàn bộ route nghiệp vụ, Command Palette (Ctrl+K) và Modal chuyển đổi Sys_User.
  */
 import React, { useEffect, useMemo, useState } from 'react'
@@ -28,6 +28,8 @@ import SystemAccessPage from './pages/SystemAccessPage'
 import SurveysAndContentPage from './pages/SurveysAndContentPage'
 import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
+import ScreensLauncherPage from './pages/ScreensLauncherPage'
+import { SCREENS_110 } from './data/screens110'
 
 const GROUP_ICONS = {
   'Danh mục Hợp đồng & Kênh gửi': 'layers',
@@ -37,7 +39,7 @@ const GROUP_ICONS = {
 }
 
 /**
- * Xây dựng cấu trúc 5 Top-Level Tabs theo chuẩn eCore+ 2-Level Layout.
+ * Xây dựng cấu trúc Top-Level Tabs theo chuẩn giao diện doanh nghiệp 2 cấp.
  * @returns {Array<{key: string, label: string, icon: string, defaultTo: string, sections: Array<{title?: string, items: Array}>}>}
  */
 function buildTopModules() {
@@ -102,12 +104,12 @@ function buildTopModules() {
     },
     {
       key: 'catalog',
-      label: 'Đối tác & Danh mục',
-      icon: 'users',
-      defaultTo: '/customers',
+      label: 'Danh mục Master',
+      icon: 'layers',
+      defaultTo: '/catalog/mst-channels',
       sections: [
         {
-          title: 'Đối tác, Hàng hóa & Hệ thống',
+          title: 'Nghiệp vụ Đối tác & Hệ thống',
           items: [
             { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
             { to: '/products', label: 'Hàng hóa & Định mức', icon: 'warehouse' },
@@ -116,10 +118,34 @@ function buildTopModules() {
             { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
           ],
         },
-        ...Array.from(catalogByGroup.entries()).map(([groupTitle, items]) => ({
-          title: groupTitle,
-          items,
-        })),
+        {
+          title: `Danh mục Master QContract (${CATALOG_REGISTRY.length} bảng)`,
+          items: CATALOG_REGISTRY.map(m => ({
+            to: `/catalog/${m.id}`,
+            label: m.title,
+            sub: m.code,
+            icon: GROUP_ICONS[m.group] || 'layers',
+          })),
+        },
+      ],
+    },
+    {
+      key: 'screens',
+      label: `Tất cả Màn hình 1:1 (${SCREENS_110.length})`,
+      icon: 'activity',
+      defaultTo: '/screens-1-1',
+      sections: [
+        {
+          title: 'Cổng chuyển đổi 1:1 QContract',
+          items: [
+            {
+              to: '/screens-1-1',
+              label: `Tất cả Màn hình 1:1 (${SCREENS_110.length})`,
+              icon: 'activity',
+              count: SCREENS_110.length,
+            },
+          ],
+        },
       ],
     },
     {
@@ -159,13 +185,14 @@ function resolveCanonicalTabKey(pathname, modules) {
       }
     }
   }
+  if (pathname.startsWith('/screens-1-1')) return 'screens'
   if (pathname.startsWith('/catalog/')) return 'catalog'
   if (pathname.startsWith('/contracts')) return 'contracts'
   return 'overview'
 }
 
 /**
- * Khung giao diện eCore+ 2 cấp (Top Navbar 56px + Left Sub-Sidebar 236px + Workspace).
+ * Khung giao diện Doanh nghiệp 2 cấp (Top Navbar 56px + Left Sub-Sidebar 236px + Workspace).
  * @returns {JSX.Element}
  */
 function Shell() {
@@ -478,6 +505,7 @@ export default function App() {
         <Route path="/system-ops" element={<SystemAccessPage />} />
         <Route path="/surveys" element={<SurveysAndContentPage />} />
         <Route path="/reports" element={<ReportsHubPage />} />
+        <Route path="/screens-1-1" element={<ScreensLauncherPage />} />
         <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
         <Route path="*" element={<DashboardPage />} />
       </Route>

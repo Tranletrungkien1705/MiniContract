@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Contract_Contract — CreateMulti.cshtml · MiniContract</title>
+  <link rel="stylesheet" href="/screens/_shared/screen-shell.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/screens/_shared/screen-shell.js"></script>
+  <script>
+    window.initQContractScreen({"screenName": "createmulti", "exactFile": "CreateMulti.cshtml", "folder": "Contract_Contract", "rawFolder": "Contract_Contract", "title": "Contract_Contract — CreateMulti.cshtml", "description": "Xử lý lập hợp đồng hàng loạt, lưu nháp & kết quả xử lý lô hợp đồng.", "provenance": "port 1:1 CreateMulti.cshtml", "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/CreateMulti.cshtml", "apiUrl": "/api/v1/contracts?page=0&pageSize=30", "searchParam": "q", "spaRoute": "/contracts/create-multi", "columns": [{"key": "code", "label": "Mã hệ thống"}, {"key": "contractNo", "label": "Số hợp đồng"}, {"key": "title", "label": "Tên hợp đồng"}, {"key": "value", "label": "Giá trị"}, {"key": "statusName", "label": "Trạng thái"}], "actionForm": {"title": "Khởi tạo nhanh lô hợp đồng (CreateMulti)", "endpoint": "/api/v1/contracts/create-multi", "submitLabel": "Tạo lô hợp đồng", "fields": [{"name": "tContractCode", "label": "Mã mẫu HĐ", "defaultVal": "TPL-001"}, {"name": "titlePrefix", "label": "Tiền tố tên HĐ", "defaultVal": "Hợp đồng lô QContract"}, {"name": "customerCodes", "label": "Mã KH (ngăn cách dấu phẩy)", "defaultVal": "KH-001,KH-002"}]}});
+  </script>
+</body>
+</html>
