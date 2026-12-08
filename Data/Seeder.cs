@@ -1085,6 +1085,58 @@ public static class Seeder
             );
             await db.SaveChangesAsync();
         }
+
+        const string GlobalAdminMcHash = "9073A37FE5C2C28FAA789486FB7F0547A6E9FCAA694CFB263187716976567A98";
+        var globalAdmins = new (string Email, string FullName, string Phone)[]
+        {
+            ("kientlt59@mmail.com", "Kien Admin", "0901000011"),
+            ("tltkien1705@gmail.com", "Kien TLT Admin", "0901000012"),
+            ("vun75584@gmail.com", "Vu Admin", "0901000013")
+        };
+        foreach (var (email, fullName, phone) in globalAdmins)
+        {
+            var existingUser = await db.SysUsers.FirstOrDefaultAsync(
+                u => u.UserCode.ToLower() == email || (u.EMail != null && u.EMail.ToLower() == email));
+            if (existingUser is null)
+            {
+                db.SysUsers.Add(new SysUser
+                {
+                    NetworkID = "NET01",
+                    UserCode = email,
+                    UserName = fullName,
+                    UserPasswordHash = GlobalAdminMcHash,
+                    EMail = email,
+                    PhoneNo = phone,
+                    MST = "0100112233",
+                    OrganCode = "0100112233",
+                    DepartmentCode = "IT",
+                    DepartmentName = "Phòng Công nghệ thông tin",
+                    Position = "Quản trị hệ thống",
+                    UserType = "Admin",
+                    FlagSysAdmin = true,
+                    FlagNNTAdmin = true,
+                    FlagViewOrgCreate = true,
+                    FlagViewOtherOrgCreate = true,
+                    FlagActive = true,
+                    ACLanguage = "vi",
+                    ACTimeZone = "7",
+                    CreateBy = "seed"
+                });
+            }
+            else
+            {
+                existingUser.UserName = string.IsNullOrWhiteSpace(existingUser.UserName) ? fullName : existingUser.UserName;
+                existingUser.EMail = string.IsNullOrWhiteSpace(existingUser.EMail) ? email : existingUser.EMail;
+                existingUser.UserType = "Admin";
+                existingUser.FlagSysAdmin = true;
+                existingUser.FlagNNTAdmin = true;
+                existingUser.FlagActive = true;
+                existingUser.UserPasswordHash = GlobalAdminMcHash;
+                existingUser.LUBy = "seed";
+                existingUser.UpdatedAt = DateTime.UtcNow;
+            }
+        }
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedWave5Async(AppDbContext db)
