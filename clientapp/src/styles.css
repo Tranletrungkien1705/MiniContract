@@ -127,6 +127,27 @@ body {
 .mc-subnav { flex: 1; overflow-y: auto; padding: 8px 10px 18px; }
 .mc-subnav::-webkit-scrollbar { width: 5px; }
 .mc-subnav::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 99px; }
+.mc-tier-block { margin-bottom: 8px; }
+.mc-tier-head {
+  display: flex; align-items: center; gap: 7px; padding: 7px 8px 4px; margin-top: 4px;
+  font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+  color: #475569; border-bottom: 1px dashed #e2e8f0;
+}
+.mc-tier-no {
+  width: 17px; height: 17px; border-radius: 5px; display: inline-grid; place-items: center;
+  font-size: 10px; font-weight: 800; color: #fff; background: var(--brand); flex-shrink: 0;
+}
+.mc-tier-head.tier-phase-input .mc-tier-no { background: #2563eb; }
+.mc-tier-head.tier-phase-process .mc-tier-no { background: #4f46e5; }
+.mc-tier-head.tier-phase-approve .mc-tier-no { background: #d97706; }
+.mc-tier-head.tier-phase-done .mc-tier-no { background: #0f766e; }
+.mc-tier-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-master-toggle {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 10px; margin: 6px 0 2px; border: 1px dashed #cbd5e1; border-radius: 8px;
+  background: #f8fafc; color: #334155; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.mc-master-toggle:hover { background: var(--brand-soft); color: var(--brand); border-color: var(--brand-border); }
 .mc-sub-group {
   padding: 10px 10px 4px; font-size: 10.5px; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.05em; color: var(--text-muted);
@@ -147,7 +168,10 @@ body {
 .mc-sidebar.collapsed .mc-sidebar-title,
 .mc-sidebar.collapsed .mc-sidebar-search,
 .mc-sidebar.collapsed .mc-sub-group,
+.mc-sidebar.collapsed .mc-tier-name,
+.mc-sidebar.collapsed .mc-master-toggle,
 .mc-sidebar.collapsed .mc-sidebar-foot { display: none; }
+.mc-sidebar.collapsed .mc-tier-head { justify-content: center; border-bottom: none; padding: 6px 0 2px; }
 .mc-sidebar.collapsed .mc-sublink { justify-content: center; padding: 10px; }
 
 .mc-sidebar-foot {

@@ -43,159 +43,109 @@ const GROUP_ICONS = {
   'Hệ thống & Phân quyền': 'shield',
 }
 
-/**
- * Xây dựng cấu trúc Top-Level Tabs theo chuẩn giao diện doanh nghiệp 2 cấp.
- * @returns {Array<{key: string, label: string, icon: string, defaultTo: string, sections: Array<{title?: string, items: Array}>}>}
- */
-function buildTopModules() {
-  const catalogByGroup = new Map()
-  for (const m of CATALOG_REGISTRY) {
-    if (!catalogByGroup.has(m.group)) catalogByGroup.set(m.group, [])
-    catalogByGroup.get(m.group).push({
-      to: `/catalog/${m.id}`,
-      label: m.title,
-      sub: m.code,
-      icon: GROUP_ICONS[m.group] || 'layers',
-    })
+function isLinkMatched(to, loc) {
+  const [p, qs] = to.split('?')
+  if (qs) {
+    if (loc.pathname !== p) return false
+    const targetSp = new URLSearchParams(qs)
+    const curSp = new URLSearchParams(loc.search)
+    for (const [k, v] of targetSp.entries()) {
+      if (curSp.get(k) !== v) return false
+    }
+    return true
   }
-
-  return [
-    {
-      key: 'overview',
-      label: 'Tổng quan',
-      icon: 'dashboard',
-      defaultTo: '/',
-      sections: [
-        {
-          items: [
-            { to: '/', label: 'Tổng quan điều hành', icon: 'dashboard', end: true },
-            { to: '/contracts/sign-multi', label: 'Hợp đồng chờ ký', icon: 'signature' },
-          ],
-        },
-      ],
-    },
-    {
-      key: 'contracts',
-      label: 'Hợp đồng & Ký số',
-      icon: 'signature',
-      defaultTo: '/contracts',
-      sections: [
-        {
-          items: [
-            { to: '/contracts', label: 'Quản lý Hợp đồng', icon: 'order', end: true },
-            { to: '/governance', label: 'Quy trình & Gia hạn Pro', icon: 'shield' },
-            { to: '/contracts/create-multi', label: 'Tạo hàng loạt', icon: 'layers' },
-            { to: '/contracts/sign-multi', label: 'Ký & Gửi nhiều HĐ', icon: 'signature' },
-            { to: '/contract-parties', label: 'Các bên ký', icon: 'users' },
-            { to: '/esign-portal', label: 'Cổng Ký ESign', icon: 'qr' },
-            { to: '/esign-workbench', label: 'Kiểm thử & Tiến trình Ký số', icon: 'activity' },
-          ],
-        },
-      ],
-    },
-    {
-      key: 'templates',
-      label: 'Mẫu & Tài liệu',
-      icon: 'folder',
-      defaultTo: '/temp-contracts',
-      sections: [
-        {
-          items: [
-            { to: '/temp-contracts', label: 'Mẫu hợp đồng', icon: 'fileCheck' },
-            { to: '/service-templates', label: 'Mẫu HĐ Dịch vụ & Import', icon: 'layers' },
-            { to: '/pdf-templates', label: 'Mẫu PDF & Ô ký', icon: 'wrench' },
-            { to: '/document-vault', label: 'Kho lưu trữ tài liệu', icon: 'folder' },
-          ],
-        },
-      ],
-    },
-    {
-      key: 'catalog',
-      label: 'Danh mục Master',
-      icon: 'layers',
-      defaultTo: '/catalog/mst-channels',
-      sections: [
-        {
-          title: 'Nghiệp vụ Đối tác & Hệ thống',
-          items: [
-            { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
-            { to: '/products', label: 'Hàng hóa & Định mức', icon: 'warehouse' },
-            { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
-            { to: '/network-provisioning', label: 'Cấp phát Tenant Network', icon: 'layers' },
-            { to: '/system-ops', label: 'Phân quyền · Kênh gửi · License', icon: 'settings' },
-            { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
-          ],
-        },
-        {
-          title: `Danh mục Master QContract (${CATALOG_REGISTRY.length} bảng)`,
-          items: CATALOG_REGISTRY.map(m => ({
-            to: `/catalog/${m.id}`,
-            label: m.title,
-            sub: m.code,
-            icon: GROUP_ICONS[m.group] || 'layers',
-          })),
-        },
-      ],
-    },
-    {
-      key: 'screens',
-      label: `Màn hình (${SCREENS_110.length})`,
-      icon: 'activity',
-      defaultTo: '/screens-1-1',
-      sections: [
-        {
-          title: `Danh mục ${SCREENS_110.length} Màn hình SPA`,
-          items: [
-            {
-              to: '/screens-1-1',
-              label: `Tất cả Màn hình SPA (${SCREENS_110.length})`,
-              icon: 'activity',
-              count: SCREENS_110.length,
-            },
-          ],
-        },
-      ],
-    },
-    {
-      key: 'reports',
-      label: `Báo cáo (${REPORTS_CATALOG.length})`,
-      icon: 'chart',
-      defaultTo: '/reports',
-      sections: [
-        {
-          items: [
-            {
-              to: '/reports',
-              label: `Trung tâm ${REPORTS_CATALOG.length} báo cáo & Xuất CSV`,
-              icon: 'chart',
-              count: REPORTS_CATALOG.length,
-            },
-          ],
-        },
-      ],
-    },
-  ]
+  if (loc.pathname !== p) return false
+  if ((p === '/governance' || p === '/esign-portal' || p === '/esign-workbench') && loc.search.includes('tab=')) return false
+  return true
 }
 
-/**
- * Xác định tab chính (canonical) tương ứng với đường dẫn hiện tại.
- * @param {string} pathname
- * @param {Array} modules
- * @returns {string}
- */
-function resolveCanonicalTabKey(pathname, modules) {
+function buildProcessTiers() {
+  const masterItems = CATALOG_REGISTRY.map(m => ({
+    to: `/catalog/${m.id}`,
+    label: m.title,
+    sub: m.code,
+    icon: GROUP_ICONS[m.group] || 'layers',
+  }))
+
+  return {
+    topTabs: [
+      { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
+      { key: 'tier1', label: '1. Soạn & Mẫu HĐ', icon: 'layers', defaultTo: '/service-templates' },
+      { key: 'tier2', label: '2. Duyệt & eKYC/OTP', icon: 'signature', defaultTo: '/governance?tab=workflow' },
+      { key: 'tier3', label: '3. Ký số & Gia hạn', icon: 'shield', defaultTo: '/contracts/sign-multi' },
+      { key: 'tier4', label: `4. Lưu trữ & Master (${SCREENS_110.length})`, icon: 'chart', defaultTo: '/document-vault' },
+    ],
+    tiers: [
+      {
+        key: 'tier1',
+        tierNo: 1,
+        phase: 'input',
+        title: 'Tầng 1 · Soạn thảo & Mẫu Hợp đồng',
+        items: [
+          { to: '/', label: 'Tổng quan điều hành', icon: 'dashboard', end: true },
+          { to: '/service-templates', label: 'Mẫu HĐ Dịch vụ & Import', icon: 'layers' },
+          { to: '/temp-contracts', label: 'Mẫu hợp đồng (Temp)', icon: 'fileCheck' },
+          { to: '/pdf-templates', label: 'Mẫu PDF & Ô ký', icon: 'wrench' },
+          { to: '/contracts', label: 'Quản lý Hợp đồng', icon: 'order', end: true },
+          { to: '/contracts/create-multi', label: 'Tạo HĐ hàng loạt', icon: 'layers' },
+        ],
+      },
+      {
+        key: 'tier2',
+        tierNo: 2,
+        phase: 'approve',
+        title: 'Tầng 2 · Trình duyệt & Xác thực eKYC',
+        items: [
+          { to: '/governance?tab=workflow', label: 'Ma trận Duyệt & Ký đa bên', icon: 'shield' },
+          { to: '/contract-parties', label: 'Các bên ký kết', icon: 'users' },
+          { to: '/esign-portal?tab=otp', label: 'Xác thực eKYC / OTP & QR', icon: 'qr' },
+          { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
+          { to: '/products', label: 'Hàng hóa & Định mức', icon: 'warehouse' },
+        ],
+      },
+      {
+        key: 'tier3',
+        tierNo: 3,
+        phase: 'process',
+        title: 'Tầng 3 · Ký số PAdES/CeCA & Gia hạn',
+        items: [
+          { to: '/contracts/sign-multi', label: 'Ký số PAdES & Gửi nhiều HĐ', icon: 'signature' },
+          { to: '/esign-portal?tab=portal', label: 'Cổng Ký Đối tác & CeCA', icon: 'qr' },
+          { to: '/esign-workbench?tab=processing', label: 'Kiểm thử & Tiến trình Ký số', icon: 'activity' },
+          { to: '/governance?tab=renewals', label: 'Thanh toán & Gia hạn 30/60/90d', icon: 'finance' },
+        ],
+      },
+      {
+        key: 'tier4',
+        tierNo: 4,
+        phase: 'done',
+        title: 'Tầng 4 · Lưu trữ, SLA, BI & Master',
+        items: [
+          { to: '/document-vault', label: 'Kho lưu trữ tài liệu số', icon: 'folder' },
+          { to: '/reports', label: `Trung tâm ${REPORTS_CATALOG.length} Báo cáo SLA & BI`, icon: 'chart', count: REPORTS_CATALOG.length },
+          { to: '/screens-1-1', label: `Tất cả Màn hình SPA (${SCREENS_110.length})`, icon: 'activity', count: SCREENS_110.length },
+          { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
+          { to: '/network-provisioning', label: 'Cấp phát Tenant Network', icon: 'layers' },
+          { to: '/system-ops', label: 'Phân quyền · Kênh · License', icon: 'settings' },
+          { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
+        ],
+        masterItems,
+      },
+    ],
+  }
+}
+
+function resolveCanonicalTabKey(pathname, search, tiers) {
   if (pathname === '/') return 'overview'
-  for (const mod of modules) {
-    if (mod.key === 'overview') continue
-    for (const sec of mod.sections) {
-      for (const it of sec.items) {
-        if (it.to === pathname) return mod.key
-      }
+  for (const tier of tiers) {
+    if (tier.items.some(it => it.to !== '/' && isLinkMatched(it.to, { pathname, search }))) {
+      return tier.key
     }
   }
-  if (pathname.startsWith('/screens-1-1')) return 'screens'
-  if (pathname.startsWith('/catalog/')) return 'catalog'
-  if (pathname.startsWith('/contracts') || pathname.startsWith('/governance')) return 'contracts'
+  if (pathname.startsWith('/screens-1-1') || pathname.startsWith('/catalog/') || pathname.startsWith('/reports')) return 'tier4'
+  if (pathname.startsWith('/contracts/sign-multi')) return 'tier3'
+  if (pathname.startsWith('/contracts') || pathname.startsWith('/temp') || pathname.startsWith('/service-templates')) return 'tier1'
+  if (pathname.startsWith('/governance') || pathname.startsWith('/esign')) return 'tier2'
   return 'overview'
 }
 
@@ -204,14 +154,15 @@ function resolveCanonicalTabKey(pathname, modules) {
  * @returns {JSX.Element}
  */
 function Shell() {
-  const modules = useMemo(() => buildTopModules(), [])
+  const { topTabs, tiers } = useMemo(() => buildProcessTiers(), [])
   const loc = useLocation()
   const nav = useNavigate()
 
-  const [activeTabKey, setActiveTabKey] = useState(() => resolveCanonicalTabKey(loc.pathname, modules))
+  const [activeTabKey, setActiveTabKey] = useState(() => resolveCanonicalTabKey(loc.pathname, loc.search, tiers))
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
+  const [masterOpen, setMasterOpen] = useState(() => loc.pathname.startsWith('/catalog/'))
   const [cmdOpen, setCmdOpen] = useState(false)
   const [operator, setOperator] = useState(() => {
     try {
@@ -261,12 +212,9 @@ function Shell() {
 
   useEffect(() => {
     setMobileNavOpen(false)
-    const currentMod = modules.find(m => m.key === activeTabKey)
-    const inCurrentTab = currentMod?.sections.some(s => s.items.some(it => it.to === loc.pathname))
-    if (!inCurrentTab) {
-      setActiveTabKey(resolveCanonicalTabKey(loc.pathname, modules))
-    }
-  }, [loc.pathname, modules, activeTabKey])
+    setActiveTabKey(resolveCanonicalTabKey(loc.pathname, loc.search, tiers))
+    if (loc.pathname.startsWith('/catalog/')) setMasterOpen(true)
+  }, [loc.pathname, loc.search, tiers])
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -298,40 +246,39 @@ function Shell() {
   }, [consentModal, operator])
 
   const activeModule = useMemo(
-    () => modules.find(m => m.key === activeTabKey) || modules[0],
-    [modules, activeTabKey]
+    () => topTabs.find(m => m.key === activeTabKey) || topTabs[0],
+    [topTabs, activeTabKey]
   )
 
   const commandItems = useMemo(() => {
     const list = []
     const seen = new Set()
-    for (const m of modules) {
-      for (const s of m.sections) {
-        for (const it of s.items) {
-          if (seen.has(it.to)) continue
-          seen.add(it.to)
-          list.push({ label: it.label, group: m.label, path: it.to })
-        }
+    for (const tier of tiers) {
+      for (const it of tier.items) {
+        if (seen.has(it.to)) continue
+        seen.add(it.to)
+        list.push({ label: it.label, group: tier.title, path: it.to })
+      }
+      for (const it of (tier.masterItems || [])) {
+        if (seen.has(it.to)) continue
+        seen.add(it.to)
+        list.push({ label: it.label, group: 'Danh mục Master', path: it.to })
       }
     }
     return list
-  }, [modules])
+  }, [tiers])
 
   const activeBreadcrumb = useMemo(() => {
-    for (const s of activeModule.sections) {
-      for (const it of s.items) {
-        if (it.to === loc.pathname) return { group: activeModule.label, page: it.label }
+    for (const tier of tiers) {
+      for (const it of tier.items) {
+        if (isLinkMatched(it.to, loc)) return { group: tier.title, page: it.label }
       }
-    }
-    for (const m of modules) {
-      for (const s of m.sections) {
-        for (const it of s.items) {
-          if (it.to === loc.pathname) return { group: m.label, page: it.label }
-        }
+      for (const it of (tier.masterItems || [])) {
+        if (loc.pathname === it.to) return { group: 'Danh mục Master', page: it.label }
       }
     }
     return { group: activeModule.label, page: 'Chi tiết phân hệ' }
-  }, [activeModule, modules, loc.pathname])
+  }, [activeModule, tiers, loc])
 
   const q = navQuery.trim().toLowerCase()
   const filterItems = (items) => {
@@ -345,12 +292,10 @@ function Shell() {
 
   const handleSelectTopTab = (mod) => {
     setActiveTabKey(mod.key)
+    if (mod.key === 'tier4') setMasterOpen(true)
     setNavQuery('')
     setMobileNavOpen(false)
-    const hasCurrent = mod.sections.some(s => s.items.some(it => it.to === loc.pathname))
-    if (!hasCurrent) {
-      nav(mod.defaultTo)
-    }
+    nav(mod.defaultTo)
   }
 
   const doSignIn = async (u, customPwd) => {
@@ -455,7 +400,7 @@ function Shell() {
         </NavLink>
 
         <nav className="mc-top-tabs" aria-label="Phân hệ chính">
-          {modules.map(mod => (
+          {topTabs.map(mod => (
             <button
               key={mod.key}
               type="button"
@@ -506,7 +451,7 @@ function Shell() {
         )}
         <aside className={`mc-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="mc-sidebar-head">
-            <span className="mc-sidebar-title">{activeModule.label}</span>
+            <span className="mc-sidebar-title">Quy trình 4 Tầng · HĐĐT</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button
                 type="button"
@@ -531,33 +476,67 @@ function Shell() {
 
           <div className="mc-sidebar-search">
             <input
-              placeholder="Lọc chức năng..."
+              placeholder="Lọc chức năng & Master..."
               value={navQuery}
               onChange={e => setNavQuery(e.target.value)}
             />
           </div>
 
           <nav className="mc-subnav" aria-label="Chức năng phân hệ">
-            {activeModule.sections.map((sec, sIdx) => {
-              const visible = filterItems(sec.items)
-              if (visible.length === 0) return null
+            {tiers.map(tier => {
+              const visible = filterItems(tier.items)
+              const mVis = filterItems(tier.masterItems || [])
+              const showMaster = tier.key === 'tier4' && (masterOpen || Boolean(q) || loc.pathname.startsWith('/catalog/'))
+              if (visible.length === 0 && mVis.length === 0) return null
+              const isTierActive = activeTabKey === tier.key
               return (
-                <div key={sec.title || sIdx}>
-                  {sec.title && <div className="mc-sub-group">{sec.title}</div>}
-                  {visible.map(it => (
-                    <NavLink
-                      key={it.to}
-                      to={it.to}
-                      end={it.end}
-                      title={sidebarCollapsed ? it.label : undefined}
-                      onClick={() => setMobileNavOpen(false)}
-                      className={({ isActive }) => `mc-sublink ${isActive ? 'active' : ''}`}
-                    >
-                      <Icon name={it.icon || 'order'} size={15} />
-                      <span className="mc-sublink-label">{it.label}</span>
-                      {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
-                    </NavLink>
-                  ))}
+                <div key={tier.key} className={`mc-tier-block ${isTierActive ? 'tier-active' : ''}`}>
+                  <div className={`mc-tier-head tier-phase-${tier.phase}`} title={tier.title}>
+                    <span className="mc-tier-no">{tier.tierNo}</span>
+                    <span className="mc-tier-name">{tier.title.replace(/^Tầng \d+ · /, '')}</span>
+                  </div>
+                  {visible.map(it => {
+                    const active = isLinkMatched(it.to, loc)
+                    return (
+                      <NavLink
+                        key={it.to}
+                        to={it.to}
+                        end={it.end}
+                        title={sidebarCollapsed ? it.label : undefined}
+                        onClick={() => setMobileNavOpen(false)}
+                        className={() => `mc-sublink ${active ? 'active' : ''}`}
+                      >
+                        <Icon name={it.icon || 'order'} size={15} />
+                        <span className="mc-sublink-label">{it.label}</span>
+                        {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
+                      </NavLink>
+                    )
+                  })}
+                  {tier.key === 'tier4' && (tier.masterItems?.length || 0) > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        className="mc-master-toggle"
+                        onClick={() => setMasterOpen(o => !o)}
+                        aria-expanded={showMaster}
+                      >
+                        <span>Danh mục Master ({CATALOG_REGISTRY.length})</span>
+                        <span>{showMaster ? '▴' : '▾'}</span>
+                      </button>
+                      {showMaster && mVis.map(it => (
+                        <NavLink
+                          key={it.to}
+                          to={it.to}
+                          title={sidebarCollapsed ? it.label : undefined}
+                          onClick={() => setMobileNavOpen(false)}
+                          className={({ isActive }) => `mc-sublink ${isActive ? 'active' : ''}`}
+                        >
+                          <Icon name={it.icon || 'layers'} size={14} />
+                          <span className="mc-sublink-label">{it.label}</span>
+                        </NavLink>
+                      ))}
+                    </>
+                  )}
                 </div>
               )
             })}
@@ -704,6 +683,8 @@ function Shell() {
         key={operator?.authenticated ? operator.userCode : 'guest'}
         botName="ContractCopilot"
         roleLabel={operator?.authenticated ? (operator.roles?.join(', ') || 'Kinh doanh B2B') : 'Guest (Đăng nhập để soạn HĐ)'}
+        providerLabel="Gemini 3.5 Flash"
+        onActionConfirmed={() => window.dispatchEvent(new CustomEvent('vinacore:refresh'))}
         welcomeMessage="Xin chào! Tôi là ContractCopilot — trợ lý Pháp chế & Kinh doanh B2B của QContract Pro. Bạn có thể xem mẫu HĐDV, kiểm tra hợp đồng sắp hết hạn, theo dõi trạng thái ký số hoặc tạo dự thảo hợp đồng dịch vụ (qua Thẻ Xác Nhận)."
         suggestedPrompts={[
           'Xem danh sách mẫu HĐDV chuẩn và doanh nghiệp',

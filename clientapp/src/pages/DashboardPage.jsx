@@ -3,11 +3,12 @@
  * Hiển thị KPI điều hành, Biểu đồ cột theo loại/tháng, Biểu đồ tròn Donut theo trạng thái,
  * Hộp thư hợp đồng chờ ký và Hạn mức License.
  */
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, StatusBadge } from '../components/UiKit'
+import { VinaWorkflowMap } from '../vinacore-ui/index.js'
 
 /**
  * Trang Tổng quan điều hành hợp đồng điện tử.
@@ -53,12 +54,109 @@ export default function DashboardPage() {
     })
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+    const onRefresh = () => load()
+    window.addEventListener('vinacore:refresh', onRefresh)
+    return () => window.removeEventListener('vinacore:refresh', onRefresh)
+  }, [])
 
   const licenses = summary?.licenses || []
   const barData = chartMode === 'type' ? (analytics?.byType || []) : (analytics?.byMonth || [])
   const donutSlices = analytics?.byStatus || []
   const pendingInbox = analytics?.pendingInbox || []
+  const renewalPendingCount = (renewalDash?.within30DaysCount ?? 0) + (renewalDash?.expiredCount ?? 0)
+
+  const workflowSteps = useMemo(() => ([
+    {
+      id: 'b1',
+      stepNo: 1,
+      phase: 'input',
+      title: 'Chọn Mẫu HĐ & Soạn thảo',
+      subtitle: 'Chọn mẫu HĐDV chuẩn/doanh nghiệp, chèn điều khoản & khởi tạo dự thảo.',
+      role: 'Kinh doanh',
+      count: (counts?.templates ?? 0) + (dash?.draft ?? 0),
+      countLabel: 'mẫu & nháp',
+      status: 'ok',
+      to: '/service-templates',
+    },
+    {
+      id: 'b2',
+      stepNo: 2,
+      phase: 'approve',
+      title: 'Trình duyệt Nội bộ & Ma trận Phê duyệt',
+      subtitle: 'Kiểm soát Pháp chế (Checker), đối chiếu phiên bản điều khoản & định tuyến ký.',
+      role: 'Pháp chế',
+      count: summary?.pendingForUser ?? 0,
+      countLabel: 'chờ duyệt',
+      pendingCount: summary?.pendingForUser ?? 0,
+      status: (summary?.pendingForUser ?? 0) > 0 ? 'warn' : 'ok',
+      to: '/governance?tab=workflow',
+    },
+    {
+      id: 'b3',
+      stepNo: 3,
+      phase: 'process',
+      title: 'Gửi Đối tác & Xác thực eKYC/OTP',
+      subtitle: 'Phát hành phiên ký qua Email/Zalo ZNS, cấp mã OTP & xác thực danh tính.',
+      role: 'Vận hành',
+      count: summary?.pendingForOther ?? 0,
+      countLabel: 'chờ OTP',
+      pendingCount: summary?.pendingForOther ?? 0,
+      status: (summary?.pendingForOther ?? 0) > 0 ? 'warn' : 'ok',
+      to: '/esign-portal?tab=otp',
+    },
+    {
+      id: 'b4',
+      stepNo: 4,
+      phase: 'process',
+      title: 'Ký số PAdES/USB/SmartCA Nội bộ',
+      subtitle: 'Ký số hàng loạt bằng USB Token, Server HSM hoặc Remote CA nội bộ.',
+      role: 'Lãnh đạo',
+      count: dash?.awaitingSign ?? 0,
+      countLabel: 'chờ ký',
+      pendingCount: dash?.awaitingSign ?? 0,
+      status: (dash?.awaitingSign ?? 0) > 0 ? 'warn' : 'ok',
+      to: '/contracts/sign-multi',
+    },
+    {
+      id: 'b5',
+      stepNo: 5,
+      phase: 'approve',
+      title: 'Ký số Đối tác & Chứng thực CeCA',
+      subtitle: 'Đối tác hoàn tất ký số trên Cổng eSign, kiểm thử chứng thư & trục CeCA.',
+      role: 'Đối tác',
+      count: pendingInbox.length,
+      countLabel: 'chờ đối tác',
+      status: pendingInbox.length > 0 ? 'warn' : 'ok',
+      to: '/esign-workbench?tab=processing',
+    },
+    {
+      id: 'b6',
+      stepNo: 6,
+      phase: 'finance',
+      title: 'Theo dõi Đợt Thanh toán & Gia hạn',
+      subtitle: 'Giám sát công nợ hợp đồng, cảnh báo sắp/quá hạn 30/60/90 ngày & tái ký.',
+      role: 'Kế toán',
+      count: renewalPendingCount,
+      countLabel: 'cần gia hạn',
+      pendingCount: renewalPendingCount,
+      status: (renewalDash?.expiredCount ?? 0) > 0 ? 'danger' : (renewalDash?.within30DaysCount ?? 0) > 0 ? 'warn' : 'ok',
+      to: '/governance?tab=renewals',
+    },
+    {
+      id: 'b7',
+      stepNo: 7,
+      phase: 'done',
+      title: 'Lưu trữ Số, Tra cứu & Báo cáo SLA',
+      subtitle: 'Lưu kho hồ sơ đã ký, truy xuất Audit Trail & xuất báo cáo SLA/BI.',
+      role: 'Quản lý',
+      count: dash?.completed ?? 0,
+      countLabel: 'hoàn tất',
+      status: 'ok',
+      to: '/document-vault',
+    },
+  ]), [counts, dash, summary, pendingInbox.length, renewalDash, renewalPendingCount])
 
   const kpiCards = [
     { label: 'Tổng hợp đồng điện tử', val: dash ? fmtNum(dash.total) : '…', icon: 'order', to: '/contracts', sub: 'Quản lý vòng đời HĐ', delta: 'Hoạt động' },
@@ -71,6 +169,14 @@ export default function DashboardPage() {
 
   return (
     <div>
+      <VinaWorkflowMap
+        title="Bản đồ Luồng Hợp đồng Điện tử & Ký số 7 Bước"
+        subtitle="Từ Chọn mẫu & Soạn thảo → Duyệt nội bộ → eKYC/OTP → Ký số PAdES/SmartCA → Chứng thực CeCA → Thanh toán & Gia hạn → Lưu trữ & Báo cáo SLA."
+        steps={workflowSteps}
+        activeStepId={(renewalDash?.expiredCount ?? 0) > 0 ? 'b6' : (dash?.awaitingSign ?? 0) > 0 ? 'b4' : 'b1'}
+        onSelectStep={(step) => step?.to && nav(step.to)}
+      />
+
       <div className="card">
         <div className="card-header" style={{ marginBottom: 0, paddingBottom: 0, borderBottom: 'none' }}>
           <div>

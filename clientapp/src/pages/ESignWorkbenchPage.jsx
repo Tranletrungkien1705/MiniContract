@@ -3,6 +3,7 @@
  * Hợp nhất các màn hình: SignTest.cshtml, SignScripts_bk.cshtml, Sign - Copy.cshtml, FrmProsessing.cs, Igoss Home/s.cshtml.
  */
 import React, { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, fmtDateTime } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
@@ -12,7 +13,14 @@ import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components
  * @returns {JSX.Element} Giao diện E-Sign Workbench
  */
 export default function ESignWorkbenchPage() {
-  const [tab, setTab] = useState('diagnostics')
+  const [sp] = useSearchParams()
+  const initTab = sp.get('tab') || 'diagnostics'
+  const [tab, setTab] = useState(['diagnostics', 'processing', 'health'].includes(initTab) ? initTab : 'diagnostics')
+
+  useEffect(() => {
+    const t = sp.get('tab')
+    if (t && ['diagnostics', 'processing', 'health'].includes(t)) setTab(t)
+  }, [sp])
   const [logs, setLogs] = useState([])
   const [jobs, setJobs] = useState([])
   const [health, setHealth] = useState(null)

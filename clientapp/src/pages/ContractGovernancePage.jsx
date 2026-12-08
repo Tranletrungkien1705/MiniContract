@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useSearchParams } from 'react-router-dom'
 import { api, exportGovernancePdfUrl, exportGovernanceXlsxUrl, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
@@ -8,8 +8,15 @@ const STAGES = ['Draft', 'LegalReview', 'WaitingPartyA', 'WaitingPartyB', 'Fully
 const CATEGORIES = ['PAYMENT', 'CONFIDENTIALITY', 'SLA', 'FORCE_MAJEURE', 'DISPUTE', 'GENERAL']
 
 export default function ContractGovernancePage() {
-  const [tab, setTab] = useState('workflow')
+  const [sp] = useSearchParams()
+  const initTab = sp.get('tab') || 'workflow'
+  const [tab, setTab] = useState(['workflow', 'renewals', 'bulk', 'clauses'].includes(initTab) ? initTab : 'workflow')
   const [msg, setMsg] = useState(null)
+
+  useEffect(() => {
+    const t = sp.get('tab')
+    if (t && ['workflow', 'renewals', 'bulk', 'clauses'].includes(t)) setTab(t)
+  }, [sp])
 
   // Workflow state
   const [wfFilters, setWfFilters] = useState({ workflowStage: '', signingMode: '', q: '' })

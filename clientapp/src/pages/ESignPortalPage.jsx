@@ -6,7 +6,8 @@ import { DetailDrawer, DetailFieldGrid, Flash, Pager, PickerField, StatusBadge }
 export default function ESignPortalPage() {
   const [sp] = useSearchParams()
   const initialTok = sp.get('token') || sp.get('contractCode') || ''
-  const [tab, setTab] = useState('portal')
+  const initTab = sp.get('tab') || 'portal'
+  const [tab, setTab] = useState(['portal', 'otp', 'notif'].includes(initTab) ? initTab : 'portal')
   const [token, setToken] = useState(initialTok)
   const [signVm, setSignVm] = useState(null)
   const [signType, setSignType] = useState('REMOTE')
@@ -47,6 +48,8 @@ export default function ESignPortalPage() {
   }
 
   useEffect(() => {
+    const t = sp.get('tab')
+    if (t && ['portal', 'otp', 'notif'].includes(t)) setTab(t)
     const qTok = sp.get('token') || sp.get('contractCode') || ''
     if (qTok && qTok !== token) setToken(qTok)
     loadPortal(qTok || token)
