@@ -4,6 +4,7 @@ using MiniContract.Data;
 using MiniContract.Models;
 using MiniContract.Services;
 using Serilog;
+using VinaCore.Core;
 
 // Npgsql: DateTime Kind Local/Unspecified → timestamp without time zone
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -44,6 +45,7 @@ builder.Services.AddScoped<IContractExportService, ContractExportService>();
 builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
 builder.Services.AddScoped<IContractTemplateService, ContractTemplateService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
+builder.Services.AddMiniContractVinaPlatform(conn);
 builder.Services.AddFleetObs();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -169,6 +171,7 @@ app.MapPost("/api/import/contracts", async (List<ImportContractDto> rows, AppDbC
     return Results.Ok(new { added, skipped, total = rows.Count });
 });
 
+app.UseVinaCorePlatform();
 app.MapControllers();
 app.MapFallbackToFile("index.html");
 app.Run();

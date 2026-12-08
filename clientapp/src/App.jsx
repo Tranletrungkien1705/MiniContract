@@ -11,6 +11,7 @@ import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Flash, Modal } from './components/UiKit'
+import { VinaConsentCheckbox, VinaCopilotDrawer, submitVinaConsent } from './vinacore-ui/index.js'
 import DashboardPage from './pages/DashboardPage'
 import ContractsPage from './pages/ContractsPage'
 import CreateMultiPage from './pages/CreateMultiPage'
@@ -209,19 +210,57 @@ function Shell() {
 
   const [activeTabKey, setActiveTabKey] = useState(() => resolveCanonicalTabKey(loc.pathname, modules))
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
   const [cmdOpen, setCmdOpen] = useState(false)
   const [operator, setOperator] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('mc_operator') || 'null') || { userCode: 'ADMIN', userName: 'Quản trị viên' }
-    } catch { return { userCode: 'ADMIN', userName: 'Quản trị viên' } }
+      const saved = JSON.parse(localStorage.getItem('mc_operator') || 'null')
+      if (saved && saved.userCode) return saved
+    } catch {}
+    return { userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false }
   })
   const [loginModal, setLoginModal] = useState(false)
+  const [consentModal, setConsentModal] = useState(false)
   const [sysUsers, setSysUsers] = useState([])
-  const [loginCode, setLoginCode] = useState('')
+  const [loginCode, setLoginCode] = useState('kinhdoanh@htc.vn')
+  const [loginPwd, setLoginPwd] = useState('User@123')
+  const [loginTier1, setLoginTier1] = useState(true)
+  const [loginTier2, setLoginTier2] = useState(true)
+  const [loginConsentErr, setLoginConsentErr] = useState(false)
+  const [loginBusy, setLoginBusy] = useState(false)
   const [loginMsg, setLoginMsg] = useState(null)
+  const [consentEmail, setConsentEmail] = useState('')
+  const [consentName, setConsentName] = useState('')
+  const [consentTier1, setConsentTier1] = useState(true)
+  const [consentTier2, setConsentTier2] = useState(true)
+  const [consentBusy, setConsentBusy] = useState(false)
+  const [consentMsg, setConsentMsg] = useState(null)
 
   useEffect(() => {
+    fetch('/api/v1/auth/me', { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!d) return
+        if (d.authenticated) {
+          const next = {
+            userCode: d.userCode,
+            userName: d.fullName || d.userCode,
+            eMail: d.email || '',
+            roles: d.roles || [],
+            authenticated: true
+          }
+          setOperator(next)
+          localStorage.setItem('mc_operator', JSON.stringify(next))
+        } else {
+          setOperator({ userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false })
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    setMobileNavOpen(false)
     const currentMod = modules.find(m => m.key === activeTabKey)
     const inCurrentTab = currentMod?.sections.some(s => s.items.some(it => it.to === loc.pathname))
     if (!inCurrentTab) {
@@ -236,6 +275,7 @@ function Shell() {
         setCmdOpen(v => !v)
       } else if (e.key === 'Escape') {
         setCmdOpen(false)
+        setMobileNavOpen(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -244,9 +284,18 @@ function Shell() {
 
   useEffect(() => {
     if (loginModal) {
+      setLoginMsg(null)
       api.users({ page: 0, pageSize: 50 }).then(r => setSysUsers(r.items || [])).catch(() => {})
     }
   }, [loginModal])
+
+  useEffect(() => {
+    if (consentModal) {
+      setConsentMsg(null)
+      setConsentName(operator?.authenticated ? (operator.userName || operator.userCode) : 'Nhân viên Pháp chế / Kinh doanh')
+      setConsentEmail(operator?.eMail || (operator?.userCode?.includes('@') ? operator.userCode : 'phapche@htc.vn'))
+    }
+  }, [consentModal, operator])
 
   const activeModule = useMemo(
     () => modules.find(m => m.key === activeTabKey) || modules[0],
@@ -297,23 +346,107 @@ function Shell() {
   const handleSelectTopTab = (mod) => {
     setActiveTabKey(mod.key)
     setNavQuery('')
+    setMobileNavOpen(false)
     const hasCurrent = mod.sections.some(s => s.items.some(it => it.to === loc.pathname))
     if (!hasCurrent) {
       nav(mod.defaultTo)
     }
   }
 
-  const doSignIn = (u) => {
-    const next = { userCode: u.userCode, userName: u.userName || u.userCode, eMail: u.eMail }
-    setOperator(next)
-    localStorage.setItem('mc_operator', JSON.stringify(next))
+  const doSignIn = async (u, customPwd) => {
+    const account = (u?.userCode || loginCode || '').trim()
+    const pwd = (customPwd ?? loginPwd ?? '').trim()
+    if (!account || !pwd) {
+      setLoginMsg({ ok: false, text: 'Vui lòng nhập tài khoản và mật khẩu.' })
+      return
+    }
+    if (!loginTier1) {
+      setLoginConsentErr(true)
+      setLoginMsg({ ok: false, text: 'Vui lòng tích đồng ý Mức 1 (NĐ 13/2023/NĐ-CP) trước khi đăng nhập.' })
+      return
+    }
+    setLoginConsentErr(false)
+    setLoginBusy(true)
+    setLoginMsg(null)
+    try {
+      const res = await fetch('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ userCode: account, password: pwd, rememberMe: true })
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `Đăng nhập thất bại (${res.status})`)
+      }
+      const next = {
+        userCode: data.user?.userCode || account,
+        userName: data.user?.userName || account,
+        eMail: data.user?.eMail || '',
+        roles: data.roles || ['Kinh doanh B2B'],
+        authenticated: true
+      }
+      await submitVinaConsent('', {
+        userId: next.userCode,
+        email: next.eMail || (next.userCode.includes('@') ? next.userCode : `${next.userCode}@minicontract.local`),
+        fullName: next.userName,
+        role: next.roles[0] || 'Kinh doanh B2B',
+        systemCode: 'MiniContract',
+        consentProfileAndLogin: loginTier1,
+        consentPreferencesAndAiHistory: loginTier2
+      }).catch(() => {})
+      setOperator(next)
+      localStorage.setItem('mc_operator', JSON.stringify(next))
+      setLoginModal(false)
+    } catch (err) {
+      setLoginMsg({ ok: false, text: err.message })
+    } finally {
+      setLoginBusy(false)
+    }
+  }
+
+  const doSignOut = async () => {
+    await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
+    localStorage.removeItem('mc_operator')
+    setOperator({ userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false })
     setLoginModal(false)
+  }
+
+  const saveStandaloneConsent = async (e) => {
+    e.preventDefault()
+    setConsentMsg(null)
+    setConsentBusy(true)
+    try {
+      const saved = await submitVinaConsent('', {
+        userId: operator?.authenticated ? operator.userCode : consentEmail.trim(),
+        email: consentEmail.trim(),
+        fullName: consentName.trim(),
+        role: (operator?.roles || [])[0] || 'Kinh doanh B2B',
+        systemCode: 'MiniContract',
+        consentProfileAndLogin: consentTier1,
+        consentPreferencesAndAiHistory: consentTier2
+      })
+      setConsentMsg({ ok: true, text: `Đã lưu đồng thuận NĐ 13/2023 (phiên bản ${saved.policyVersion || '2026.1'}).` })
+    } catch (err) {
+      setConsentMsg({ ok: false, text: err.message })
+    } finally {
+      setConsentBusy(false)
+    }
   }
 
   return (
     <div className="mc-shell">
       <header className="mc-topbar">
-        <NavLink to="/" className="mc-brand" onClick={() => setActiveTabKey('overview')}>
+        <button
+          type="button"
+          className="vc-hamburger-btn"
+          onClick={() => setMobileNavOpen(v => !v)}
+          aria-label="Mở menu điều hướng"
+          style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}
+        >
+          ☰
+        </button>
+        <NavLink to="/" className="mc-brand" onClick={() => { setActiveTabKey('overview'); setMobileNavOpen(false) }}>
           <div className="mc-brand-mark">QC</div>
           <div>
             <div className="mc-brand-name">QContract Pro</div>
@@ -364,18 +497,36 @@ function Shell() {
       </header>
 
       <div className="mc-body">
-        <aside className={`mc-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        {mobileNavOpen && (
+          <div
+            className="mobile-nav-backdrop vc-mobile-backdrop"
+            onClick={() => setMobileNavOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        <aside className={`mc-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
           <div className="mc-sidebar-head">
             <span className="mc-sidebar-title">{activeModule.label}</span>
-            <button
-              type="button"
-              className="mc-collapse-btn"
-              onClick={() => setSidebarCollapsed(v => !v)}
-              title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-              aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-            >
-              {sidebarCollapsed ? '›' : '‹'}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="mc-collapse-btn"
+                onClick={() => setSidebarCollapsed(v => !v)}
+                title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+                aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+              >
+                {sidebarCollapsed ? '›' : '‹'}
+              </button>
+              <button
+                type="button"
+                className="vc-sidebar-close"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Đóng menu"
+                style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid var(--border)' }}
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <div className="mc-sidebar-search">
@@ -399,6 +550,7 @@ function Shell() {
                       to={it.to}
                       end={it.end}
                       title={sidebarCollapsed ? it.label : undefined}
+                      onClick={() => setMobileNavOpen(false)}
                       className={({ isActive }) => `mc-sublink ${isActive ? 'active' : ''}`}
                     >
                       <Icon name={it.icon || 'order'} size={15} />
@@ -412,8 +564,8 @@ function Shell() {
           </nav>
 
           <div className="mc-sidebar-foot">
-            <NavLink to="/ESign/CustomerSign">Cổng Ký Đối tác</NavLink>
-            <button type="button" onClick={() => setLoginModal(true)}>{operator.userName}</button>
+            <button type="button" onClick={() => { setConsentModal(true); setMobileNavOpen(false) }}>Quyền riêng tư NĐ 13/2023</button>
+            <NavLink to="/ESign/CustomerSign" onClick={() => setMobileNavOpen(false)}>Cổng Ký</NavLink>
           </div>
         </aside>
 
@@ -455,28 +607,61 @@ function Shell() {
       />
 
       {loginModal && (
-        <Modal title="Chuyển đổi Tài khoản Vận hành" onClose={() => setLoginModal(false)}>
+        <Modal title="Đăng nhập & Phân quyền ContractCopilot" onClose={() => setLoginModal(false)}>
           {loginMsg && <Flash msg={loginMsg} onClose={() => setLoginMsg(null)} />}
-          <div className="toolbar">
-            <input placeholder="Nhập mã người dùng..." value={loginCode} onChange={e => setLoginCode(e.target.value)} />
-            <button type="button" className="btn sm" onClick={() => {
-              const found = sysUsers.find(x => x.userCode.toLowerCase() === loginCode.trim().toLowerCase())
-              if (found) doSignIn(found)
-              else if (loginCode.trim()) doSignIn({ userCode: loginCode.trim().toUpperCase(), userName: loginCode.trim() })
-              else setLoginMsg({ ok: false, text: 'Nhập mã người dùng hoặc chọn trong danh sách bên dưới.' })
-            }}>Xác nhận</button>
+          {operator.authenticated && (
+            <div className="flash ok" style={{ marginBottom: 12 }}>
+              <span>Đang đăng nhập: <strong>{operator.userName}</strong> ({(operator.roles || []).join(', ')})</span>
+              <button type="button" className="btn xs gray" onClick={doSignOut}>Đăng xuất</button>
+            </div>
+          )}
+          <div className="form-grid" style={{ marginBottom: 10 }}>
+            <div>
+              <label>Tài khoản (UserCode / Email)</label>
+              <input placeholder="VD: kinhdoanh@htc.vn" value={loginCode} onChange={e => setLoginCode(e.target.value)} />
+            </div>
+            <div>
+              <label>Mật khẩu</label>
+              <input type="password" placeholder="Nhập mật khẩu..." value={loginPwd} onChange={e => setLoginPwd(e.target.value)} />
+            </div>
           </div>
-          <div className="table-wrap" style={{ maxHeight: 300, overflowY: 'auto' }}>
+          <div style={{ marginBottom: 12 }}>
+            <VinaConsentCheckbox
+              consentProfileAndLogin={loginTier1}
+              consentPreferencesAndAiHistory={loginTier2}
+              onChangeTier1={setLoginTier1}
+              onChangeTier2={setLoginTier2}
+              showError={loginConsentErr}
+            />
+          </div>
+          <div className="toolbar" style={{ justifyContent: 'space-between' }}>
+            <div className="row">
+              <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('admin@htc.vn'); setLoginPwd('Admin@123') }}>Admin</button>
+              <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('phapche@htc.vn'); setLoginPwd('User@123') }}>Pháp chế</button>
+              <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('kinhdoanh@htc.vn'); setLoginPwd('User@123') }}>Kinh doanh B2B</button>
+            </div>
+            <button type="button" className="btn sm" disabled={loginBusy || !loginTier1} onClick={() => doSignIn(null)}>
+              {loginBusy ? 'Đang xác thực...' : 'Đăng nhập'}
+            </button>
+          </div>
+          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+            Demo: <span className="mono">admin@htc.vn</span> / <span className="mono">Admin@123</span> · <span className="mono">phapche@htc.vn</span> hoặc <span className="mono">kinhdoanh@htc.vn</span> / <span className="mono">User@123</span>
+          </div>
+          <div className="table-wrap" style={{ maxHeight: 220, overflowY: 'auto' }}>
             <table>
-              <thead><tr><th>Mã tài khoản</th><th>Họ tên</th><th>Email</th><th>Vai trò</th><th></th></tr></thead>
+              <thead><tr><th>Mã tài khoản</th><th>Họ tên</th><th>Phòng ban</th><th>Loại</th><th></th></tr></thead>
               <tbody>
                 {sysUsers.map(u => (
-                  <tr key={u.id} className="clickable" onClick={() => doSignIn(u)}>
+                  <tr key={u.id} className="clickable" onClick={() => {
+                    const pwd = u.userCode.toLowerCase().includes('admin') ? 'Admin@123' : 'User@123'
+                    setLoginCode(u.userCode)
+                    setLoginPwd(pwd)
+                  }}>
                     <td className="mono">{u.userCode}</td>
                     <td><b>{u.userName}</b></td>
-                    <td>{u.eMail || '—'}</td>
+                    <td>{u.departmentName || u.eMail || '—'}</td>
                     <td>{u.userType}</td>
-                    <td><button type="button" className="btn xs">Chọn</button></td>
+                    <td><button type="button" className="btn xs">Điền</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -484,6 +669,49 @@ function Shell() {
           </div>
         </Modal>
       )}
+
+      {consentModal && (
+        <Modal
+          title="Quyền riêng tư & Đồng thuận Dữ liệu (NĐ 13/2023)"
+          onClose={() => setConsentModal(false)}
+          footer={
+            <>
+              <button type="button" className="btn gray" onClick={() => setConsentModal(false)}>Đóng</button>
+              <button type="submit" form="mc-consent-form" className="btn" disabled={consentBusy || !consentTier1}>
+                {consentBusy ? 'Đang lưu...' : 'Lưu xác nhận'}
+              </button>
+            </>
+          }
+        >
+          <form id="mc-consent-form" onSubmit={saveStandaloneConsent}>
+            {consentMsg && <Flash msg={consentMsg} onClose={() => setConsentMsg(null)} />}
+            <div className="form-grid" style={{ marginBottom: 10 }}>
+              <div><label>Họ và tên *</label><input value={consentName} onChange={e => setConsentName(e.target.value)} required /></div>
+              <div><label>Email *</label><input type="email" value={consentEmail} onChange={e => setConsentEmail(e.target.value)} required /></div>
+            </div>
+            <VinaConsentCheckbox
+              consentProfileAndLogin={consentTier1}
+              consentPreferencesAndAiHistory={consentTier2}
+              onChangeTier1={setConsentTier1}
+              onChangeTier2={setConsentTier2}
+              showError={!consentTier1}
+            />
+          </form>
+        </Modal>
+      )}
+
+      <VinaCopilotDrawer
+        key={operator?.authenticated ? operator.userCode : 'guest'}
+        botName="ContractCopilot"
+        roleLabel={operator?.authenticated ? (operator.roles?.join(', ') || 'Kinh doanh B2B') : 'Guest (Đăng nhập để soạn HĐ)'}
+        welcomeMessage="Xin chào! Tôi là ContractCopilot — trợ lý Pháp chế & Kinh doanh B2B của QContract Pro. Bạn có thể xem mẫu HĐDV, kiểm tra hợp đồng sắp hết hạn, theo dõi trạng thái ký số hoặc tạo dự thảo hợp đồng dịch vụ (qua Thẻ Xác Nhận)."
+        suggestedPrompts={[
+          'Xem danh sách mẫu HĐDV chuẩn và doanh nghiệp',
+          'Danh sách hợp đồng sắp hết hạn trong 90 ngày',
+          'Kiểm tra trạng thái ký các bên hợp đồng',
+          'Tạo hợp đồng dịch vụ nháp trị giá 50.000.000 đ'
+        ]}
+      />
     </div>
   )
 }

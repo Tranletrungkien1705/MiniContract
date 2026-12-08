@@ -119,9 +119,16 @@ public sealed class PdfLayoutWriter : IDisposable
         lock (FontLock)
         {
             if (_fontResolverInitialized) return;
-            if (GlobalFontSettings.FontResolver is not MiniContractFontResolver)
+            if (GlobalFontSettings.FontResolver is null)
             {
-                GlobalFontSettings.FontResolver = new MiniContractFontResolver();
+                try
+                {
+                    GlobalFontSettings.FontResolver = new MiniContractFontResolver();
+                }
+                catch (InvalidOperationException)
+                {
+                    // FontResolver đã được thiết lập và sử dụng trước đó trong tiến trình.
+                }
             }
             _fontResolverInitialized = true;
         }
