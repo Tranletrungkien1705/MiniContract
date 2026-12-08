@@ -416,7 +416,7 @@ public static class TurboBWave2Seeder
                 UPDATE "FinishedContractReasons" SET "FinishType" = 'FINISHED' WHERE "FinishType" IN ('NORMAL', 'EXPIRED');
                 UPDATE "FinishedContractReasons" SET "FinishType" = 'STOPPED' WHERE "FinishType" IN ('MUTUAL', 'BREACH');
                 """;
-            try { await normCmd.ExecuteNonQueryAsync(); } catch { }
+            try { await normCmd.ExecuteNonQueryAsync(); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("W2 Norm: " + ex.Message); }
         }
     }
 
@@ -483,6 +483,6 @@ public static class TurboBWave2Seeder
         sql.Add("UPDATE minicontract.\"FinishedContractReasons\" SET \"FinishType\" = 'FINISHED' WHERE \"FinishType\" IN ('NORMAL', 'EXPIRED')");
         sql.Add("UPDATE minicontract.\"FinishedContractReasons\" SET \"FinishType\" = 'STOPPED' WHERE \"FinishType\" IN ('MUTUAL', 'BREACH')");
         foreach (var s in sql)
-            try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync(s); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("W2 DDL: " + ex.Message); }
     }
 }

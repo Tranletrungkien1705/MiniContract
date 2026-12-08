@@ -83,7 +83,7 @@ public static class MasterCatalogSeeder
             };
             foreach (var sql in pgDdls)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("MasterCatalog PG DDL: " + ex.Message); }
             }
         }
     }

@@ -91,6 +91,47 @@ public sealed class ApiV1ExportController(IContractExportService exportSvc) : Co
             $"{baseName}-{DateTime.Now:yyyyMMdd-HHmm}.pdf");
     }
 
+    /// <summary>
+    /// Xuất PDF hồ sơ 1 Hợp đồng điện tử (hỗ trợ cả /api/v1/export/contracts/{id}/pdf và /Contract/Pdf/{id}).
+    /// </summary>
+    [HttpGet("contracts/{id:int}/pdf")]
+    [HttpGet("/Contract/Pdf/{id:int}")]
+    [Produces("application/pdf")]
+    public async Task<IActionResult> ExportSingleContractPdf(int id)
+    {
+        var bytes = await exportSvc.ExportSingleContractPdfAsync(id);
+        if (bytes == null) return NotFound(new { error = "Không tìm thấy hợp đồng." });
+        return File(bytes, "application/pdf", $"HopDong-{id}-{DateTime.Now:yyyyMMdd}.pdf");
+    }
+
+    /// <summary>
+    /// Xuất Báo cáo Quản trị Pro (Gia hạn 30/60/90d, Ký lô, Điều khoản) ra Excel (.xlsx).
+    /// </summary>
+    [HttpGet("governance-bi.xlsx")]
+    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public async Task<IActionResult> ExportGovernanceBiExcel()
+    {
+        var bytes = await exportSvc.ExportGovernanceBiExcelAsync();
+        return File(
+            bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"QuanTriHopDongBI-{DateTime.Now:yyyyMMdd-HHmm}.xlsx");
+    }
+
+    /// <summary>
+    /// Xuất Báo cáo Quản trị Pro (Gia hạn 30/60/90d, Ký lô, Điều khoản) ra PDF (.pdf).
+    /// </summary>
+    [HttpGet("governance-bi.pdf")]
+    [Produces("application/pdf")]
+    public async Task<IActionResult> ExportGovernanceBiPdf()
+    {
+        var bytes = await exportSvc.ExportGovernanceBiPdfAsync();
+        return File(
+            bytes,
+            "application/pdf",
+            $"QuanTriHopDongBI-{DateTime.Now:yyyyMMdd-HHmm}.pdf");
+    }
+
     private static ContractSearchFilter BuildFilter(
         ContractStatus? status,
         string? q,

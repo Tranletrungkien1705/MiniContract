@@ -169,21 +169,22 @@ public class MasterCatalogAndScreensTests
     }
 
     [Fact]
-    public void GeneratedScreens110_AllExistOnDisk_WithoutLegacyBranding()
+    public void GeneratedScreens110_MigratedToPureReactSpa_WithoutLegacyBrandingOrStaticHtml()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
-        var screensDir = Path.Combine(root, "wwwroot", "screens");
-        Assert.True(Directory.Exists(screensDir), $"Missing screens dir: {screensDir}");
+        Assert.False(Directory.Exists(Path.Combine(root, "wwwroot", "screens")), "Static wwwroot/screens/*.html must be removed.");
+        Assert.False(Directory.Exists(Path.Combine(root, "Views")), "Legacy Razor Views/ directory must be removed.");
 
-        var htmlFiles = Directory.GetFiles(screensDir, "*.html", SearchOption.AllDirectories);
-        Assert.Equal(110, htmlFiles.Length);
+        var screensJs = File.ReadAllText(Path.Combine(root, "clientapp", "src", "data", "screens110.js"), Encoding.UTF8);
+        Assert.Equal(110, System.Text.RegularExpressions.Regex.Matches(screensJs, "\"index\":\\s*\\d+").Count);
+        Assert.DoesNotContain("/screens/", screensJs, StringComparison.OrdinalIgnoreCase);
 
-        foreach (var file in htmlFiles)
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "clientapp", "src"), "*.*", SearchOption.AllDirectories))
         {
             var text = File.ReadAllText(file, Encoding.UTF8);
-            Assert.Contains("port 1:1", text);
             Assert.DoesNotContain("idocNet", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("eCore", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("<iframe", text, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

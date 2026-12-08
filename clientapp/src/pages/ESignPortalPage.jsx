@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { NavLink, useSearchParams } from 'react-router-dom'
 import { api, fmtDateTime } from '../api'
-import { DetailDrawer, DetailFieldGrid, Flash, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 export default function ESignPortalPage() {
   const [sp] = useSearchParams()
@@ -64,14 +64,12 @@ export default function ESignPortalPage() {
           <div className="muted">Đối tác ký từ xa an toàn bằng mã phiên, cấp &amp; xác thực OTP/QR và theo dõi thông báo phiên ký.</div>
         </div>
         {signVm?.userToken && (
-          <a
-            href={`/ESign/CustomerSign?token=${encodeURIComponent(signVm.userToken)}`}
-            target="_blank"
-            rel="noreferrer"
+          <NavLink
+            to={`/ESign/CustomerSign?token=${encodeURIComponent(signVm.userToken)}`}
             className="btn ghost sm"
           >
-            Mở trang ký công khai ↗
-          </a>
+            Mở trang ký công khai →
+          </NavLink>
         )}
       </div>
 
@@ -107,14 +105,12 @@ export default function ESignPortalPage() {
                         <div className="muted">Hợp đồng {signVm.contractCode} · Người ký: {signVm.userNameSign}</div>
                       </div>
                     </div>
-                    <a
-                      href={`/ESign/Success?contractCode=${encodeURIComponent(signVm.contractCode || '')}&partyName=${encodeURIComponent(signVm.userNameSign || '')}`}
-                      target="_blank"
-                      rel="noreferrer"
+                    <NavLink
+                      to={`/ESign/Success?contractCode=${encodeURIComponent(signVm.contractCode || '')}&partyName=${encodeURIComponent(signVm.userNameSign || '')}`}
                       className="btn success sm"
                     >
                       Xem Chứng nhận Ký số
-                    </a>
+                    </NavLink>
                   </div>
                 </div>
               )}

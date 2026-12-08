@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, downloadCsv, fmtDate } from '../api'
+import { api, exportRowsToCsv, fmtDate } from '../api'
 import { DetailDrawer, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 /**
@@ -17,6 +17,7 @@ export default function TempContractsPage() {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [q, setQ] = useState('')
   const [modal, setModal] = useState(null)
   const [detail, setDetail] = useState(null)
@@ -24,14 +25,14 @@ export default function TempContractsPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  const load = async (p = page, kw = q) => {
+  const load = async (p = page, kw = q, ps = pageSize) => {
     try {
-      const r = await api.tempContracts({ contractName: kw, page: p, pageSize: 15 })
+      const r = await api.tempContracts({ contractName: kw, page: p, pageSize: ps })
       setRows(r.items || []); setTotal(r.totalCount ?? 0)
     } catch (e) { flash(false, e.message) }
   }
 
-  useEffect(() => { load(page, q) }, [page])
+  useEffect(() => { load(page, q, pageSize) }, [page, pageSize])
 
   const openDetail = async (id) => {
     try {
@@ -89,7 +90,7 @@ export default function TempContractsPage() {
           <div className="muted">Thiết kế mẫu hợp đồng đa bên ký &amp; khởi tạo nhanh hợp đồng điện tử mới.</div>
         </div>
         <div className="row">
-          <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/TempContract/Export', { contractName: q })}>Xuất CSV</button>
+          <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('MauHopDong', rows)}>Xuất CSV</button>
           <button type="button" className="btn sm" onClick={() => setModal({
             tContractCode: '', tContracName: '', contractName: '', typeId: '', tContractBody: '', flagCheckOrderSign: false, flagActive: true,
             parties: [{ partyCode: 'PARTY_A', customerName: 'Công ty HTC', mst: '0100112233' }, { partyCode: 'PARTY_B', customerName: '', mst: '' }],
@@ -136,7 +137,7 @@ export default function TempContractsPage() {
           </tbody>
         </table>
       </div>
-      <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+      <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
 
       {modal && (
         <Modal title={modal.id ? `Sửa Mẫu HĐ — ${modal.tContractCode}` : 'Tạo Mẫu hợp đồng mới'} size="wide" onClose={() => setModal(null)}

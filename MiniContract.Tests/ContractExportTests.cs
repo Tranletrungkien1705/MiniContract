@@ -135,8 +135,8 @@ public class ContractExportTests
             var summaryPdf = await exportSvc.ExportContractsPdfAsync(new ContractSearchFilter());
             AssertPdfMagic(summaryPdf);
 
-            var ctrl = new ContractController(contractSvc, customerSvc, tempSvc);
-            var actionResult = await ctrl.Pdf(id);
+            var ctrl = new ApiV1ExportController(exportSvc);
+            var actionResult = await ctrl.ExportSingleContractPdf(id);
             var fileResult = Assert.IsType<FileContentResult>(actionResult);
             Assert.Equal("application/pdf", fileResult.ContentType);
             AssertPdfMagic(fileResult.FileContents);
@@ -155,7 +155,7 @@ public class ContractExportTests
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
                 ContentRootPath = repoRoot,
-                ApplicationName = typeof(ContractController).Assembly.GetName().Name
+                ApplicationName = typeof(ApiV1ExportController).Assembly.GetName().Name
             });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
@@ -164,10 +164,10 @@ public class ContractExportTests
             builder.Services.AddScoped<IContractExportService>(_ => exportSvc);
             builder.Services.AddScoped<ICustomerService>(_ => customerSvc);
             builder.Services.AddScoped<ITempContractService>(_ => tempSvc);
-            builder.Services.AddControllersWithViews().AddApplicationPart(typeof(ContractController).Assembly);
+            builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1ExportController).Assembly);
 
             await using var app = builder.Build();
-            app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+            app.MapControllers();
             await app.StartAsync();
 
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };

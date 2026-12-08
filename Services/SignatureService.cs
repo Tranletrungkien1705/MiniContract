@@ -62,7 +62,7 @@ public sealed class SignatureService : ISignatureService
             var recomputed = Convert.ToBase64String(signedXml.Signature.SignatureValue);
             return recomputed == signatureValueBase64;
         }
-        catch { return false; }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("XML Signature verification failed: " + ex.Message); return false; }
     }
 
     private static XmlDocument BuildDoc(int contractId, string title, string body, string signerName)

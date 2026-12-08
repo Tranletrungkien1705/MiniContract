@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, fmtMoney } from '../api'
-import { DetailDrawer, DetailFieldGrid, Flash, Modal, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
 export default function ContractPartiesPage() {
   const nav = useNavigate()
   const [filters, setFilters] = useState({ contractCode: '', keyword: '', status: '' })
   const [items, setItems] = useState([])
   const [users, setUsers] = useState([])
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [editModal, setEditModal] = useState(null)
   const [detailRow, setDetailRow] = useState(null)
   const [assignModal, setAssignModal] = useState(false)
@@ -72,7 +74,7 @@ export default function ContractPartiesPage() {
               <tr><th>Mã HĐ</th><th>Mã Bên</th><th>Tên bên / Khách hàng</th><th>MST</th><th>Email</th><th>Vai trò</th><th className="right">Giá trị</th><th>Trạng thái</th><th>Thao tác</th></tr>
             </thead>
             <tbody>
-              {items.map(it => (
+              {items.slice(page * pageSize, (page + 1) * pageSize).map(it => (
                 <tr key={it.id} className="clickable" onClick={() => setDetailRow({ type: 'party', title: `Bên tham gia — ${it.partyName || it.customerName}`, row: it })}>
                   <td className="mono">{it.contractCode}</td>
                   <td className="mono">{it.partyCode}</td>
@@ -94,6 +96,7 @@ export default function ContractPartiesPage() {
             </tbody>
           </table>
         </div>
+        <Pager page={page} pageSize={pageSize} total={items.length} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
       </div>
 
       {users.length > 0 && (

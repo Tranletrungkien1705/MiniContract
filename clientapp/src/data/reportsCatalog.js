@@ -4,7 +4,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_CONTRACTS',
     title: 'Báo cáo Danh sách Hợp đồng điện tử',
     path: '/contracts',
-    exportHref: '/Contract/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [
       { name: 'q', label: 'Từ khóa', type: 'text' },
@@ -62,7 +61,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_TEMP_CONTRACTS',
     title: 'Báo cáo Danh mục Mẫu hợp đồng',
     path: '/temp-contracts',
-    exportHref: '/TempContract/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [{ name: 'contractName', label: 'Tên mẫu HĐ', type: 'text' }]
   },
@@ -71,7 +69,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_CONTRACT_TYPES',
     title: 'Báo cáo Loại hợp đồng',
     path: '/contract-types',
-    exportHref: '/ContractType/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [{ name: 'keyword', label: 'Từ khóa', type: 'text' }]
   },
@@ -80,7 +77,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_CUSTOMERS',
     title: 'Báo cáo Khách hàng & Đối tác ký',
     path: '/customers',
-    exportHref: '/Customer/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [{ name: 'keyword', label: 'Mã / Tên / MST', type: 'text' }]
   },
@@ -89,7 +85,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_PRODUCTS',
     title: 'Báo cáo Hàng hóa & Dịch vụ hợp đồng',
     path: '/products',
-    exportHref: '/Product/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [{ name: 'keyword', label: 'Mã / Tên hàng hóa', type: 'text' }]
   },
@@ -98,7 +93,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_ORDER_PO',
     title: 'Báo cáo Đơn hàng PO',
     path: '/order-pos',
-    exportHref: '/Mst_Product/OrderPOExport',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [
       { name: 'q', label: 'Số PO / KH', type: 'text' },
@@ -110,7 +104,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_ORG_BRANCHES',
     title: 'Báo cáo Chi nhánh & Chứng thư số CKS',
     path: '/org-branches',
-    exportHref: '/Org/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [
       { name: 'mst', label: 'MST', type: 'text' },
@@ -122,7 +115,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_USERS',
     title: 'Báo cáo Tài khoản người dùng',
     path: '/users',
-    exportHref: '/User/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [{ name: 'keyword', label: 'Mã / Tên / Email', type: 'text' }]
   },
@@ -131,7 +123,6 @@ export const REPORTS_CATALOG = [
     code: 'RPT_FINISHED_REASONS',
     title: 'Báo cáo Lý do kết thúc hợp đồng',
     path: '/finished-contract-reasons',
-    exportHref: '/Mst_FinishedContractReason/Export',
     defaultParams: { page: 0, pageSize: 100 },
     filters: [{ name: 'q', label: 'Từ khóa', type: 'text' }]
   },
@@ -153,5 +144,13 @@ export const REPORTS_CATALOG = [
       { name: 'contractCode', label: 'Mã HĐ', type: 'text' },
       { name: 'message', label: 'Nội dung', type: 'text' }
     ]
+  },
+  {
+    id: 'rpt-governance-bi',
+    code: 'RPT_GOVERNANCE_BI',
+    title: 'Báo cáo Cảnh báo Gia hạn 30/60/90d & Quy trình Ký',
+    path: '/contract-pro/renewals/dashboard',
+    defaultParams: { horizonDays: 90 },
+    filters: [{ name: 'horizonDays', label: 'Khung ngày theo dõi', type: 'number' }]
   },
 ]

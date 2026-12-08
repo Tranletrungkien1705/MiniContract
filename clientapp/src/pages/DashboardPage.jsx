@@ -19,6 +19,7 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState(null)
   const [analytics, setAnalytics] = useState(null)
   const [counts, setCounts] = useState(null)
+  const [renewalDash, setRenewalDash] = useState(null)
   const [recent, setRecent] = useState([])
   const [chartMode, setChartMode] = useState('type')
   const [licenseDetail, setLicenseDetail] = useState(null)
@@ -27,7 +28,7 @@ export default function DashboardPage() {
   /** Tải toàn bộ số liệu tổng quan, phân tích biểu đồ và danh sách chờ ký */
   const load = async () => {
     setErr('')
-    const [d, s, an, ct, cust, tpl, prd, org] = await Promise.allSettled([
+    const [d, s, an, ct, cust, tpl, prd, org, ren] = await Promise.allSettled([
       api.dashboard(),
       api.dashboardSummary(),
       api.dashboardAnalytics(),
@@ -36,12 +37,14 @@ export default function DashboardPage() {
       api.tempContracts({ page: 0, pageSize: 1 }),
       api.products({ page: 0, pageSize: 1 }),
       api.orgBranches({ page: 0, pageSize: 1 }),
+      api.proRenewals(90),
     ])
     if (d.status === 'fulfilled') setDash({ ...d.value.data, cache: d.value.cache })
     else setErr(d.reason?.message || 'Lỗi tải tổng quan')
     if (s.status === 'fulfilled') setSummary(s.value)
     if (an.status === 'fulfilled') setAnalytics(an.value)
     if (ct.status === 'fulfilled') setRecent(ct.value.items || [])
+    if (ren.status === 'fulfilled') setRenewalDash(ren.value)
     setCounts({
       customers: cust.status === 'fulfilled' ? (cust.value.totalCount ?? 0) : 0,
       templates: tpl.status === 'fulfilled' ? (tpl.value.totalCount ?? 0) : 0,
@@ -86,7 +89,9 @@ export default function DashboardPage() {
               <span>In / Tải PDF</span>
             </a>
             <button type="button" className="btn sm" onClick={() => nav('/contracts?new=1')}>+ Lập Hợp đồng mới</button>
-            <button type="button" className="btn ghost sm" onClick={() => nav('/contracts/create-multi')}>Lập hàng loạt</button>
+            <button type="button" className="btn ghost sm" onClick={() => nav('/governance')}>
+              Quy trình &amp; Gia hạn ({(renewalDash?.within30DaysCount || 0) + (renewalDash?.expiredCount || 0)})
+            </button>
             <button type="button" className="btn ghost sm" onClick={() => nav('/document-vault')}>Kho tài liệu</button>
             <button type="button" className="btn gray sm" onClick={load}>Làm mới</button>
           </div>

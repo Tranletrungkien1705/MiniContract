@@ -102,7 +102,7 @@ public static class EnterpriseClosureSeeder
             };
             foreach (var sql in pgDdls)
             {
-                try { await db.Database.ExecuteSqlRawAsync(sql); } catch { }
+                try { await db.Database.ExecuteSqlRawAsync(sql); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("EnterpriseClosure PG DDL: " + ex.Message); }
             }
         }
     }

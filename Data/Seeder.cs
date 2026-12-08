@@ -67,6 +67,14 @@ public static class Seeder
         ("FlagContractAvailable", "INTEGER NOT NULL DEFAULT 1", "boolean NOT NULL DEFAULT true"),
         ("LUBy", "TEXT", "text"),
         ("UpdatedAt", "TEXT", "timestamp"),
+        ("WorkflowStage", "TEXT NOT NULL DEFAULT 'Draft'", "text NOT NULL DEFAULT 'Draft'"),
+        ("SigningMode", "TEXT NOT NULL DEFAULT 'SEQUENTIAL'", "text NOT NULL DEFAULT 'SEQUENTIAL'"),
+        ("LegalReviewedBy", "TEXT", "text"),
+        ("LegalReviewedAt", "TEXT", "timestamp"),
+        ("LegalReviewNote", "TEXT", "text"),
+        ("AmendedFromContractId", "INTEGER", "integer"),
+        ("AmendmentNo", "INTEGER NOT NULL DEFAULT 0", "integer NOT NULL DEFAULT 0"),
+        ("TerminationReason", "TEXT", "text"),
     ];
 
     private static readonly (string Name, string SqliteType, string PgType)[] PartyCols =
@@ -148,6 +156,14 @@ public static class Seeder
         ("RefCode03", "TEXT", "text"),
         ("LUBy", "TEXT", "text"),
         ("UpdatedAt", "TEXT", "timestamp"),
+        ("WorkflowStage", "TEXT NOT NULL DEFAULT 'Draft'", "text NOT NULL DEFAULT 'Draft'"),
+        ("SigningMode", "TEXT NOT NULL DEFAULT 'SEQUENTIAL'", "text NOT NULL DEFAULT 'SEQUENTIAL'"),
+        ("LegalReviewedBy", "TEXT", "text"),
+        ("LegalReviewedAt", "TEXT", "timestamp"),
+        ("LegalReviewNote", "TEXT", "text"),
+        ("AmendedFromContractId", "INTEGER", "integer"),
+        ("AmendmentNo", "INTEGER NOT NULL DEFAULT 0", "integer NOT NULL DEFAULT 0"),
+        ("TerminationReason", "TEXT", "text"),
     ];
 
     private static readonly (string Name, string SqliteType, string PgType)[] ContractTypeCols =
@@ -177,6 +193,14 @@ public static class Seeder
         ("CreatedAt", "TEXT NOT NULL DEFAULT ''", "timestamp NOT NULL DEFAULT now()"),
         ("LUBy", "TEXT", "text"),
         ("UpdatedAt", "TEXT", "timestamp"),
+        ("WorkflowStage", "TEXT NOT NULL DEFAULT 'Draft'", "text NOT NULL DEFAULT 'Draft'"),
+        ("SigningMode", "TEXT NOT NULL DEFAULT 'SEQUENTIAL'", "text NOT NULL DEFAULT 'SEQUENTIAL'"),
+        ("LegalReviewedBy", "TEXT", "text"),
+        ("LegalReviewedAt", "TEXT", "timestamp"),
+        ("LegalReviewNote", "TEXT", "text"),
+        ("AmendedFromContractId", "INTEGER", "integer"),
+        ("AmendmentNo", "INTEGER NOT NULL DEFAULT 0", "integer NOT NULL DEFAULT 0"),
+        ("TerminationReason", "TEXT", "text"),
     ];
 
     private static readonly (string Name, string SqliteType, string PgType)[] CustomerCols =
@@ -1862,7 +1886,57 @@ await MasterCatalogSeeder.SeedAsync(db);
                 "CreatedAt" TEXT NOT NULL DEFAULT ''
             );
             """,
-            "CREATE INDEX IF NOT EXISTS \"IX_ContractBatchResults_OrgId_BatchGuid\" ON \"ContractBatchResults\" (\"OrgId\", \"BatchGuid\");"
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractBatchResults_OrgId_BatchGuid\" ON \"ContractBatchResults\" (\"OrgId\", \"BatchGuid\");",
+            """
+            CREATE TABLE IF NOT EXISTS "ContractClauseTemplates" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ContractClauseTemplates" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "ClauseCode" TEXT NOT NULL DEFAULT '',
+                "Title" TEXT NOT NULL DEFAULT '',
+                "Category" TEXT NOT NULL DEFAULT 'GENERAL',
+                "VersionNo" INTEGER NOT NULL DEFAULT 1,
+                "VersionTag" TEXT NOT NULL DEFAULT 'v1.0',
+                "Body" TEXT NOT NULL DEFAULT '',
+                "ChangeSummary" TEXT NULL,
+                "IsCurrent" INTEGER NOT NULL DEFAULT 1,
+                "EffectiveFrom" TEXT NOT NULL DEFAULT '',
+                "Author" TEXT NOT NULL DEFAULT 'system',
+                "CreatedAt" TEXT NOT NULL DEFAULT ''
+            );
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ContractClauseTemplates_OrgId_ClauseCode_VersionNo\" ON \"ContractClauseTemplates\" (\"OrgId\", \"ClauseCode\", \"VersionNo\");",
+            """
+            CREATE TABLE IF NOT EXISTS "ContractBulkSignAudits" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ContractBulkSignAudits" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "BatchGuid" TEXT NOT NULL DEFAULT '',
+                "SignMode" TEXT NOT NULL DEFAULT 'USBTOKEN',
+                "TotalContracts" INTEGER NOT NULL DEFAULT 0,
+                "SuccessCount" INTEGER NOT NULL DEFAULT 0,
+                "FailedCount" INTEGER NOT NULL DEFAULT 0,
+                "Actor" TEXT NOT NULL DEFAULT 'api',
+                "CertSerial" TEXT NULL,
+                "ContractCodesSummary" TEXT NULL,
+                "ExecutedAtUtc" TEXT NOT NULL DEFAULT ''
+            );
+            """,
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractBulkSignAudits_OrgId_BatchGuid\" ON \"ContractBulkSignAudits\" (\"OrgId\", \"BatchGuid\");",
+            """
+            CREATE TABLE IF NOT EXISTS "ContractWorkflowAudits" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_ContractWorkflowAudits" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "ContractId" INTEGER NOT NULL,
+                "ContractCode" TEXT NOT NULL DEFAULT '',
+                "FromStage" TEXT NOT NULL DEFAULT 'Draft',
+                "ToStage" TEXT NOT NULL DEFAULT 'LegalReview',
+                "SigningMode" TEXT NOT NULL DEFAULT 'SEQUENTIAL',
+                "Action" TEXT NOT NULL DEFAULT 'TRANSITION',
+                "Actor" TEXT NOT NULL DEFAULT 'api',
+                "Note" TEXT NULL,
+                "CreatedAtUtc" TEXT NOT NULL DEFAULT ''
+            );
+            """,
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractWorkflowAudits_OrgId_ContractId\" ON \"ContractWorkflowAudits\" (\"OrgId\", \"ContractId\");"
         };
         foreach (var ddl in createTables)
         {
@@ -1917,7 +1991,8 @@ await MasterCatalogSeeder.SeedAsync(db);
             "Products", "ProductImages", "ProductFiles", "ProductAttributeValues",
             "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers",
             "TempContracts", "TempContractParties", "TempContractUsers", "TempContractElements", "TempContractFiles", "ProductBoms",
-            "ParamContractElements", "ContractBatchResults"
+            "ParamContractElements", "ContractBatchResults",
+            "ContractClauseTemplates", "ContractBulkSignAudits", "ContractWorkflowAudits"
         };
         var sql = new List<string>
         {
@@ -1966,7 +2041,13 @@ await MasterCatalogSeeder.SeedAsync(db);
             "CREATE TABLE IF NOT EXISTS minicontract.\"ParamContractElements\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ParamContractCode\" text NOT NULL DEFAULT '', \"ParamContractName\" text NOT NULL DEFAULT '', \"ParamContractType\" text NULL, \"ParamContractDes\" text NULL, \"FlagActive\" boolean NOT NULL DEFAULT true, \"LUBy\" text NULL, \"UpdatedAt\" timestamp NULL, \"LogLUDTimeUTC\" timestamp NULL, \"LogLUBy\" text NULL)",
             "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ParamContractElements_OrgId_ParamContractCode\" ON minicontract.\"ParamContractElements\" (\"OrgId\", \"ParamContractCode\")",
             "CREATE TABLE IF NOT EXISTS minicontract.\"ContractBatchResults\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"BatchGuid\" text NOT NULL DEFAULT '', \"ActionType\" text NOT NULL DEFAULT 'SAVEDRAFT', \"ContractId\" integer NULL, \"ContractCode\" text NULL, \"ContractNo\" text NULL, \"ApprDTimeUTC\" timestamp NULL, \"CustomerCode\" text NULL, \"CustomerMST\" text NULL, \"CustomerName\" text NULL, \"CustomerEmail\" text NULL, \"CustomerPhoneNo\" text NULL, \"PartyCode\" text NULL, \"UserNameSign\" text NULL, \"UserEmail\" text NULL, \"UserPhone\" text NULL, \"UserToken\" text NULL, \"ChannelType\" text NULL, \"Message\" text NOT NULL DEFAULT 'OK', \"Detail\" text NULL, \"FlagResult\" text NOT NULL DEFAULT '1', \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
-            "CREATE INDEX IF NOT EXISTS \"IX_ContractBatchResults_OrgId_BatchGuid\" ON minicontract.\"ContractBatchResults\" (\"OrgId\", \"BatchGuid\")"
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractBatchResults_OrgId_BatchGuid\" ON minicontract.\"ContractBatchResults\" (\"OrgId\", \"BatchGuid\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractClauseTemplates\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ClauseCode\" text NOT NULL DEFAULT '', \"Title\" text NOT NULL DEFAULT '', \"Category\" text NOT NULL DEFAULT 'GENERAL', \"VersionNo\" integer NOT NULL DEFAULT 1, \"VersionTag\" text NOT NULL DEFAULT 'v1.0', \"Body\" text NOT NULL DEFAULT '', \"ChangeSummary\" text NULL, \"IsCurrent\" boolean NOT NULL DEFAULT true, \"EffectiveFrom\" timestamp NOT NULL DEFAULT now(), \"Author\" text NOT NULL DEFAULT 'system', \"CreatedAt\" timestamp NOT NULL DEFAULT now())",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ContractClauseTemplates_OrgId_ClauseCode_VersionNo\" ON minicontract.\"ContractClauseTemplates\" (\"OrgId\", \"ClauseCode\", \"VersionNo\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractBulkSignAudits\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"BatchGuid\" text NOT NULL DEFAULT '', \"SignMode\" text NOT NULL DEFAULT 'USBTOKEN', \"TotalContracts\" integer NOT NULL DEFAULT 0, \"SuccessCount\" integer NOT NULL DEFAULT 0, \"FailedCount\" integer NOT NULL DEFAULT 0, \"Actor\" text NOT NULL DEFAULT 'api', \"CertSerial\" text NULL, \"ContractCodesSummary\" text NULL, \"ExecutedAtUtc\" timestamp NOT NULL DEFAULT now())",
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractBulkSignAudits_OrgId_BatchGuid\" ON minicontract.\"ContractBulkSignAudits\" (\"OrgId\", \"BatchGuid\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"ContractWorkflowAudits\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"ContractCode\" text NOT NULL DEFAULT '', \"FromStage\" text NOT NULL DEFAULT 'Draft', \"ToStage\" text NOT NULL DEFAULT 'LegalReview', \"SigningMode\" text NOT NULL DEFAULT 'SEQUENTIAL', \"Action\" text NOT NULL DEFAULT 'TRANSITION', \"Actor\" text NOT NULL DEFAULT 'api', \"Note\" text NULL, \"CreatedAtUtc\" timestamp NOT NULL DEFAULT now())",
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractWorkflowAudits_OrgId_ContractId\" ON minicontract.\"ContractWorkflowAudits\" (\"OrgId\", \"ContractId\")"
         };
         foreach (var t in tables)
             sql.Add($"ALTER TABLE minicontract.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");
@@ -1987,7 +2068,7 @@ await MasterCatalogSeeder.SeedAsync(db);
         foreach (var (name, _, pgType) in ParamContractElementCols)
             sql.Add($"ALTER TABLE minicontract.\"ParamContractElements\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var s in sql)
-            try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync(s); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("MiniContract PG DDL: " + ex.Message); }
     }
 
     private static async Task SeedWave6Async(AppDbContext db)
@@ -2108,6 +2189,132 @@ await MasterCatalogSeeder.SeedAsync(db);
                 ValExchange = 500_000_000m
             });
             db.Contracts.Add(refContract);
+            await db.SaveChangesAsync();
+        }
+
+        await SeedEnterpriseProAsync(db);
+    }
+
+    private static async Task SeedEnterpriseProAsync(AppDbContext db)
+    {
+        if (!await db.ContractClauseTemplates.AnyAsync())
+        {
+            db.ContractClauseTemplates.AddRange(
+                new ContractClauseTemplate
+                {
+                    ClauseCode = "CL-PAY-01",
+                    Title = "Điều khoản Thanh toán & Tạm ứng 30/70",
+                    Category = "PAYMENT",
+                    VersionNo = 1,
+                    VersionTag = "v1.0",
+                    Body = "Bên A thanh toán tạm ứng 30% trong vòng 07 ngày làm việc sau khi ký kết và 70% còn lại sau nghiệm thu.",
+                    ChangeSummary = "Phiên bản chuẩn hóa ban đầu",
+                    IsCurrent = false,
+                    EffectiveFrom = DateTime.Today.AddMonths(-6),
+                    Author = "legal.admin"
+                },
+                new ContractClauseTemplate
+                {
+                    ClauseCode = "CL-PAY-01",
+                    Title = "Điều khoản Thanh toán & Phạt chậm trả (Chuẩn 2026)",
+                    Category = "PAYMENT",
+                    VersionNo = 2,
+                    VersionTag = "v2.0",
+                    Body = "Bên A thanh toán qua chuyển khoản ngân hàng trong vòng 10 ngày kể từ ngày nhận đủ hóa đơn điện tử TT78; lãi chậm trả 0.03%/ngày.",
+                    ChangeSummary = "Cập nhật chuẩn đối chiếu hóa đơn điện tử TT78 & mức phạt chậm trả",
+                    IsCurrent = true,
+                    EffectiveFrom = DateTime.Today.AddDays(-15),
+                    Author = "legal.director"
+                },
+                new ContractClauseTemplate
+                {
+                    ClauseCode = "CL-CONF-01",
+                    Title = "Điều khoản Bảo mật Thông tin & Dữ liệu cá nhân (NĐ 13/2023)",
+                    Category = "CONFIDENTIALITY",
+                    VersionNo = 1,
+                    VersionTag = "v1.0",
+                    Body = "Hai bên cam kết bảo mật tuyệt đối dữ liệu giao dịch và tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân trong 05 năm sau khi chấm dứt hợp đồng.",
+                    ChangeSummary = "Phiên bản tuân thủ PDPL",
+                    IsCurrent = true,
+                    EffectiveFrom = DateTime.Today.AddMonths(-2),
+                    Author = "compliance"
+                },
+                new ContractClauseTemplate
+                {
+                    ClauseCode = "CL-SLA-01",
+                    Title = "Cam kết Chất lượng Dịch vụ SLA 99.9% & Khắc phục sự cố",
+                    Category = "SLA",
+                    VersionNo = 1,
+                    VersionTag = "v1.0",
+                    Body = "Thời gian sẵn sàng hệ thống tối thiểu 99.9%/tháng; thời gian phản hồi sự cố nghiêm trọng mức P1 tối đa 30 phút.",
+                    ChangeSummary = "Chuẩn hóa SLA hạ tầng số",
+                    IsCurrent = true,
+                    EffectiveFrom = DateTime.Today.AddMonths(-1),
+                    Author = "legal.admin"
+                },
+                new ContractClauseTemplate
+                {
+                    ClauseCode = "CL-DISPUTE-01",
+                    Title = "Giải quyết Tranh chấp & Trọng tài Thương mại VIAC",
+                    Category = "DISPUTE",
+                    VersionNo = 1,
+                    VersionTag = "v1.0",
+                    Body = "Mọi tranh chấp trước tiên được giải quyết thông qua thương lượng trong 30 ngày; trường hợp không thành sẽ đưa ra Trung tâm Trọng tài Quốc tế Việt Nam (VIAC).",
+                    ChangeSummary = "Mẫu giải quyết tranh chấp mặc định",
+                    IsCurrent = true,
+                    EffectiveFrom = DateTime.Today.AddMonths(-3),
+                    Author = "legal.admin"
+                });
+            await db.SaveChangesAsync();
+        }
+
+        // Cập nhật trạng thái WorkflowStage & ngày hết hạn đa dạng (Expired / <=30d / 31-60d / 61-90d) cho các HĐ đang có
+        var existingContracts = await db.Contracts.Include(c => c.Parties).OrderBy(c => c.Id).ToListAsync();
+        var updatedAny = false;
+        for (int i = 0; i < existingContracts.Count; i++)
+        {
+            var c = existingContracts[i];
+            if (string.IsNullOrWhiteSpace(c.WorkflowStage) || c.WorkflowStage == "Draft")
+            {
+                c.SigningMode = i % 3 == 0 ? "PARALLEL" : "SEQUENTIAL";
+                c.WorkflowStage = c.Status switch
+                {
+                    ContractStatus.Completed => "FullyExecuted",
+                    ContractStatus.Cancelled => "Terminated",
+                    ContractStatus.PartiallySigned => "WaitingPartyB",
+                    ContractStatus.Sent => "WaitingPartyA",
+                    _ => i == 0 ? "LegalReview" : "Draft"
+                };
+                if (c.WorkflowStage is "LegalReview" or "WaitingPartyA" or "WaitingPartyB" or "FullyExecuted")
+                {
+                    c.LegalReviewedBy ??= "legal.reviewer@qcontract.vn";
+                    c.LegalReviewedAt ??= DateTime.UtcNow.AddDays(-3);
+                    c.LegalReviewNote ??= "Đã thẩm định pháp lý & kiểm tra đối tác";
+                }
+                updatedAny = true;
+            }
+            // Phân bổ cửa sổ gia hạn 30/60/90d để Dashboard Gia hạn hiển thị trực quan dữ liệu thật
+            if (i == 0) { c.EffDateEnd = DateTime.Today.AddDays(18); updatedAny = true; }
+            else if (i == 1) { c.EffDateEnd = DateTime.Today.AddDays(45); updatedAny = true; }
+            else if (i == 2) { c.EffDateEnd = DateTime.Today.AddDays(78); updatedAny = true; }
+            else if (i == 3 && c.EffDateEnd > DateTime.Today) { c.EffDateEnd = DateTime.Today.AddDays(-5); updatedAny = true; }
+        }
+        if (updatedAny) await db.SaveChangesAsync();
+
+        if (!await db.ContractBulkSignAudits.AnyAsync())
+        {
+            db.ContractBulkSignAudits.Add(new ContractBulkSignAudit
+            {
+                BatchGuid = "BATCH-2026-INIT01",
+                SignMode = "REMOTE",
+                TotalContracts = 3,
+                SuccessCount = 3,
+                FailedCount = 0,
+                Actor = "legal.director@qcontract.vn",
+                CertSerial = "5401-8899-2026-CA",
+                ContractCodesSummary = string.Join(", ", existingContracts.Take(3).Select(x => x.Code)),
+                ExecutedAtUtc = DateTime.UtcNow.AddDays(-2)
+            });
             await db.SaveChangesAsync();
         }
     }

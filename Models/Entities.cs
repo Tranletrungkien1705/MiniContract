@@ -177,6 +177,16 @@ public class Contract : IOrgOwned
     public string? TypefixInput { get; set; }                   // Chuỗi tiền/hậu tố (CreateMulti:572)
     public int? SeqNumberLength { get; set; }                   // Độ dài số tuần tự (CreateMulti:575)
 
+    // ── Enterprise Workflow Pro: Sequential/Parallel, LegalReview, Amend, Terminate ──
+    public string WorkflowStage { get; set; } = "Draft";        // Draft | LegalReview | WaitingPartyA | WaitingPartyB | FullyExecuted | Amended | Terminated | Expired
+    public string SigningMode { get; set; } = "SEQUENTIAL";     // SEQUENTIAL | PARALLEL
+    public string? LegalReviewedBy { get; set; }
+    public DateTime? LegalReviewedAt { get; set; }
+    public string? LegalReviewNote { get; set; }
+    public int? AmendedFromContractId { get; set; }
+    public int AmendmentNo { get; set; } = 0;
+    public string? TerminationReason { get; set; }
+
     // ── Navigation ───────────────────────────────────────────────────
     public ContractType? Type { get; set; }
     public List<ContractParty> Parties { get; set; } = [];

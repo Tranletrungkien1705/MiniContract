@@ -60,6 +60,11 @@ public partial class AppDbContext : DbContext
     // Wave 7 — Kết quả xử lý lô hợp đồng (Contract_Result)
     public DbSet<ContractBatchResult> ContractBatchResults => Set<ContractBatchResult>();
 
+    // Phase 2D Enterprise Pro — Clause Versioning, Bulk Sign Audit, Multi-Party Workflow Audit
+    public DbSet<ContractClauseTemplate> ContractClauseTemplates => Set<ContractClauseTemplate>();
+    public DbSet<ContractBulkSignAudit> ContractBulkSignAudits => Set<ContractBulkSignAudit>();
+    public DbSet<ContractWorkflowAudit> ContractWorkflowAudits => Set<ContractWorkflowAudit>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -231,6 +236,23 @@ public partial class AppDbContext : DbContext
         b.Entity<ContractBatchResult>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.BatchGuid });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        // Phase 2D Enterprise Pro
+        b.Entity<ContractClauseTemplate>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ClauseCode, x.VersionNo }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ContractBulkSignAudit>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.BatchGuid });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<ContractWorkflowAudit>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.ContractId });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
 

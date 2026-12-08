@@ -137,7 +137,7 @@ public class EnterpriseClosureTests
     }
 
     [Fact]
-    public async Task All14RemainingQContractScreens_HttpGet_Return200_WithProvenanceAndCleanDom()
+    public async Task AllEnterpriseClosureApiEndpoints_HttpGet_Return200_JsonData()
     {
         var (db, closureSvc, cSvc, tplSvc, conn) = await NewEnvAsync();
         using (conn)
@@ -146,7 +146,7 @@ public class EnterpriseClosureTests
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
                 ContentRootPath = repoRoot,
-                ApplicationName = typeof(EnterpriseClosureController).Assembly.GetName().Name
+                ApplicationName = typeof(ApiV1EnterpriseClosureController).Assembly.GetName().Name
             });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
@@ -154,40 +154,31 @@ public class EnterpriseClosureTests
             builder.Services.AddScoped<IEnterpriseClosureService>(_ => closureSvc);
             builder.Services.AddScoped<IContractService>(_ => cSvc);
             builder.Services.AddScoped<ITempContractService>(_ => tplSvc);
-            builder.Services.AddControllersWithViews().AddApplicationPart(typeof(EnterpriseClosureController).Assembly);
+            builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1EnterpriseClosureController).Assembly);
 
             await using var app = builder.Build();
-            app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+            app.MapControllers();
             await app.StartAsync();
 
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
-            var routes = new (string Url, string Provenance)[]
-            {
-                ("/CKFinder/Connector", "port 1:1 ckfinder/core/connector/aspx/connector.aspx — ContractDocumentAsset"),
-                ("/CKFinder/Popup", "port 1:1 ckfinder/_samples/aspx/popup.aspx — ContractDocumentAsset"),
-                ("/CKFinder/Popups", "port 1:1 ckfinder/_samples/aspx/popups.aspx — ContractDocumentAsset"),
-                ("/CKFinder/Standalone", "port 1:1 ckfinder/_samples/aspx/standalone.aspx — ContractDocumentAsset"),
-                ("/Contract_Contract/Modal_20221102", "port 1:1 Contract_Contract/Modal_20221102.cshtml — Contract_Contract"),
-                ("/Home/s", "port 1:1 Igoss/Views/Home/s.cshtml — SystemHealth"),
-                ("/Contract_TempContract/Scripts_20220111", "port 1:1 Contract_TempContract/Scripts_20220111.cshtml — Contract_TempContract"),
-                ("/Contract_Contract/Scripts_20221102", "port 1:1 Contract_Contract/Scripts_20221102.cshtml — Contract_ContractParty"),
-                ("/Contract_Contract/SignCopy", "port 1:1 Contract_Contract/Sign - Copy.cshtml — Contract_Contract"),
-                ("/Contract_Contract/SignScripts_bk", "port 1:1 Contract_Contract/SignScripts_bk.cshtml — Contract_ContractElement"),
-                ("/Contract_Contract/SignTest", "port 1:1 Contract_Contract/SignTest.cshtml — ESignDiagnosticLog"),
-                ("/Contract_Contract/Template_20221102", "port 1:1 Contract_Contract/Template_20221102.cshtml — Contract_ContractParty"),
-                ("/Contract_TempContract/UpdateCopy", "port 1:1 Contract_TempContract/Update - Copy.cshtml — Contract_TempContract"),
-                ("/ESign/Processing", "port 1:1 idn.ESign.Application/FrmProsessing.cs — ESignProcessingJob"),
-            };
+            string[] routes =
+            [
+                "/api/v1/dashboard/analytics",
+                "/api/v1/system/health-snapshot",
+                "/api/v1/documents",
+                "/api/v1/documents/connector?command=GetFiles&currentFolder=/",
+                "/api/v1/esign/processing-jobs",
+                "/api/v1/esign/diagnostics?take=20",
+            ];
 
-            foreach (var (url, prov) in routes)
+            foreach (var url in routes)
             {
                 var resp = await client.GetAsync(url);
-                var html = await resp.Content.ReadAsStringAsync();
-                Assert.True(resp.IsSuccessStatusCode, $"{url} returned {(int)resp.StatusCode}: {html[..Math.Min(500, html.Length)]}");
-                Assert.Contains(prov, html);
-                Assert.DoesNotContain("onclick=", html, StringComparison.OrdinalIgnoreCase);
-                Assert.DoesNotContain(".innerHTML", html, StringComparison.OrdinalIgnoreCase);
+                var body = await resp.Content.ReadAsStringAsync();
+                Assert.True(resp.IsSuccessStatusCode, $"{url} returned {(int)resp.StatusCode}: {body[..Math.Min(500, body.Length)]}");
+                Assert.DoesNotContain("idocNet", body, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("eCore", body, StringComparison.OrdinalIgnoreCase);
             }
 
             await app.StopAsync();

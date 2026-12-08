@@ -3,8 +3,8 @@
  * thanh tiến trình WorkflowStepper và bản xem trước in hợp đồng pháp lý.
  */
 import React, { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, contractPdfUrl, downloadCsv, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS } from '../api'
+import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
+import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
@@ -31,6 +31,7 @@ export default function ContractsPage() {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [filters, setFilters] = useState({ q: '', contractNo: '', status: '', typeId: '', needToSign: false })
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -42,12 +43,12 @@ export default function ContractsPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  const load = async (p = page, f = filters) => {
+  const load = async (p = page, f = filters, ps = pageSize) => {
     setLoading(true)
     try {
       const params = {
         page: p,
-        pageSize: 15,
+        pageSize: ps,
         q: f.q || undefined,
         contractNo: f.contractNo || undefined,
         status: f.status !== '' ? Number(f.status) : undefined,
@@ -60,7 +61,7 @@ export default function ContractsPage() {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load(page, filters) }, [page])
+  useEffect(() => { load(page, filters, pageSize) }, [page, pageSize])
 
   useEffect(() => {
     if (sp.get('new') === '1') {
@@ -120,7 +121,7 @@ export default function ContractsPage() {
             <Icon name="printer" size={14} />
             <span>In / Tải PDF</span>
           </a>
-          <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Contract/Export', { q: filters.q, contractNo: filters.contractNo, status: filters.status })}>
+          <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('DanhSachHopDong', rows)}>
             Xuất CSV
           </button>
           <button type="button" className="btn sm" onClick={() => setFormState({ mode: 'create', contract: null })}>
@@ -216,7 +217,7 @@ export default function ContractsPage() {
         </table>
       </div>
 
-      <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+      <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
 
       {formState && (
         <ContractFormModal
@@ -780,7 +781,7 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
                 </div>
                 <div className="row">
                   <button type="button" className="btn success sm" onClick={() => setTab('print')}>Xem Bản in Chứng nhận</button>
-                  <a className="btn ghost sm" href={`/ESign/Success?contractId=${c.id}&contractCode=${encodeURIComponent(c.code)}`} target="_blank" rel="noreferrer">Trang Chứng nhận</a>
+                  <NavLink className="btn ghost sm" to={`/ESign/Success?contractId=${c.id}&contractCode=${encodeURIComponent(c.code)}`}>Trang Chứng nhận</NavLink>
                 </div>
               </div>
               <div className="dl" style={{ marginBottom: 0 }}>

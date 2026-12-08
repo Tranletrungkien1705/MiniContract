@@ -18,6 +18,7 @@ export default function DocumentVaultPage() {
   const [folders, setFolders] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [folder, setFolder] = useState('/')
   const [refType, setRefType] = useState('')
   const [q, setQ] = useState('')
@@ -37,10 +38,10 @@ export default function DocumentVaultPage() {
    * @param {number} p Trang hiện tại
    * @param {string} fld Thư mục đang chọn
    */
-  const load = async (p = page, fld = folder) => {
+  const load = async (p = page, fld = folder, ps = pageSize) => {
     setLoading(true)
     try {
-      const r = await api.documents({ q, folder: fld, refType, page: p, pageSize: 15 })
+      const r = await api.documents({ q, folder: fld, refType, page: p, pageSize: ps })
       setRows(r.items || [])
       setTotal(r.totalCount ?? 0)
       setFolders(r.folders || [])
@@ -51,7 +52,7 @@ export default function DocumentVaultPage() {
     }
   }
 
-  useEffect(() => { load(page, folder) }, [page, folder])
+  useEffect(() => { load(page, folder, pageSize) }, [page, folder, pageSize])
 
   /**
    * Lưu tài liệu mới hoặc cập nhật tài liệu đang chọn.
@@ -221,7 +222,7 @@ export default function DocumentVaultPage() {
           </table>
         </div>
 
-        <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+        <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
       </div>
 
       {modal && (

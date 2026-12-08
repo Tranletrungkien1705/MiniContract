@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsv } from '../api'
+import { api, exportRowsToCsv } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 const emptyCust = {
@@ -26,6 +26,7 @@ export default function CustomersPage() {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [kw, setKw] = useState('')
   const [modal, setModal] = useState(null)
   const [detail, setDetail] = useState(null)
@@ -33,14 +34,14 @@ export default function CustomersPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  const load = async (p = page, q = kw) => {
+  const load = async (p = page, q = kw, ps = pageSize) => {
     try {
-      const r = await api.customers({ keyword: q, page: p, pageSize: 15 })
+      const r = await api.customers({ keyword: q, page: p, pageSize: ps })
       setRows(r.items || []); setTotal(r.totalCount ?? 0)
     } catch (e) { flash(false, e.message) }
   }
 
-  useEffect(() => { load(page, kw) }, [page])
+  useEffect(() => { load(page, kw, pageSize) }, [page, pageSize])
 
   const save = async (e) => {
     e.preventDefault()
@@ -61,7 +62,7 @@ export default function CustomersPage() {
           <div className="muted">Quản lý hồ sơ khách hàng, MST, đại diện pháp luật, tài khoản ngân hàng &amp; phân loại đối tác.</div>
         </div>
         <div className="row">
-          <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Customer/Export', { keyword: kw })}>Xuất CSV</button>
+          <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('KhachHangDoiTac', rows)}>Xuất CSV</button>
           <button type="button" className="btn sm" onClick={() => setModal({ ...emptyCust })}>+ Thêm Đối tác / KH</button>
         </div>
       </div>
@@ -103,7 +104,7 @@ export default function CustomersPage() {
           </tbody>
         </table>
       </div>
-      <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+      <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
 
       {modal && (
         <Modal title={modal.id ? `Cập nhật Đối tác — ${modal.customerCode}` : 'Thêm mới Đối tác / Khách hàng'} size="wide" onClose={() => setModal(null)}

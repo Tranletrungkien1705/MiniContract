@@ -1071,7 +1071,7 @@ public class ProductService(AppDbContext db) : IProductService
     {
         if (string.IsNullOrWhiteSpace(json)) return [];
         try { return JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? []; }
-        catch { return []; }
+        catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("ParseDynamicFields failed: " + ex.Message); return []; }
     }
 
     private static string? SerializeDynamicFields(Dictionary<string, string>? dict)

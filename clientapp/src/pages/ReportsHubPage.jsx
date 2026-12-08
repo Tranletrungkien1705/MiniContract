@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, buildQs, downloadCsv, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, extractList, reqData } from '../api'
+import { buildQs, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, exportTablePdf, exportTableXlsx, extractList, reqData } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
-import { DetailDrawer, DetailFieldGrid, Flash, PickerField, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, DetailFieldGrid, Flash, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 function detectRptPicker(name = '') {
   const n = name.toLowerCase()
@@ -18,6 +18,8 @@ export default function ReportsHubPage() {
   const [selectedId, setSelectedId] = useState(REPORTS_CATALOG[0]?.id || '')
   const [filters, setFilters] = useState({})
   const [result, setResult] = useState(null)
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
   const [detailRow, setDetailRow] = useState(null)
@@ -43,7 +45,7 @@ export default function ReportsHubPage() {
   }
 
   useEffect(() => {
-    setFilters({}); setResult(null); setErr('')
+    setFilters({}); setResult(null); setErr(''); setPage(0)
     if (active) runReport(active, {})
   }, [active?.id])
 
@@ -62,18 +64,36 @@ export default function ReportsHubPage() {
 
   const cols = useMemo(() => {
     if (rows.length === 0) return []
-    return Object.keys(rows[0]).filter(k => rows[0][k] === null || typeof rows[0][k] !== 'object').slice(0, 14)
+    return Object.keys(rows[0]).filter(k => rows[0][k] === null || typeof rows[0][k] !== 'object')
   }, [rows])
 
   const handleExportCsv = () => {
-    if (active?.exportHref) {
-      downloadCsv(active.exportHref, filters)
-      return
-    }
     if (!exportRowsToCsv(`${active?.code || 'Report'}.csv`, rows)) {
       setErr('Không có dữ liệu để xuất CSV.')
     }
   }
+
+  const handleExportTableXlsx = () => {
+    exportTableXlsx({
+      title: active?.title || 'Báo cáo hệ thống',
+      subtitle: `${active?.code || ''} · Tổng ${rows.length} dòng`,
+      fileName: active?.code || 'Report',
+      columns: cols.map(c => ({ key: c, label: c })),
+      rows,
+    }).catch(e => setErr(e.message))
+  }
+
+  const handleExportTablePdf = () => {
+    exportTablePdf({
+      title: active?.title || 'Báo cáo hệ thống',
+      subtitle: `${active?.code || ''} · Tổng ${rows.length} dòng`,
+      fileName: active?.code || 'Report',
+      columns: cols.map(c => ({ key: c, label: c })),
+      rows,
+    }).catch(e => setErr(e.message))
+  }
+
+  const pagedRows = useMemo(() => rows.slice(page * pageSize, (page + 1) * pageSize), [rows, page, pageSize])
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
@@ -114,15 +134,17 @@ export default function ReportsHubPage() {
                 <div className="muted">Mã báo cáo: <span className="mono">{active.code}</span> · Nhấp vào dòng dữ liệu để xem chi tiết</div>
               </div>
               <div className="row">
-                <button type="button" className="btn sm" onClick={() => runReport(active, filters)}>Chạy báo cáo</button>
-                <a className="btn ghost sm" href={exportContractsXlsxUrl(active?.id === 'rpt-contracts' ? filters : {})} download>
+                <button type="button" className="btn sm" onClick={() => { setPage(0); runReport(active, filters) }}>Chạy báo cáo</button>
+                <button type="button" className="btn ghost sm" onClick={handleExportTableXlsx}>
                   <Icon name="excel" size={14} />
                   <span>Xuất Excel (.xlsx)</span>
-                </a>
-                <a className="btn ghost sm" href={exportContractsPdfUrl(active?.id === 'rpt-contracts' ? filters : {})} target="_blank" rel="noreferrer">
+                </button>
+                <button type="button" className="btn ghost sm" onClick={handleExportTablePdf}>
                   <Icon name="printer" size={14} />
                   <span>In / Tải PDF</span>
-                </a>
+                </button>
+                <a className="btn ghost sm" href={exportContractsXlsxUrl()} download title="Xuất toàn bộ dữ liệu HĐ ra Excel">HĐ Excel</a>
+                <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer" title="Xuất báo cáo tổng hợp HĐ ra PDF">HĐ PDF</a>
                 <button type="button" className="btn ghost sm" onClick={handleExportCsv}>Xuất CSV</button>
               </div>
             </div>
@@ -183,7 +205,7 @@ export default function ReportsHubPage() {
                       Không có bản ghi nào khớp điều kiện lọc hiện tại.
                     </td></tr>
                   )}
-                  {rows.slice(0, 100).map((r, i) => (
+                  {pagedRows.map((r, i) => (
                     <tr key={i} className="clickable" onClick={() => setDetailRow(r)}>
                       {cols.map(c => {
                         const v = r[c]
@@ -197,6 +219,7 @@ export default function ReportsHubPage() {
                 </tbody>
               </table>
             </div>
+            <Pager page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
           </div>
         )}
       </div>

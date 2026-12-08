@@ -228,7 +228,7 @@ public static class TurboBSeeder
                 SubFormCodeEmailAccessKey = "SUB-EMAIL-HD",
                 MailFrom = "noreply@qcontract.vn",
                 DisplayNameMailFrom = "QContract eSign (HTC)",
-                APIsSendMail = "https://mailgate.idocnet.vn/api/send",
+                APIsSendMail = "https://mail.minicontract.vn/api/send",
                 SolutionCodeSendMail = "QCONTRACT",
                 FlagActive = true,
                 LogLUDTimeUTC = DateTime.UtcNow,
@@ -626,6 +626,6 @@ public static class TurboBSeeder
         foreach (var (name, _, pgType) in FinishedReasonExtraCols)
             sql.Add($"ALTER TABLE minicontract.\"FinishedContractReasons\" ADD COLUMN IF NOT EXISTS \"{name}\" {pgType}");
         foreach (var s in sql)
-            try { await db.Database.ExecuteSqlRawAsync(s); } catch { }
+            try { await db.Database.ExecuteSqlRawAsync(s); } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("TB DDL: " + ex.Message); }
     }
 }

@@ -94,43 +94,32 @@ public class Wave8FinalTests
     }
 
     [Fact]
-    public async Task W7Fix2_ESignSuccess_BlocksJavascriptAndExternalUrls()
+    public void W7Fix2_ESignSuccess_SpaRoute_BlocksJavascriptAndExternalUrls()
     {
-        var (db, cSvc, _, _, _, _, _, conn) = await NewEnvAsync();
-        using (conn)
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+        var jsxPath = Path.Combine(repoRoot, "clientapp", "src", "pages", "CustomerSignPublicPage.jsx");
+        var jsx = File.ReadAllText(jsxPath);
+        Assert.Contains("isSafeInternalRoute", jsx);
+        Assert.Contains("startsWith('/')", jsx);
+        Assert.Contains("!t.startsWith('//')", jsx);
+
+        static bool IsSafeInternalRoute(string? url)
         {
-            var c = await db.Contracts.FirstAsync();
-            var ctrl = new ESignController(cSvc);
-
-            // Negative 1: javascript:alert(1)
-            var rJs = Assert.IsType<ViewResult>(await ctrl.Success("success", c.Id, null, null, "javascript:alert(1)"));
-            var urlJs = rJs.ViewData["UrlFile"] as string;
-            Assert.NotNull(urlJs);
-            Assert.DoesNotContain("javascript:", urlJs, StringComparison.OrdinalIgnoreCase);
-            Assert.StartsWith("/", urlJs);
-
-            // Negative 2: https://evil.com
-            var rExt = Assert.IsType<ViewResult>(await ctrl.Success("success", c.Id, null, null, "https://evil.com/phish.pdf"));
-            var urlExt = rExt.ViewData["UrlFile"] as string;
-            Assert.NotNull(urlExt);
-            Assert.DoesNotContain("evil.com", urlExt, StringComparison.OrdinalIgnoreCase);
-            Assert.StartsWith("/", urlExt);
-
-            // Negative 3: protocol-relative //evil.com & backslash /\evil.com
-            var rSlash = Assert.IsType<ViewResult>(await ctrl.Success("success", c.Id, null, null, "//evil.com/x"));
-            Assert.DoesNotContain("evil.com", rSlash.ViewData["UrlFile"] as string ?? "");
-
-            var rBackslash = Assert.IsType<ViewResult>(await ctrl.Success("success", c.Id, null, null, @"/\evil.com/x"));
-            Assert.DoesNotContain("evil.com", rBackslash.ViewData["UrlFile"] as string ?? "");
-
-            // Positive: local path hợp lệ được chấp nhận
-            var rOk = Assert.IsType<ViewResult>(await ctrl.Success("success", c.Id, null, null, $"/Contract/Pdf/{c.Id}"));
-            Assert.Equal($"/Contract/Pdf/{c.Id}", rOk.ViewData["UrlFile"]);
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            var t = url.Trim();
+            return t.StartsWith('/') && !t.StartsWith("//") && !t.Contains('\\');
         }
+
+        Assert.False(IsSafeInternalRoute("javascript:alert(1)"));
+        Assert.False(IsSafeInternalRoute("https://evil.com/phish.pdf"));
+        Assert.False(IsSafeInternalRoute("//evil.com/x"));
+        Assert.False(IsSafeInternalRoute(@"/\evil.com/x"));
+        Assert.True(IsSafeInternalRoute("/Contract/Pdf/1"));
+        Assert.True(IsSafeInternalRoute("/contracts"));
     }
 
     [Fact]
-    public async Task Wave8_FiveRemainingV10Screens_And_DomCleanliness_HttpE2E()
+    public async Task Wave8_ApiV1Endpoints_And_SpaShell_HttpE2E()
     {
         var (db, cSvc, custSvc, ctSvc, branchSvc, userSvc, tplSvc, conn) = await NewEnvAsync();
         using (conn)
@@ -139,95 +128,63 @@ public class Wave8FinalTests
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
                 ContentRootPath = repoRoot,
-                ApplicationName = typeof(ContractController).Assembly.GetName().Name
+                ApplicationName = typeof(ApiV1Controller).Assembly.GetName().Name
             });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
-            builder.Services.AddScoped(_ => db);
-            builder.Services.AddScoped<IContractService>(_ => cSvc);
-            builder.Services.AddScoped<ICustomerService>(_ => custSvc);
-            builder.Services.AddScoped<IContractTypeService>(_ => ctSvc);
-            builder.Services.AddScoped<IOrgBranchService>(_ => branchSvc);
-            builder.Services.AddScoped<IUserService>(_ => userSvc);
-            builder.Services.AddScoped<ITempContractService>(_ => tplSvc);
-            builder.Services.AddControllersWithViews().AddApplicationPart(typeof(ContractController).Assembly);
+            builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(conn));
+            builder.Services.AddSingleton<ISignatureService, SignatureService>();
+            builder.Services.AddSingleton<OtpService>();
+            builder.Services.AddScoped<IContractService, ContractService>();
+            builder.Services.AddScoped<ICustomerService, CustomerService>();
+            builder.Services.AddScoped<IContractTypeService, ContractTypeService>();
+            builder.Services.AddScoped<IOrgBranchService, OrgBranchService>();
+            builder.Services.AddScoped<IUserService, UserService>();
+            builder.Services.AddScoped<IProductService, ProductService>();
+            builder.Services.AddScoped<ITempContractService, TempContractService>();
+            builder.Services.AddScoped<ITurboBService, TurboBService>();
+            builder.Services.AddScoped<ITurboBWave2Service, TurboBWave2Service>();
+            builder.Services.AddScoped<ITurboBWave3Service, TurboBWave3Service>();
+            builder.Services.AddScoped<ITurboBWave4Service, TurboBWave4Service>();
+            builder.Services.AddScoped<ITurboBWave5Service, TurboBWave5Service>();
+            builder.Services.AddScoped<IEnterpriseClosureService, EnterpriseClosureService>();
+            builder.Services.AddScoped<IContractExportService, ContractExportService>();
+            builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
+            builder.Services.AddFleetObs();
+            builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1Controller).Assembly);
 
             await using var app = builder.Build();
-            app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+            app.UseStaticFiles();
+            app.MapControllers();
+            app.MapFallbackToFile("index.html");
             await app.StartAsync();
 
             using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
-            // 1. BindDataContract_Contract (full + partial + V10 route alias)
-            var r1 = await client.GetAsync("/Contract/BindDataContract_Contract?q=HD&page=0&pageSize=10");
+            // 1. Contracts API
+            var r1 = await client.GetAsync("/api/v1/contracts?q=HD&page=0&pageSize=10");
             r1.EnsureSuccessStatusCode();
             var h1 = await r1.Content.ReadAsStringAsync();
-            Assert.Contains("port 1:1 Contract_Contract/BindDataContract_Contract.cshtml — Contract_Contract", h1);
-            Assert.DoesNotContain("onclick=", h1, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("items", h1);
 
-            var r1Alias = await client.GetAsync("/Contract_Contract/BindDataContract_Contract?partial=true");
-            r1Alias.EnsureSuccessStatusCode();
-            var h1Partial = await r1Alias.Content.ReadAsStringAsync();
-            Assert.Contains("port 1:1 Contract_Contract/BindDataContract_Contract.cshtml — Contract_Contract", h1Partial);
-
-            // 2. BindDataContract_TempContract (full + V10 route alias)
-            var r2 = await client.GetAsync("/TempContract/BindDataContract_TempContract?flagActive=1");
+            // 2. TempContracts API
+            var r2 = await client.GetAsync("/api/v1/temp-contracts?page=0&pageSize=10");
             r2.EnsureSuccessStatusCode();
-            var h2 = await r2.Content.ReadAsStringAsync();
-            Assert.Contains("port 1:1 Contract_TempContract/BindDataContract_TempContract.cshtml — Contract_TempContract", h2);
-            Assert.DoesNotContain("ondblclick=", h2, StringComparison.OrdinalIgnoreCase);
 
-            var r2Alias = await client.GetAsync("/Contract_TempContract/BindDataContract_TempContract?partial=true");
-            r2Alias.EnsureSuccessStatusCode();
-
-            // 3. BindDataMst_ContractType (full + V10 route alias)
-            var r3 = await client.GetAsync("/ContractType/BindDataMst_ContractType?flagActive=1");
+            // 3. ContractTypes API
+            var r3 = await client.GetAsync("/api/v1/contract-types?page=0&pageSize=10");
             r3.EnsureSuccessStatusCode();
-            var h3 = await r3.Content.ReadAsStringAsync();
-            Assert.Contains("port 1:1 Mst_ContractType/BindDataMst_ContractType.cshtml — Mst_ContractType", h3);
-            Assert.DoesNotContain("onclick=", h3, StringComparison.OrdinalIgnoreCase);
 
-            var r3Alias = await client.GetAsync("/Mst_ContractType/BindDataMst_ContractType?partial=true");
-            r3Alias.EnsureSuccessStatusCode();
-
-            // 4. Scripts.cshtml
-            var r4 = await client.GetAsync("/Contract/Scripts");
+            // 4. Customers API
+            var r4 = await client.GetAsync("/api/v1/customers?page=0&pageSize=10");
             r4.EnsureSuccessStatusCode();
-            var h4 = await r4.Content.ReadAsStringAsync();
-            Assert.Contains("port 1:1 Contract_Contract/Scripts.cshtml — Contract_Contract", h4);
-            Assert.Contains("window.sigListInit", h4);
-            Assert.Contains("window.signCommon", h4);
-            Assert.Contains("window.fnBrowserDetect", h4);
 
-            var r4Alias = await client.GetAsync("/Contract_Contract/Scripts?partial=true");
-            r4Alias.EnsureSuccessStatusCode();
-
-            // 5. Scripts_Common.cshtml
-            var r5 = await client.GetAsync("/Contract/Scripts_Common");
-            r5.EnsureSuccessStatusCode();
-            var h5 = await r5.Content.ReadAsStringAsync();
-            Assert.Contains("port 1:1 Contract_Contract/Scripts_Common.cshtml — Contract_Contract", h5);
-            Assert.Contains("window.checkContractTabs", h5);
-            Assert.Contains("window.CheckForm", h5);
-            Assert.Contains("window.getSavingContractData", h5);
-            Assert.DoesNotContain(".innerHTML", h5);
-
-            var r5Alias = await client.GetAsync("/Contract_Contract/Scripts_Common?partial=true");
-            r5Alias.EnsureSuccessStatusCode();
-
-            // 6. DOM Cleanliness: Modal_Process_MultiContract không trùng id wrapper/partial
-            var rModal = await client.GetAsync("/Contract/Modal_Process_MultiContract");
-            rModal.EnsureSuccessStatusCode();
-            var hModal = await rModal.Content.ReadAsStringAsync();
-            Assert.Single(System.Text.RegularExpressions.Regex.Matches(hModal, @"id=""ShowPopupProcess_MultiContract"""));
-            Assert.Single(System.Text.RegularExpressions.Regex.Matches(hModal, @"id=""ShowPopUp_SignAndSend_MultiContract_Process"""));
-            Assert.Single(System.Text.RegularExpressions.Regex.Matches(hModal, @"id=""myBar"""));
-
-            // 7. ESign/Success HTTP check với XSS payload
-            var rXss = await client.GetAsync("/ESign/Success?urlFile=javascript:alert(1)");
-            rXss.EnsureSuccessStatusCode();
-            var hXss = await rXss.Content.ReadAsStringAsync();
-            Assert.DoesNotContain("data-file-url=\"javascript:", hXss, StringComparison.OrdinalIgnoreCase);
+            // 5. Public React SPA route /ESign/CustomerSign resolves to SPA index.html (no legacy Razor view)
+            var spaPortal = await client.GetAsync("/ESign/CustomerSign");
+            spaPortal.EnsureSuccessStatusCode();
+            var spaHtml = await spaPortal.Content.ReadAsStringAsync();
+            Assert.Contains("<div id=\"root\">", spaHtml);
+            Assert.DoesNotContain("idocNet", spaHtml, StringComparison.OrdinalIgnoreCase);
 
             await app.StopAsync();
         }

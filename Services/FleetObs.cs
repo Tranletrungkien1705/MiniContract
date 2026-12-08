@@ -47,9 +47,9 @@ public sealed class RedisCache : ICache
         var u = new Uri(url); var pass = u.UserInfo.Contains(':') ? u.UserInfo.Split(':', 2)[1] : u.UserInfo;
         return $"{u.Host}:{(u.Port > 0 ? u.Port : 6379)},password={Uri.UnescapeDataString(pass)},ssl={url.StartsWith("rediss://").ToString().ToLower()},abortConnect=false";
     }
-    public async Task<T?> GetAsync<T>(string key) { if (!Enabled) return default; try { var v = await _mux!.GetDatabase().StringGetAsync(key); return v.HasValue ? JsonSerializer.Deserialize<T>(v!) : default; } catch { return default; } }
-    public async Task SetAsync<T>(string key, T value, TimeSpan ttl) { if (!Enabled) return; try { await _mux!.GetDatabase().StringSetAsync(key, JsonSerializer.Serialize(value), ttl); } catch { } }
-    public async Task RemoveByPrefixAsync(string prefix) { if (!Enabled) return; try { foreach (var ep in _mux!.GetEndPoints()) foreach (var k in _mux.GetServer(ep).Keys(pattern: prefix + "*")) await _mux.GetDatabase().KeyDeleteAsync(k); } catch { } }
+    public async Task<T?> GetAsync<T>(string key) { if (!Enabled) return default; try { var v = await _mux!.GetDatabase().StringGetAsync(key); return v.HasValue ? JsonSerializer.Deserialize<T>(v!) : default; } catch (Exception ex) { Log.Debug(ex, "Redis get fail {Key}", key); return default; } }
+    public async Task SetAsync<T>(string key, T value, TimeSpan ttl) { if (!Enabled) return; try { await _mux!.GetDatabase().StringSetAsync(key, JsonSerializer.Serialize(value), ttl); } catch (Exception ex) { Log.Debug(ex, "Redis set fail {Key}", key); } }
+    public async Task RemoveByPrefixAsync(string prefix) { if (!Enabled) return; try { foreach (var ep in _mux!.GetEndPoints()) foreach (var k in _mux.GetServer(ep).Keys(pattern: prefix + "*")) await _mux.GetDatabase().KeyDeleteAsync(k); } catch (Exception ex) { Log.Debug(ex, "Redis remove prefix fail {Prefix}", prefix); } }
 }
 
 public static class FleetObs

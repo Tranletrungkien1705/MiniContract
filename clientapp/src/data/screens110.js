@@ -1,4 +1,4 @@
-// Tự động sinh 1:1 từ 110 entry của 2020.6.QContract
+﻿// Tự động sinh 1:1 từ 110 entry của 2020.6.QContract
 export const SCREENS_110 = [
   {
     "index": 1,
@@ -9,7 +9,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Detail.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Detail.cshtml",
-    "url": "/screens/Contract_Contract/Detail.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -23,7 +22,6 @@ export const SCREENS_110 = [
     "rawFolder": "Home",
     "provenance": "port 1:1 Index.cshtml",
     "sourcePath": "2020.6.QContract/Dev/ToolGenNetWork/V11/idn.Skycic.QContract.Biz.Web/Views/Home/Index.cshtml",
-    "url": "/screens/Home/Index.html",
     "spaRoute": "/",
     "apiUrl": "/api/v1/dashboard/analytics",
     "description": "Trang chủ điều hành tổng quan QContract eSign Pro."
@@ -37,7 +35,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Sign.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Sign.cshtml",
-    "url": "/screens/Contract_Contract/Sign.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -51,7 +48,6 @@ export const SCREENS_110 = [
     "rawFolder": "aspx",
     "provenance": "port 1:1 connector.aspx",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Content/plugin/ckfinder/core/connector/aspx/connector.aspx",
-    "url": "/screens/Other/connector.html",
     "spaRoute": "/document-vault",
     "apiUrl": "/api/v1/documents/connector",
     "description": "Cổng kết nối quản lý tệp tin (port 1:1 connector.aspx)."
@@ -65,7 +61,6 @@ export const SCREENS_110 = [
     "rawFolder": "aspx",
     "provenance": "port 1:1 popup.aspx",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Content/plugin/ckfinder/_samples/aspx/popup.aspx",
-    "url": "/screens/Other/popup.html",
     "spaRoute": "/document-vault",
     "apiUrl": "/api/v1/documents?page=0&pageSize=50",
     "description": "Kho tài liệu hợp đồng (port 1:1 popup.aspx)."
@@ -79,7 +74,6 @@ export const SCREENS_110 = [
     "rawFolder": "aspx",
     "provenance": "port 1:1 popups.aspx",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Content/plugin/ckfinder/_samples/aspx/popups.aspx",
-    "url": "/screens/Other/popups.html",
     "spaRoute": "/document-vault",
     "apiUrl": "/api/v1/documents?page=0&pageSize=50",
     "description": "Kho tài liệu hợp đồng (port 1:1 popups.aspx)."
@@ -93,7 +87,6 @@ export const SCREENS_110 = [
     "rawFolder": "aspx",
     "provenance": "port 1:1 standalone.aspx",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Content/plugin/ckfinder/_samples/aspx/standalone.aspx",
-    "url": "/screens/Other/standalone.html",
     "spaRoute": "/document-vault",
     "apiUrl": "/api/v1/documents?page=0&pageSize=50",
     "description": "Kho tài liệu hợp đồng (port 1:1 standalone.aspx)."
@@ -107,7 +100,6 @@ export const SCREENS_110 = [
     "rawFolder": "Home",
     "provenance": "port 1:1 About.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Home/About.cshtml",
-    "url": "/screens/Home/About.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/home/about",
     "description": "Giới thiệu nền tảng hợp đồng điện tử QContract eSign Pro."
@@ -121,7 +113,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Customer",
     "provenance": "port 1:1 AdditionalInformation.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Customer/AdditionalInformation.cshtml",
-    "url": "/screens/Mst_Customer/AdditionalInformation.html",
     "spaRoute": "/catalog/mst-customers",
     "apiUrl": "/api/v1/master/customers?page=0&pageSize=50",
     "description": "Thông tin chính & bổ sung Khách hàng."
@@ -135,7 +126,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 BindData_SaveDraft_MultiContract_Process.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/BindData_SaveDraft_MultiContract_Process.cshtml",
-    "url": "/screens/Contract_Contract/BindData_SaveDraft_MultiContract_Process.html",
     "spaRoute": "/contracts/create-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Xử lý lập hợp đồng hàng loạt, lưu nháp & kết quả xử lý lô hợp đồng."
@@ -149,7 +139,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 BindData_SaveDraft_MultiContract_Result.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/BindData_SaveDraft_MultiContract_Result.cshtml",
-    "url": "/screens/Contract_Contract/BindData_SaveDraft_MultiContract_Result.html",
     "spaRoute": "/contracts/create-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Xử lý lập hợp đồng hàng loạt, lưu nháp & kết quả xử lý lô hợp đồng."
@@ -163,7 +152,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 BindData_SignAndSend_MultiContract_Process.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/BindData_SignAndSend_MultiContract_Process.cshtml",
-    "url": "/screens/Contract_Contract/BindData_SignAndSend_MultiContract_Process.html",
     "spaRoute": "/contracts/create-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Xử lý lập hợp đồng hàng loạt, lưu nháp & kết quả xử lý lô hợp đồng."
@@ -177,7 +165,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 BindDataContract_Contract.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/BindDataContract_Contract.cshtml",
-    "url": "/screens/Contract_Contract/BindDataContract_Contract.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -191,7 +178,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_TempContract",
     "provenance": "port 1:1 BindDataContract_TempContract.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_TempContract/BindDataContract_TempContract.cshtml",
-    "url": "/screens/Contract_TempContract/BindDataContract_TempContract.html",
     "spaRoute": "/temp-contracts",
     "apiUrl": "/api/v1/temp-contracts?page=0&pageSize=30",
     "description": "Quản lý Mẫu hợp đồng chuẩn (Contract_TempContract) và áp dụng sinh hợp đồng."
@@ -205,7 +191,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 BindDataContractRefNo.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/BindDataContractRefNo.cshtml",
-    "url": "/screens/Contract_Contract/BindDataContractRefNo.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts/ref-no?page=0&pageSize=30",
     "description": "Tra cứu số hợp đồng tham chiếu & phụ lục hợp đồng."
@@ -219,7 +204,6 @@ export const SCREENS_110 = [
     "rawFolder": "Map_UserInNotifyType",
     "provenance": "port 1:1 BindDataMap_UserInNotifyType.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Map_UserInNotifyType/BindDataMap_UserInNotifyType.cshtml",
-    "url": "/screens/Map_UserInNotifyType/BindDataMap_UserInNotifyType.html",
     "spaRoute": "/catalog/user-notify-maps",
     "apiUrl": "/api/v1/master/user-notify-maps?page=0&pageSize=50",
     "description": "Phân quyền người dùng nhận thông báo hệ thống."
@@ -233,7 +217,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Channel",
     "provenance": "port 1:1 BindDataMst_ChannelEmail.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Channel/BindDataMst_ChannelEmail.cshtml",
-    "url": "/screens/Mst_Channel/BindDataMst_ChannelEmail.html",
     "spaRoute": "/catalog/mst-channels",
     "apiUrl": "/api/v1/master/channels?channelType=EMAIL&page=0&pageSize=50",
     "description": "Danh mục cấu hình Kênh gửi (EMAIL)."
@@ -247,7 +230,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Channel",
     "provenance": "port 1:1 BindDataMst_ChannelSMS.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Channel/BindDataMst_ChannelSMS.cshtml",
-    "url": "/screens/Mst_Channel/BindDataMst_ChannelSMS.html",
     "spaRoute": "/catalog/mst-channels",
     "apiUrl": "/api/v1/master/channels?channelType=SMS&page=0&pageSize=50",
     "description": "Danh mục cấu hình Kênh gửi (SMS)."
@@ -261,7 +243,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Channel",
     "provenance": "port 1:1 BindDataMst_ChannelZalo.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Channel/BindDataMst_ChannelZalo.cshtml",
-    "url": "/screens/Mst_Channel/BindDataMst_ChannelZalo.html",
     "spaRoute": "/catalog/mst-channels",
     "apiUrl": "/api/v1/master/channels?channelType=ZALO&page=0&pageSize=50",
     "description": "Danh mục cấu hình Kênh gửi (ZALO)."
@@ -275,7 +256,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_ColumnConfigGroup",
     "provenance": "port 1:1 BindDataMst_ColumnConfigGroup.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_ColumnConfigGroup/BindDataMst_ColumnConfigGroup.cshtml",
-    "url": "/screens/Mst_ColumnConfigGroup/BindDataMst_ColumnConfigGroup.html",
     "spaRoute": "/catalog/column-config-groups",
     "apiUrl": "/api/v1/column-config-groups?page=0&pageSize=50",
     "description": "Cấu hình hiển thị số thập phân cột."
@@ -289,7 +269,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_ContractType",
     "provenance": "port 1:1 BindDataMst_ContractType.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_ContractType/BindDataMst_ContractType.cshtml",
-    "url": "/screens/Mst_ContractType/BindDataMst_ContractType.html",
     "spaRoute": "/catalog/contract-types",
     "apiUrl": "/api/v1/contract-types?page=0&pageSize=50",
     "description": "Danh mục Loại hợp đồng."
@@ -303,7 +282,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 BindDataMst_Customer.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/BindDataMst_Customer.cshtml",
-    "url": "/screens/Contract_Contract/BindDataMst_Customer.html",
     "spaRoute": "/contract-parties",
     "apiUrl": "/api/v1/contract-parties",
     "description": "Quản lý các bên tham gia hợp đồng & gán khách hàng vào bên ký."
@@ -317,7 +295,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 BindDataMst_CustomerSearch.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/BindDataMst_CustomerSearch.cshtml",
-    "url": "/screens/Contract_Contract/BindDataMst_CustomerSearch.html",
     "spaRoute": "/contract-parties",
     "apiUrl": "/api/v1/contract-parties",
     "description": "Quản lý các bên tham gia hợp đồng & gán khách hàng vào bên ký."
@@ -331,7 +308,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_FinishedContractReason",
     "provenance": "port 1:1 BindDataMst_FinishedContractReason.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_FinishedContractReason/BindDataMst_FinishedContractReason.cshtml",
-    "url": "/screens/Mst_FinishedContractReason/BindDataMst_FinishedContractReason.html",
     "spaRoute": "/catalog/finished-reasons",
     "apiUrl": "/api/v1/finished-contract-reasons?page=0&pageSize=50",
     "description": "Danh mục Lý do kết thúc hợp đồng."
@@ -345,7 +321,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 BindDataMst_Product.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/BindDataMst_Product.cshtml",
-    "url": "/screens/Mst_Product/BindDataMst_Product.html",
     "spaRoute": "/catalog/mst-products",
     "apiUrl": "/api/v1/master/products?page=0&pageSize=50",
     "description": "Danh mục Hàng hóa, Dịch vụ & Thông tin chi tiết."
@@ -359,7 +334,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_SubmissionForm",
     "provenance": "port 1:1 BindDataMst_SubmissionForm.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_SubmissionForm/BindDataMst_SubmissionForm.cshtml",
-    "url": "/screens/Mst_SubmissionForm/BindDataMst_SubmissionForm.html",
     "spaRoute": "/catalog/submission-forms",
     "apiUrl": "/api/v1/submission-forms?page=0&pageSize=50",
     "description": "Mẫu nội dung gửi Email / SMS / Zalo ZNS."
@@ -373,7 +347,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 BindDataOrd_Ord_OrderPO.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/BindDataOrd_Ord_OrderPO.cshtml",
-    "url": "/screens/Mst_Product/BindDataOrd_Ord_OrderPO.html",
     "spaRoute": "/catalog/order-pos",
     "apiUrl": "/api/v1/order-pos?page=0&pageSize=50",
     "description": "Danh sách Đơn hàng PO đại lý."
@@ -387,7 +360,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Customer",
     "provenance": "port 1:1 BindDataZaloCustomerInfo.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Customer/BindDataZaloCustomerInfo.cshtml",
-    "url": "/screens/Mst_Customer/BindDataZaloCustomerInfo.html",
     "spaRoute": "/catalog/zalo-customers",
     "apiUrl": "/api/v1/master/zalo-customers?page=0&pageSize=50",
     "description": "Danh sách Khách hàng Zalo OA."
@@ -401,7 +373,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_User",
     "provenance": "port 1:1 ChangePassword.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_User/ChangePassword.cshtml",
-    "url": "/screens/Sys_User/ChangePassword.html",
     "spaRoute": "/catalog/sys-users",
     "apiUrl": "/api/v1/master/sys-users?page=0&pageSize=50",
     "description": "Quản lý Người dùng & Đổi mật khẩu (Sys_User)."
@@ -415,7 +386,6 @@ export const SCREENS_110 = [
     "rawFolder": "Home",
     "provenance": "port 1:1 Contact.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Home/Contact.cshtml",
-    "url": "/screens/Home/Contact.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/home/contact",
     "description": "Trang thông tin liên hệ và tiếp nhận yêu cầu hỗ trợ doanh nghiệp."
@@ -429,7 +399,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Contract_Contract_Info_Detail.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Contract_Contract_Info_Detail.cshtml",
-    "url": "/screens/Contract_Contract/Contract_Contract_Info_Detail.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -443,7 +412,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Contract_Contract_Info_Sign.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Contract_Contract_Info_Sign.cshtml",
-    "url": "/screens/Contract_Contract/Contract_Contract_Info_Sign.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -457,7 +425,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Create.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Create.cshtml",
-    "url": "/screens/Contract_Contract/Create.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -471,7 +438,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 CreateMulti.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/CreateMulti.cshtml",
-    "url": "/screens/Contract_Contract/CreateMulti.html",
     "spaRoute": "/contracts/create-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Xử lý lập hợp đồng hàng loạt, lưu nháp & kết quả xử lý lô hợp đồng."
@@ -485,7 +451,6 @@ export const SCREENS_110 = [
     "rawFolder": "ESign",
     "provenance": "port 1:1 CustomerSign.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/ESign/CustomerSign.cshtml",
-    "url": "/screens/ESign/CustomerSign.html",
     "spaRoute": "/esign-portal",
     "apiUrl": "/api/v1/esign/customer-sign",
     "description": "Cổng ký điện tử dành cho khách hàng/đối tác (CustomerSign / RemoteSigning / Success)."
@@ -499,7 +464,6 @@ export const SCREENS_110 = [
     "rawFolder": "Dashboard",
     "provenance": "port 1:1 DashboardLicense.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Dashboard/DashboardLicense.cshtml",
-    "url": "/screens/Dashboard/DashboardLicense.html",
     "spaRoute": "/system-ops",
     "apiUrl": "/api/v1/dashboard/license",
     "description": "Theo dõi hạn mức License phát hành & sử dụng hợp đồng theo MST."
@@ -513,7 +477,6 @@ export const SCREENS_110 = [
     "rawFolder": "Dashboard",
     "provenance": "port 1:1 DashboardSummary.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Dashboard/DashboardSummary.cshtml",
-    "url": "/screens/Dashboard/DashboardSummary.html",
     "spaRoute": "/",
     "apiUrl": "/api/v1/dashboard/summary",
     "description": "Bảng tổng hợp sản lượng, giá trị hợp đồng và trạng thái chờ ký."
@@ -527,7 +490,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_SubmissionForm",
     "provenance": "port 1:1 DetailOtherTemplate.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_SubmissionForm/DetailOtherTemplate.cshtml",
-    "url": "/screens/Mst_SubmissionForm/DetailOtherTemplate.html",
     "spaRoute": "/catalog/submission-forms",
     "apiUrl": "/api/v1/submission-forms?page=0&pageSize=50",
     "description": "Mẫu nội dung gửi Email / SMS / Zalo ZNS."
@@ -541,7 +503,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_SubmissionForm",
     "provenance": "port 1:1 DetailZNSTemplate.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_SubmissionForm/DetailZNSTemplate.cshtml",
-    "url": "/screens/Mst_SubmissionForm/DetailZNSTemplate.html",
     "spaRoute": "/catalog/submission-forms",
     "apiUrl": "/api/v1/submission-forms?page=0&pageSize=50",
     "description": "Mẫu nội dung gửi Email / SMS / Zalo ZNS."
@@ -555,7 +516,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 ESign.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/ESign.cshtml",
-    "url": "/screens/Contract_Contract/ESign.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -569,7 +529,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 ESign_Multi.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/ESign_Multi.cshtml",
-    "url": "/screens/Contract_Contract/ESign_Multi.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -583,7 +542,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 ESign_MultiRemote.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/ESign_MultiRemote.cshtml",
-    "url": "/screens/Contract_Contract/ESign_MultiRemote.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -597,7 +555,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 ESignRemote.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/ESignRemote.cshtml",
-    "url": "/screens/Contract_Contract/ESignRemote.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -611,7 +568,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 ESignServer.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/ESignServer.cshtml",
-    "url": "/screens/Contract_Contract/ESignServer.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -625,7 +581,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 GetBOM.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/GetBOM.cshtml",
-    "url": "/screens/Mst_Product/GetBOM.html",
     "spaRoute": "/catalog/prd-boms",
     "apiUrl": "/api/v1/master/product-boms?page=0&pageSize=50",
     "description": "Định mức thành phần BOM hàng hóa."
@@ -639,7 +594,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_Access",
     "provenance": "port 1:1 GetFunction.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_Access/GetFunction.cshtml",
-    "url": "/screens/Sys_Access/GetFunction.html",
     "spaRoute": "/catalog/sys-access",
     "apiUrl": "/api/v1/master/sys-access?page=0&pageSize=50",
     "description": "Phân quyền Nhóm người dùng - Chức năng (Sys_Access)."
@@ -653,7 +607,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_Group",
     "provenance": "port 1:1 GetSysObject.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_Group/GetSysObject.cshtml",
-    "url": "/screens/Sys_Group/GetSysObject.html",
     "spaRoute": "/catalog/sys-groups",
     "apiUrl": "/api/v1/sys-groups?page=0&pageSize=50",
     "description": "Quản lý Nhóm người dùng & gán Object/User."
@@ -667,7 +620,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_Group",
     "provenance": "port 1:1 GetSysUser.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_Group/GetSysUser.cshtml",
-    "url": "/screens/Sys_Group/GetSysUser.html",
     "spaRoute": "/catalog/sys-groups",
     "apiUrl": "/api/v1/sys-groups?page=0&pageSize=50",
     "description": "Quản lý Nhóm người dùng & gán Object/User."
@@ -681,7 +633,6 @@ export const SCREENS_110 = [
     "rawFolder": "EmailContent",
     "provenance": "port 1:1 GuiDoiTac.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/EmailContent/GuiDoiTac.cshtml",
-    "url": "/screens/EmailContent/GuiDoiTac.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/email-contents/GuiDoiTac",
     "description": "Biên tập & gửi mẫu Email hệ thống (GuiDoiTac.cshtml)."
@@ -695,7 +646,6 @@ export const SCREENS_110 = [
     "rawFolder": "EmailContent",
     "provenance": "port 1:1 GuiOTP.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/EmailContent/GuiOTP.cshtml",
-    "url": "/screens/EmailContent/GuiOTP.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/email-contents/GuiOTP",
     "description": "Biên tập & gửi mẫu Email hệ thống (GuiOTP.cshtml)."
@@ -709,7 +659,6 @@ export const SCREENS_110 = [
     "rawFolder": "Idealer",
     "provenance": "port 1:1 IdealerDongAnhSurvey.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/Igoss/2022.9.Igoss/Views/Idealer/IdealerDongAnhSurvey.cshtml",
-    "url": "/screens/Idealer/IdealerDongAnhSurvey.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/idealer/surveys/DONGANH",
     "description": "Khảo sát chất lượng dịch vụ đại lý DONGANH."
@@ -723,7 +672,6 @@ export const SCREENS_110 = [
     "rawFolder": "Idealer",
     "provenance": "port 1:1 IdealerHaiPhongSurvey.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/Igoss/2022.9.Igoss/Views/Idealer/IdealerHaiPhongSurvey.cshtml",
-    "url": "/screens/Idealer/IdealerHaiPhongSurvey.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/idealer/surveys/HAIPHONG",
     "description": "Khảo sát chất lượng dịch vụ đại lý HAIPHONG."
@@ -737,7 +685,6 @@ export const SCREENS_110 = [
     "rawFolder": "Idealer",
     "provenance": "port 1:1 IdealerLamKinhSurvey.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/Igoss/2022.9.Igoss/Views/Idealer/IdealerLamKinhSurvey.cshtml",
-    "url": "/screens/Idealer/IdealerLamKinhSurvey.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/idealer/surveys/LAMKINH",
     "description": "Khảo sát chất lượng dịch vụ đại lý LAMKINH."
@@ -751,7 +698,6 @@ export const SCREENS_110 = [
     "rawFolder": "Idealer",
     "provenance": "port 1:1 IdealerNinhBinhSurvey.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/Igoss/2022.9.Igoss/Views/Idealer/IdealerNinhBinhSurvey.cshtml",
-    "url": "/screens/Idealer/IdealerNinhBinhSurvey.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/idealer/surveys/NINHBINH",
     "description": "Khảo sát chất lượng dịch vụ đại lý NINHBINH."
@@ -765,7 +711,6 @@ export const SCREENS_110 = [
     "rawFolder": "EmailContent",
     "provenance": "port 1:1 KetThucHD.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/EmailContent/KetThucHD.cshtml",
-    "url": "/screens/EmailContent/KetThucHD.html",
     "spaRoute": "/surveys",
     "apiUrl": "/api/v1/email-contents/KetThucHD",
     "description": "Biên tập & gửi mẫu Email hệ thống (KetThucHD.cshtml)."
@@ -779,7 +724,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 LoadContract_ContractParty.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/LoadContract_ContractParty.cshtml",
-    "url": "/screens/Contract_Contract/LoadContract_ContractParty.html",
     "spaRoute": "/contract-parties",
     "apiUrl": "/api/v1/contract-parties",
     "description": "Quản lý các bên tham gia hợp đồng & gán khách hàng vào bên ký."
@@ -793,7 +737,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 LoadData.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/LoadData.cshtml",
-    "url": "/screens/Mst_Product/LoadData.html",
     "spaRoute": "/catalog/mst-products",
     "apiUrl": "/api/v1/master/products?page=0&pageSize=50",
     "description": "Danh mục Hàng hóa, Dịch vụ & Thông tin chi tiết."
@@ -807,7 +750,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadDataCustomer",
     "provenance": "port 1:1 LoadMst_Area.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadDataCustomer/LoadMst_Area.cshtml",
-    "url": "/screens/LoadDataCustomer/LoadMst_Area.html",
     "spaRoute": "/catalog/areas",
     "apiUrl": "/api/v1/loaddata/areas?page=0&pageSize=50",
     "description": "Tra cứu Khu vực phân cấp."
@@ -821,7 +763,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadData",
     "provenance": "port 1:1 LoadMst_ContractType.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadData/LoadMst_ContractType.cshtml",
-    "url": "/screens/LoadData/LoadMst_ContractType.html",
     "spaRoute": "/catalog/loaddata-contract-types",
     "apiUrl": "/api/v1/loaddata/contract-types?page=0&pageSize=50",
     "description": "Tra cứu danh mục Loại hợp đồng."
@@ -835,7 +776,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadDataCustomer",
     "provenance": "port 1:1 LoadMst_Customer.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadDataCustomer/LoadMst_Customer.cshtml",
-    "url": "/screens/LoadDataCustomer/LoadMst_Customer.html",
     "spaRoute": "/catalog/mst-customers",
     "apiUrl": "/api/v1/loaddata/customers?page=0&pageSize=50",
     "description": "Tra cứu Khách hàng theo khu vực."
@@ -849,7 +789,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadDataCustomer",
     "provenance": "port 1:1 LoadMst_CustomerGroup.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadDataCustomer/LoadMst_CustomerGroup.cshtml",
-    "url": "/screens/LoadDataCustomer/LoadMst_CustomerGroup.html",
     "spaRoute": "/catalog/customer-groups",
     "apiUrl": "/api/v1/loaddata/customer-groups?page=0&pageSize=50",
     "description": "Tra cứu Nhóm khách hàng."
@@ -863,7 +802,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadDataCustomer",
     "provenance": "port 1:1 LoadMst_CustomerSource.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadDataCustomer/LoadMst_CustomerSource.cshtml",
-    "url": "/screens/LoadDataCustomer/LoadMst_CustomerSource.html",
     "spaRoute": "/catalog/customer-sources",
     "apiUrl": "/api/v1/loaddata/customer-sources?page=0&pageSize=50",
     "description": "Tra cứu Nguồn khách hàng."
@@ -877,7 +815,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadData",
     "provenance": "port 1:1 LoadMst_District.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadData/LoadMst_District.cshtml",
-    "url": "/screens/LoadData/LoadMst_District.html",
     "spaRoute": "/catalog/districts",
     "apiUrl": "/api/v1/loaddata/districts?page=0&pageSize=50",
     "description": "Tra cứu danh mục Quận / Huyện."
@@ -891,7 +828,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadDataCustomer",
     "provenance": "port 1:1 LoadMst_GovIDType.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadDataCustomer/LoadMst_GovIDType.cshtml",
-    "url": "/screens/LoadDataCustomer/LoadMst_GovIDType.html",
     "spaRoute": "/catalog/gov-id-types",
     "apiUrl": "/api/v1/loaddata/gov-id-types?page=0&pageSize=50",
     "description": "Tra cứu Loại giấy tờ định danh."
@@ -905,7 +841,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadDataCustomer",
     "provenance": "port 1:1 LoadMst_Province.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadDataCustomer/LoadMst_Province.cshtml",
-    "url": "/screens/LoadDataCustomer/LoadMst_Province.html",
     "spaRoute": "/catalog/provinces",
     "apiUrl": "/api/v1/loaddata/provinces?page=0&pageSize=50",
     "description": "Tra cứu Tỉnh / Thành phố."
@@ -919,7 +854,6 @@ export const SCREENS_110 = [
     "rawFolder": "LoadData",
     "provenance": "port 1:1 LoadMst_Ward.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/LoadData/LoadMst_Ward.cshtml",
-    "url": "/screens/LoadData/LoadMst_Ward.html",
     "spaRoute": "/catalog/wards",
     "apiUrl": "/api/v1/loaddata/wards?page=0&pageSize=50",
     "description": "Tra cứu danh mục Phường / Xã."
@@ -933,7 +867,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Customer",
     "provenance": "port 1:1 MainInformation.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Customer/MainInformation.cshtml",
-    "url": "/screens/Mst_Customer/MainInformation.html",
     "spaRoute": "/catalog/mst-customers",
     "apiUrl": "/api/v1/master/customers?page=0&pageSize=50",
     "description": "Thông tin chính & bổ sung Khách hàng."
@@ -947,7 +880,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Modal.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Modal.cshtml",
-    "url": "/screens/Contract_Contract/Modal.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -961,7 +893,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Modal_20221102.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Modal_20221102.cshtml",
-    "url": "/screens/Contract_Contract/Modal_20221102.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -975,7 +906,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Modal_Mst_Customer.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Modal_Mst_Customer.cshtml",
-    "url": "/screens/Contract_Contract/Modal_Mst_Customer.html",
     "spaRoute": "/contract-parties",
     "apiUrl": "/api/v1/contract-parties",
     "description": "Quản lý các bên tham gia hợp đồng & gán khách hàng vào bên ký."
@@ -989,7 +919,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Modal_Process_MultiContract.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Modal_Process_MultiContract.cshtml",
-    "url": "/screens/Contract_Contract/Modal_Process_MultiContract.html",
     "spaRoute": "/contracts/create-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Xử lý lập hợp đồng hàng loạt, lưu nháp & kết quả xử lý lô hợp đồng."
@@ -1003,7 +932,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Modal_SendMulti.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Modal_SendMulti.cshtml",
-    "url": "/screens/Contract_Contract/Modal_SendMulti.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Theo dõi lịch sử gửi hợp đồng và gửi hàng loạt đến các bên ký."
@@ -1017,7 +945,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Modal_SignMulti.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Modal_SignMulti.cshtml",
-    "url": "/screens/Contract_Contract/Modal_SignMulti.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -1031,7 +958,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Customer",
     "provenance": "port 1:1 Modals.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Customer/Modals.cshtml",
-    "url": "/screens/Mst_Customer/Modals.html",
     "spaRoute": "/catalog/mst-customers",
     "apiUrl": "/api/v1/mst-customers/dynamic-fields",
     "description": "Trường động & kiểm tra trùng khách hàng."
@@ -1045,7 +971,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Channel",
     "provenance": "port 1:1 Mst_Channel_Info.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Channel/Mst_Channel_Info.cshtml",
-    "url": "/screens/Mst_Channel/Mst_Channel_Info.html",
     "spaRoute": "/catalog/mst-channels",
     "apiUrl": "/api/v1/master/channels?page=0&pageSize=50",
     "description": "Danh mục cấu hình Kênh gửi (Tất cả Email/SMS/Zalo)."
@@ -1059,7 +984,6 @@ export const SCREENS_110 = [
     "rawFolder": "ESign",
     "provenance": "port 1:1 Notification.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/ESign/Notification.cshtml",
-    "url": "/screens/ESign/Notification.html",
     "spaRoute": "/esign-portal",
     "apiUrl": "/api/v1/esign/notifications",
     "description": "Quản lý thông báo lỗi/cảnh báo và trạng thái phiên ký ESign."
@@ -1073,7 +997,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 ProductInformation.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/ProductInformation.cshtml",
-    "url": "/screens/Mst_Product/ProductInformation.html",
     "spaRoute": "/catalog/mst-products",
     "apiUrl": "/api/v1/master/products?page=0&pageSize=50",
     "description": "Danh mục Hàng hóa, Dịch vụ & Thông tin chi tiết."
@@ -1087,7 +1010,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 ProductInformation_Update.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/ProductInformation_Update.cshtml",
-    "url": "/screens/Mst_Product/ProductInformation_Update.html",
     "spaRoute": "/catalog/mst-products",
     "apiUrl": "/api/v1/master/products?page=0&pageSize=50",
     "description": "Danh mục Hàng hóa, Dịch vụ & Thông tin chi tiết."
@@ -1101,7 +1023,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 ProductIngredient.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/ProductIngredient.cshtml",
-    "url": "/screens/Mst_Product/ProductIngredient.html",
     "spaRoute": "/catalog/prd-boms",
     "apiUrl": "/api/v1/master/product-boms?page=0&pageSize=50",
     "description": "Định mức thành phần BOM hàng hóa."
@@ -1115,7 +1036,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 ProductOtherInformation.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/ProductOtherInformation.cshtml",
-    "url": "/screens/Mst_Product/ProductOtherInformation.html",
     "spaRoute": "/catalog/mst-products",
     "apiUrl": "/api/v1/master/products?page=0&pageSize=50",
     "description": "Danh mục Hàng hóa, Dịch vụ & Thông tin chi tiết."
@@ -1129,7 +1049,6 @@ export const SCREENS_110 = [
     "rawFolder": "ESign",
     "provenance": "port 1:1 RemoteSigning.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/ESign/RemoteSigning.cshtml",
-    "url": "/screens/ESign/RemoteSigning.html",
     "spaRoute": "/esign-portal",
     "apiUrl": "/api/v1/esign/customer-sign",
     "description": "Cổng ký điện tử dành cho khách hàng/đối tác (CustomerSign / RemoteSigning / Success)."
@@ -1143,7 +1062,6 @@ export const SCREENS_110 = [
     "rawFolder": "Home",
     "provenance": "port 1:1 s.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/Igoss/2022.9.Igoss/Publish/Views/Home/s.cshtml",
-    "url": "/screens/Home/s.html",
     "spaRoute": "/esign-workbench",
     "apiUrl": "/api/v1/system/health-snapshot",
     "description": "Ảnh chụp nhanh sức khỏe cơ sở dữ liệu và dịch vụ ký số."
@@ -1157,7 +1075,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts.cshtml",
-    "url": "/screens/Contract_Contract/Scripts.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -1171,7 +1088,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_TempContract",
     "provenance": "port 1:1 Scripts_20220111.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_TempContract/Scripts_20220111.cshtml",
-    "url": "/screens/Contract_TempContract/Scripts_20220111.html",
     "spaRoute": "/temp-contracts",
     "apiUrl": "/api/v1/temp-contracts?page=0&pageSize=30",
     "description": "Quản lý Mẫu hợp đồng chuẩn (Contract_TempContract) và áp dụng sinh hợp đồng."
@@ -1185,7 +1101,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts_20221102.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts_20221102.cshtml",
-    "url": "/screens/Contract_Contract/Scripts_20221102.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -1199,7 +1114,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts_Common.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts_Common.cshtml",
-    "url": "/screens/Contract_Contract/Scripts_Common.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -1213,7 +1127,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts_CreateContract.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts_CreateContract.cshtml",
-    "url": "/screens/Contract_Contract/Scripts_CreateContract.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -1227,7 +1140,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts_CreateMulti.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts_CreateMulti.cshtml",
-    "url": "/screens/Contract_Contract/Scripts_CreateMulti.html",
     "spaRoute": "/contracts/create-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Xử lý lập hợp đồng hàng loạt, lưu nháp & kết quả xử lý lô hợp đồng."
@@ -1241,7 +1153,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts_Pdf.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts_Pdf.cshtml",
-    "url": "/screens/Contract_Contract/Scripts_Pdf.html",
     "spaRoute": "/pdf-templates",
     "apiUrl": "/api/v1/contracts/templates",
     "description": "Thiết kế khung PDF, tọa độ ô ký số và tham số chuẩn hợp đồng."
@@ -1255,7 +1166,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts_Pdf_Detail.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts_Pdf_Detail.cshtml",
-    "url": "/screens/Contract_Contract/Scripts_Pdf_Detail.html",
     "spaRoute": "/pdf-templates",
     "apiUrl": "/api/v1/contracts/templates",
     "description": "Thiết kế khung PDF, tọa độ ô ký số và tham số chuẩn hợp đồng."
@@ -1269,7 +1179,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Scripts_Pdf_Multi.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Scripts_Pdf_Multi.cshtml",
-    "url": "/screens/Contract_Contract/Scripts_Pdf_Multi.html",
     "spaRoute": "/pdf-templates",
     "apiUrl": "/api/v1/contracts/templates",
     "description": "Thiết kế khung PDF, tọa độ ô ký số và tham số chuẩn hợp đồng."
@@ -1283,7 +1192,6 @@ export const SCREENS_110 = [
     "rawFolder": "Mst_Product",
     "provenance": "port 1:1 SearchProduct.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Mst_Product/SearchProduct.cshtml",
-    "url": "/screens/Mst_Product/SearchProduct.html",
     "spaRoute": "/catalog/mst-products",
     "apiUrl": "/api/v1/master/products?page=0&pageSize=50",
     "description": "Danh mục Hàng hóa, Dịch vụ & Thông tin chi tiết."
@@ -1297,7 +1205,6 @@ export const SCREENS_110 = [
     "rawFolder": "Notification",
     "provenance": "port 1:1 Setting.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Notification/Setting.cshtml",
-    "url": "/screens/Notification/Setting.html",
     "spaRoute": "/system-ops",
     "apiUrl": "/api/v1/notifications/setting",
     "description": "Cấu hình nhận thông báo theo giải pháp & âm thanh/popup."
@@ -1311,7 +1218,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_Access",
     "provenance": "port 1:1 ShowDetailData.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_Access/ShowDetailData.cshtml",
-    "url": "/screens/Sys_Access/ShowDetailData.html",
     "spaRoute": "/catalog/sys-access",
     "apiUrl": "/api/v1/master/sys-access?page=0&pageSize=50",
     "description": "Phân quyền Nhóm người dùng - Chức năng (Sys_Access)."
@@ -1325,7 +1231,6 @@ export const SCREENS_110 = [
     "rawFolder": "ESign",
     "provenance": "port 1:1 ShowModalPopupPartySign_QRCode.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/ESign/ShowModalPopupPartySign_QRCode.cshtml",
-    "url": "/screens/ESign/ShowModalPopupPartySign_QRCode.html",
     "spaRoute": "/esign-portal",
     "apiUrl": "/api/v1/esign/verify-otp",
     "description": "Cấp mã QR và xác thực OTP cho đối tác ký từ xa."
@@ -1339,7 +1244,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 ShowPopup_Contract_SendHist.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/ShowPopup_Contract_SendHist.cshtml",
-    "url": "/screens/Contract_Contract/ShowPopup_Contract_SendHist.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Theo dõi lịch sử gửi hợp đồng và gửi hàng loạt đến các bên ký."
@@ -1353,7 +1257,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_User",
     "provenance": "port 1:1 ShowPopupChangePassword.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_User/ShowPopupChangePassword.cshtml",
-    "url": "/screens/Sys_User/ShowPopupChangePassword.html",
     "spaRoute": "/catalog/sys-users",
     "apiUrl": "/api/v1/master/sys-users?page=0&pageSize=50",
     "description": "Quản lý Người dùng & Đổi mật khẩu (Sys_User)."
@@ -1367,7 +1270,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_User",
     "provenance": "port 1:1 ShowPopupChangePasswordCheckOld.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_User/ShowPopupChangePasswordCheckOld.cshtml",
-    "url": "/screens/Sys_User/ShowPopupChangePasswordCheckOld.html",
     "spaRoute": "/catalog/sys-users",
     "apiUrl": "/api/v1/master/sys-users?page=0&pageSize=50",
     "description": "Quản lý Người dùng & Đổi mật khẩu (Sys_User)."
@@ -1381,7 +1283,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 ShowPopupMst_Customer.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/ShowPopupMst_Customer.cshtml",
-    "url": "/screens/Contract_Contract/ShowPopupMst_Customer.html",
     "spaRoute": "/contract-parties",
     "apiUrl": "/api/v1/contract-parties",
     "description": "Quản lý các bên tham gia hợp đồng & gán khách hàng vào bên ký."
@@ -1395,7 +1296,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Sign - Copy.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Sign - Copy.cshtml",
-    "url": "/screens/Contract_Contract/Sign_-_Copy.html",
     "spaRoute": "/esign-workbench",
     "apiUrl": "/api/v1/esign/diagnostics?take=30",
     "description": "Kiểm thử ký số USB Token / Server HSM / Remote CA và nhật ký chứng thư."
@@ -1409,7 +1309,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 SignMulti.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/SignMulti.cshtml",
-    "url": "/screens/Contract_Contract/SignMulti.html",
     "spaRoute": "/contracts/sign-multi",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Màn hình ký số đơn lẻ / ký nhiều hợp đồng (USB Token, Server HSM, Remote Signing)."
@@ -1423,7 +1322,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 SignScripts_bk.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/SignScripts_bk.cshtml",
-    "url": "/screens/Contract_Contract/SignScripts_bk.html",
     "spaRoute": "/esign-workbench",
     "apiUrl": "/api/v1/esign/diagnostics?take=30",
     "description": "Kiểm thử ký số USB Token / Server HSM / Remote CA và nhật ký chứng thư."
@@ -1437,7 +1335,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 SignTest.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/SignTest.cshtml",
-    "url": "/screens/Contract_Contract/SignTest.html",
     "spaRoute": "/esign-workbench",
     "apiUrl": "/api/v1/esign/diagnostics?take=30",
     "description": "Kiểm thử ký số USB Token / Server HSM / Remote CA và nhật ký chứng thư."
@@ -1451,7 +1348,6 @@ export const SCREENS_110 = [
     "rawFolder": "Sys_User",
     "provenance": "port 1:1 StopService.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_User/StopService.cshtml",
-    "url": "/screens/Sys_User/StopService.html",
     "spaRoute": "/system-ops",
     "apiUrl": "/api/v1/sys-users/stop-service",
     "description": "Yêu cầu tạm ngừng / đóng dịch vụ tài khoản."
@@ -1465,7 +1361,6 @@ export const SCREENS_110 = [
     "rawFolder": "ESign",
     "provenance": "port 1:1 Success.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/ESign/Success.cshtml",
-    "url": "/screens/ESign/Success.html",
     "spaRoute": "/esign-portal",
     "apiUrl": "/api/v1/esign/customer-sign",
     "description": "Cổng ký điện tử dành cho khách hàng/đối tác (CustomerSign / RemoteSigning / Success)."
@@ -1479,7 +1374,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Template.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Template.cshtml",
-    "url": "/screens/Contract_Contract/Template.html",
     "spaRoute": "/pdf-templates",
     "apiUrl": "/api/v1/contracts/templates",
     "description": "Thiết kế khung PDF, tọa độ ô ký số và tham số chuẩn hợp đồng."
@@ -1493,7 +1387,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Template_20221102.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Template_20221102.cshtml",
-    "url": "/screens/Contract_Contract/Template_20221102.html",
     "spaRoute": "/pdf-templates",
     "apiUrl": "/api/v1/contracts/templates",
     "description": "Thiết kế khung PDF, tọa độ ô ký số và tham số chuẩn hợp đồng."
@@ -1507,7 +1400,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_Contract",
     "provenance": "port 1:1 Update.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_Contract/Update.cshtml",
-    "url": "/screens/Contract_Contract/Update.html",
     "spaRoute": "/contracts",
     "apiUrl": "/api/v1/contracts?page=0&pageSize=30",
     "description": "Quản lý danh sách, tạo mới, cập nhật và chi tiết Hợp đồng điện tử."
@@ -1521,7 +1413,6 @@ export const SCREENS_110 = [
     "rawFolder": "Contract_TempContract",
     "provenance": "port 1:1 Update - Copy.cshtml",
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_TempContract/Update - Copy.cshtml",
-    "url": "/screens/Contract_TempContract/Update_-_Copy.html",
     "spaRoute": "/temp-contracts",
     "apiUrl": "/api/v1/temp-contracts?page=0&pageSize=30",
     "description": "Quản lý Mẫu hợp đồng chuẩn (Contract_TempContract) và áp dụng sinh hợp đồng."
@@ -1535,7 +1426,6 @@ export const SCREENS_110 = [
     "rawFolder": "idn.ESign.Application",
     "provenance": "port 1:1 FrmProsessing.cs",
     "sourcePath": "2020.6.QContract/Dev/V10/ESign/idn.ESign/idn.ESign.Application/FrmProsessing.cs",
-    "url": "/screens/Other/FrmProsessing.html",
     "spaRoute": "/esign-workbench",
     "apiUrl": "/api/v1/esign/processing-jobs",
     "description": "Theo dõi tiến trình ký số nền (port 1:1 FrmProsessing.cs)."

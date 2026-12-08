@@ -29,6 +29,8 @@ import SurveysAndContentPage from './pages/SurveysAndContentPage'
 import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 import ScreensLauncherPage from './pages/ScreensLauncherPage'
+import ContractGovernancePage from './pages/ContractGovernancePage'
+import { CustomerSignPublicPage, ESignSuccessPublicPage } from './pages/CustomerSignPublicPage'
 import { SCREENS_110 } from './data/screens110'
 
 const GROUP_ICONS = {
@@ -78,6 +80,7 @@ function buildTopModules() {
         {
           items: [
             { to: '/contracts', label: 'Quản lý Hợp đồng', icon: 'order', end: true },
+            { to: '/governance', label: 'Quy trình & Gia hạn Pro', icon: 'shield' },
             { to: '/contracts/create-multi', label: 'Tạo hàng loạt', icon: 'layers' },
             { to: '/contracts/sign-multi', label: 'Ký & Gửi nhiều HĐ', icon: 'signature' },
             { to: '/contract-parties', label: 'Các bên ký', icon: 'users' },
@@ -89,7 +92,7 @@ function buildTopModules() {
     },
     {
       key: 'templates',
-      label: 'Mẫu & Kho tài liệu',
+      label: 'Mẫu & Tài liệu',
       icon: 'folder',
       defaultTo: '/temp-contracts',
       sections: [
@@ -131,16 +134,16 @@ function buildTopModules() {
     },
     {
       key: 'screens',
-      label: `Tất cả Màn hình 1:1 (${SCREENS_110.length})`,
+      label: `Màn hình (${SCREENS_110.length})`,
       icon: 'activity',
       defaultTo: '/screens-1-1',
       sections: [
         {
-          title: 'Cổng chuyển đổi 1:1 QContract',
+          title: 'Danh mục 110 Màn hình SPA',
           items: [
             {
               to: '/screens-1-1',
-              label: `Tất cả Màn hình 1:1 (${SCREENS_110.length})`,
+              label: `Tất cả Màn hình SPA (${SCREENS_110.length})`,
               icon: 'activity',
               count: SCREENS_110.length,
             },
@@ -187,7 +190,7 @@ function resolveCanonicalTabKey(pathname, modules) {
   }
   if (pathname.startsWith('/screens-1-1')) return 'screens'
   if (pathname.startsWith('/catalog/')) return 'catalog'
-  if (pathname.startsWith('/contracts')) return 'contracts'
+  if (pathname.startsWith('/contracts') || pathname.startsWith('/governance')) return 'contracts'
   return 'overview'
 }
 
@@ -304,49 +307,49 @@ function Shell() {
   }
 
   return (
-    <div className="ecore-shell">
-      <header className="ecore-topbar">
-        <NavLink to="/" className="ecore-brand" onClick={() => setActiveTabKey('overview')}>
-          <div className="ecore-brand-mark">QC</div>
+    <div className="mc-shell">
+      <header className="mc-topbar">
+        <NavLink to="/" className="mc-brand" onClick={() => setActiveTabKey('overview')}>
+          <div className="mc-brand-mark">QC</div>
           <div>
-            <div className="ecore-brand-name">QContract eSign Pro</div>
-            <div className="ecore-brand-sub">Hợp đồng điện tử doanh nghiệp</div>
+            <div className="mc-brand-name">QContract Pro</div>
+            <div className="mc-brand-sub">Hợp đồng ĐT</div>
           </div>
         </NavLink>
 
-        <nav className="ecore-top-tabs" aria-label="Phân hệ chính">
+        <nav className="mc-top-tabs" aria-label="Phân hệ chính">
           {modules.map(mod => (
             <button
               key={mod.key}
               type="button"
-              className={`ecore-top-tab ${activeModule.key === mod.key ? 'active' : ''}`}
+              className={`mc-top-tab ${activeModule.key === mod.key ? 'active' : ''}`}
               onClick={() => handleSelectTopTab(mod)}
             >
-              <Icon name={mod.icon} size={15} />
+              <Icon name={mod.icon} size={14} />
               <span>{mod.label}</span>
             </button>
           ))}
         </nav>
 
-        <div className="ecore-top-right">
-          <button type="button" className="ecore-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
+        <div className="mc-top-right">
+          <button type="button" className="mc-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
-            <span className="ecore-kbd">Ctrl+K</span>
+            <span className="mc-kbd">Ctrl+K</span>
           </button>
           <a
-            className="ecore-top-btn"
+            className="mc-top-btn"
             href="https://minisso.onrender.com/customer"
             target="_blank"
             rel="noreferrer"
             title="Mở Cổng Khách hàng MiniSSO"
           >
             <Icon name="qr" size={14} />
-            <span>Cổng Khách hàng</span>
+            <span>Cổng KH</span>
           </a>
           <button
             type="button"
-            className="ecore-top-btn"
+            className="mc-top-btn"
             onClick={() => setLoginModal(true)}
             title="Chuyển đổi tài khoản vận hành"
           >
@@ -356,13 +359,13 @@ function Shell() {
         </div>
       </header>
 
-      <div className="ecore-body">
-        <aside className={`ecore-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
-          <div className="ecore-sidebar-head">
-            <span className="ecore-sidebar-title">{activeModule.label}</span>
+      <div className="mc-body">
+        <aside className={`mc-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
+          <div className="mc-sidebar-head">
+            <span className="mc-sidebar-title">{activeModule.label}</span>
             <button
               type="button"
-              className="ecore-collapse-btn"
+              className="mc-collapse-btn"
               onClick={() => setSidebarCollapsed(v => !v)}
               title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
               aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
@@ -371,7 +374,7 @@ function Shell() {
             </button>
           </div>
 
-          <div className="ecore-sidebar-search">
+          <div className="mc-sidebar-search">
             <input
               placeholder="Lọc chức năng..."
               value={navQuery}
@@ -379,23 +382,23 @@ function Shell() {
             />
           </div>
 
-          <nav className="ecore-subnav" aria-label="Chức năng phân hệ">
+          <nav className="mc-subnav" aria-label="Chức năng phân hệ">
             {activeModule.sections.map((sec, sIdx) => {
               const visible = filterItems(sec.items)
               if (visible.length === 0) return null
               return (
                 <div key={sec.title || sIdx}>
-                  {sec.title && <div className="ecore-sub-group">{sec.title}</div>}
+                  {sec.title && <div className="mc-sub-group">{sec.title}</div>}
                   {visible.map(it => (
                     <NavLink
                       key={it.to}
                       to={it.to}
                       end={it.end}
                       title={sidebarCollapsed ? it.label : undefined}
-                      className={({ isActive }) => `ecore-sublink ${isActive ? 'active' : ''}`}
+                      className={({ isActive }) => `mc-sublink ${isActive ? 'active' : ''}`}
                     >
                       <Icon name={it.icon || 'order'} size={15} />
-                      <span className="ecore-sublink-label">{it.label}</span>
+                      <span className="mc-sublink-label">{it.label}</span>
                       {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
                     </NavLink>
                   ))}
@@ -404,14 +407,14 @@ function Shell() {
             })}
           </nav>
 
-          <div className="ecore-sidebar-foot">
-            <a href="/ESign/CustomerSign" target="_blank" rel="noreferrer">Cổng Ký Đối tác</a>
+          <div className="mc-sidebar-foot">
+            <NavLink to="/ESign/CustomerSign">Cổng Ký Đối tác</NavLink>
             <button type="button" onClick={() => setLoginModal(true)}>{operator.userName}</button>
           </div>
         </aside>
 
-        <div className="ecore-main">
-          <div className="ecore-subbar">
+        <div className="mc-main">
+          <div className="mc-subbar">
             <div className="breadcrumb">
               <span>{activeBreadcrumb.group}</span>
               <span>/</span>
@@ -488,9 +491,14 @@ function Shell() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/ESign/CustomerSign" element={<CustomerSignPublicPage />} />
+      <Route path="/esign/customersign" element={<CustomerSignPublicPage />} />
+      <Route path="/ESign/Success" element={<ESignSuccessPublicPage />} />
+      <Route path="/esign/success" element={<ESignSuccessPublicPage />} />
       <Route element={<Shell />}>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/contracts" element={<ContractsPage />} />
+        <Route path="/governance" element={<ContractGovernancePage />} />
         <Route path="/contracts/create-multi" element={<CreateMultiPage />} />
         <Route path="/contracts/sign-multi" element={<SignMultiPage />} />
         <Route path="/contract-parties" element={<ContractPartiesPage />} />

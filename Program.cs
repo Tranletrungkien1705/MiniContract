@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
 using MiniContract.Models;
@@ -40,10 +41,18 @@ builder.Services.AddScoped<ITurboBWave4Service, TurboBWave4Service>();
 builder.Services.AddScoped<ITurboBWave5Service, TurboBWave5Service>();
 builder.Services.AddScoped<IEnterpriseClosureService, EnterpriseClosureService>();
 builder.Services.AddScoped<IContractExportService, ContractExportService>();
+builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
 builder.Services.AddFleetObs();
-builder.Services.AddControllersWithViews();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+builder.Services.AddControllers();
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 
 static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger)
 {
@@ -158,7 +167,7 @@ app.MapPost("/api/import/contracts", async (List<ImportContractDto> rows, AppDbC
     return Results.Ok(new { added, skipped, total = rows.Count });
 });
 
-app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
+app.MapControllers();
 app.MapFallbackToFile("index.html");
 app.Run();
 

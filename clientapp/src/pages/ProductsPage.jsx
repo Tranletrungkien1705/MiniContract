@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { api, downloadCsv, fmtMoney } from '../api'
+import { api, exportRowsToCsv, fmtMoney } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
 export default function ProductsPage() {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [kw, setKw] = useState('')
   const [lookups, setLookups] = useState(null)
   const [modal, setModal] = useState(null)
@@ -15,17 +16,17 @@ export default function ProductsPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  const load = async (p = page, q = kw) => {
+  const load = async (p = page, q = kw, ps = pageSize) => {
     try {
-      const r = await api.products({ keyword: q, page: p, pageSize: 15 })
+      const r = await api.products({ keyword: q, page: p, pageSize: ps })
       setRows(r.items || []); setTotal(r.totalCount ?? 0)
     } catch (e) { flash(false, e.message) }
   }
 
   useEffect(() => {
     api.productLookups().then(setLookups).catch(() => {})
-    load(page, kw)
-  }, [page])
+    load(page, kw, pageSize)
+  }, [page, pageSize])
 
   const save = async (e) => {
     e.preventDefault()
@@ -72,7 +73,7 @@ export default function ProductsPage() {
           <div className="muted">Quản lý danh mục hàng hóa/dịch vụ, đơn giá, thuế VAT &amp; cấu trúc định mức đa dòng.</div>
         </div>
         <div className="row">
-          <button type="button" className="btn ghost sm" onClick={() => downloadCsv('/Product/Export', { keyword: kw })}>Xuất CSV</button>
+          <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('HangHoaDichVu', rows)}>Xuất CSV</button>
           <button type="button" className="btn sm" onClick={() => setModal({
             productCodeUser: '', productName: '', productType: lookups?.types?.[0]?.productType || 'PRODUCT',
             productGrpCode: lookups?.groups?.[0]?.productGrpCode || 'GRP01', unitCode: 'Cái', upBuy: 0, upSell: 0, vatRateCode: '10', flagActive: true
@@ -117,7 +118,7 @@ export default function ProductsPage() {
           </tbody>
         </table>
       </div>
-      <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+      <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
 
       {modal && (
         <Modal title={modal.id ? `Sửa Hàng hóa — ${modal.productCodeUser}` : 'Thêm mới Hàng hóa'} size="wide" onClose={() => setModal(null)}

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
@@ -145,32 +146,44 @@ public class Wave7Tests
             Assert.True(batchOk.Ok, batchOk.Message);
             Assert.Equal(2, batchOk.CreatedIds.Count);
 
-            // 5. ShowPopup_Contract_SendHist: test real HTTP MVC CollectionModelBinder với items.Index không liên tục (dòng 0 disabled, dòng 2 submit)
+            // 5. SendHist & Resend via API v1 JSON endpoint (replacing legacy MVC form post)
             var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
             var testBuilder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
                 ContentRootPath = repoRoot,
-                ApplicationName = typeof(ContractController).Assembly.GetName().Name
+                ApplicationName = typeof(ApiV1Controller).Assembly.GetName().Name
             });
             testBuilder.WebHost.UseUrls("http://127.0.0.1:0");
             testBuilder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
-            testBuilder.Services.AddScoped(_ => db);
-            testBuilder.Services.AddScoped<IContractService>(_ => cSvc);
-            testBuilder.Services.AddScoped<ICustomerService>(_ => custSvc);
-            testBuilder.Services.AddScoped<ITempContractService>(_ => tplSvc);
-            testBuilder.Services.AddControllersWithViews().AddApplicationPart(typeof(ContractController).Assembly);
+            testBuilder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(conn));
+            testBuilder.Services.AddSingleton<ISignatureService, SignatureService>();
+            testBuilder.Services.AddSingleton<OtpService>();
+            testBuilder.Services.AddScoped<IContractService, ContractService>();
+            testBuilder.Services.AddScoped<ICustomerService, CustomerService>();
+            testBuilder.Services.AddScoped<IContractTypeService, ContractTypeService>();
+            testBuilder.Services.AddScoped<IOrgBranchService, OrgBranchService>();
+            testBuilder.Services.AddScoped<IUserService, UserService>();
+            testBuilder.Services.AddScoped<IProductService, ProductService>();
+            testBuilder.Services.AddScoped<ITempContractService, TempContractService>();
+            testBuilder.Services.AddScoped<ITurboBService, TurboBService>();
+            testBuilder.Services.AddScoped<ITurboBWave2Service, TurboBWave2Service>();
+            testBuilder.Services.AddScoped<ITurboBWave3Service, TurboBWave3Service>();
+            testBuilder.Services.AddScoped<ITurboBWave4Service, TurboBWave4Service>();
+            testBuilder.Services.AddScoped<ITurboBWave5Service, TurboBWave5Service>();
+            testBuilder.Services.AddScoped<IEnterpriseClosureService, EnterpriseClosureService>();
+            testBuilder.Services.AddScoped<IContractExportService, ContractExportService>();
+            testBuilder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
+            testBuilder.Services.AddFleetObs();
+            testBuilder.Services.AddControllers().AddApplicationPart(typeof(ApiV1Controller).Assembly);
             await using var testApp = testBuilder.Build();
-            testApp.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+            testApp.MapControllers();
             await testApp.StartAsync();
 
-            using var client = new HttpClient(new HttpClientHandler { UseCookies = true })
-            {
-                BaseAddress = new Uri(testApp.Urls.First())
-            };
+            using var client = new HttpClient { BaseAddress = new Uri(testApp.Urls.First()) };
             var sendTarget = await cSvc.CreateFullAsync(new ContractUpsertFullInput
             {
                 ContractNo = "W7-SENDHIST-IDX",
-                Title = "HĐ Test Non-Contig Index",
+                Title = "HĐ Test Resend API",
                 TypeId = type.Id,
                 ChannelTypeContract = "EMAIL",
                 ChannelTypeOTP = "EMAIL",
@@ -184,33 +197,23 @@ public class Wave7Tests
             var targetId = sendTarget.data!.Id;
             var targetToken = sendTarget.data.Parties.First(p => !p.FlagOrgCreate).UserToken!;
 
-            var getHist = await client.GetAsync($"/Contract/ShowPopup_Contract_SendHist/{targetId}");
+            var getHist = await client.GetAsync($"/api/v1/contracts/{targetId}/send-hist");
             getHist.EnsureSuccessStatusCode();
-            var html = await getHist.Content.ReadAsStringAsync();
-            Assert.Contains("name=\"items.Index\"", html);
-            var afMatch = System.Text.RegularExpressions.Regex.Match(html, @"name=""__RequestVerificationToken"" type=""hidden"" value=""([^""]+)""");
-            Assert.True(afMatch.Success);
-            var afCookie = getHist.Headers.GetValues("Set-Cookie").First();
 
-            var postReq = new HttpRequestMessage(HttpMethod.Post, $"/Contract/ReSendHist/{targetId}")
+            var postResp = await client.PostAsJsonAsync($"/api/v1/contracts/{targetId}/resend", new[]
             {
-                Content = new FormUrlEncodedContent(new Dictionary<string, string>
+                new ResendItemInput
                 {
-                    ["__RequestVerificationToken"] = afMatch.Groups[1].Value,
-                    ["bulletinType"] = "CONTRACT",
-                    ["items.Index"] = "2",
-                    ["items[2].PartyCode"] = "PARTY_B1",
-                    ["items[2].PartyName"] = "Đối tác Index",
-                    ["items[2].UserName"] = "Đối tác Index",
-                    ["items[2].UserToken"] = targetToken,
-                    ["items[2].ChannelType"] = "EMAIL",
-                    ["items[2].BulletinType"] = "CONTRACT",
-                    ["items[2].InfoReceive"] = "row2@w7.vn"
-                })
-            };
-            postReq.Headers.Add("Cookie", afCookie.Split(';')[0]);
-            var postResp = await client.SendAsync(postReq);
-            Assert.True((int)postResp.StatusCode is 200 or 302, $"Unexpected status: {postResp.StatusCode}");
+                    PartyCode = "PARTY_B1",
+                    PartyName = "Đối tác Index",
+                    UserName = "Đối tác Index",
+                    UserToken = targetToken,
+                    ChannelType = "EMAIL",
+                    BulletinType = "CONTRACT",
+                    InfoReceive = "row2@w7.vn"
+                }
+            });
+            postResp.EnsureSuccessStatusCode();
             var savedHists = await cSvc.GetSendHistAsync(targetId);
             Assert.Contains(savedHists, h => h.InfoReceive == "row2@w7.vn" && h.UserToken == targetToken);
             await testApp.StopAsync();

@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtMoney } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
-import { DetailDrawer, Flash, StatusBadge } from '../components/UiKit'
+import { DetailDrawer, Flash, Pager, StatusBadge } from '../components/UiKit'
 
 export default function SignMultiPage() {
   const nav = useNavigate()
   const [rows, setRows] = useState([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [sel, setSel] = useState({})
   const [signType, setSignType] = useState('USBTOKEN')
   const [reason, setReason] = useState('Ký duyệt hợp đồng điện tử theo lô')
@@ -17,14 +20,14 @@ export default function SignMultiPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4500) }
 
-  const load = async () => {
+  const load = async (p = page, ps = pageSize) => {
     try {
-      const r = await api.contracts({ page: 0, pageSize: 50 })
-      setRows(r.items || [])
+      const r = await api.contracts({ page: p, pageSize: ps })
+      setRows(r.items || []); setTotal(r.total ?? r.totalCount ?? 0)
     } catch (e) { flash(false, e.message) }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load(page, pageSize) }, [page, pageSize])
 
   const selectedIds = Object.keys(sel).filter(k => sel[k]).map(Number)
   const toggleAll = (checked) => {
@@ -66,7 +69,8 @@ export default function SignMultiPage() {
               <Icon name="printer" size={14} />
               <span>In / Tải PDF</span>
             </a>
-            <button type="button" className="btn ghost sm" onClick={load}>Làm mới</button>
+            <NavLink className="btn ghost sm" to="/governance">Nhật ký Ký lô Audit</NavLink>
+            <button type="button" className="btn ghost sm" onClick={() => load(page, pageSize)}>Làm mới</button>
           </div>
         </div>
 
@@ -94,11 +98,17 @@ export default function SignMultiPage() {
             Ký lô ({selectedIds.length})
           </button>
           <button type="button" className="btn success sm" disabled={busy}
-            onClick={() => execBatch(() => api.esignMulti({ contractIds: selectedIds, signType, signingReason: reason }), 'Ký số USB lô')}>
+            onClick={() => execBatch(async () => {
+              const out = await api.proBulkSign({ contractIds: selectedIds, signType, signingReason: reason }, false)
+              return out.result || out
+            }, 'Ký số USB lô (có Audit)')}>
             Ký số USB Lô
           </button>
           <button type="button" className="btn warning sm" disabled={busy}
-            onClick={() => execBatch(() => api.esignMultiRemote({ contractIds: selectedIds, signType: 'REMOTE', signingReason: reason }), 'Ký số Remote lô')}>
+            onClick={() => execBatch(async () => {
+              const out = await api.proBulkSign({ contractIds: selectedIds, signType: 'REMOTE', signingReason: reason }, true)
+              return out.result || out
+            }, 'Ký số Remote lô (có Audit)')}>
             Ký số Remote Lô
           </button>
         </div>
@@ -140,6 +150,7 @@ export default function SignMultiPage() {
             </tbody>
           </table>
         </div>
+        <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
       </div>
 
       {res && (

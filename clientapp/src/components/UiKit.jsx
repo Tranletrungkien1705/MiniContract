@@ -34,6 +34,18 @@ export function StatusBadge({ value }) {
     CANCELED: ['dark', 'Đã hủy'],
     NEW: ['info', 'Mới tạo'],
     WAITING: ['warning', 'Chờ lượt ký'],
+    LEGALREVIEW: ['info', 'Thẩm định PC'],
+    WAITINGPARTYA: ['warning', 'Chờ Bên A'],
+    WAITINGPARTYB: ['warning', 'Chờ Bên B'],
+    FULLYEXECUTED: ['success', 'Đã thực thi đủ'],
+    AMENDED: ['primary', 'Đã sửa đổi'],
+    TERMINATED: ['danger', 'Đã chấm dứt'],
+    EXPIRED: ['danger', 'Hết hạn'],
+    SEQUENTIAL: ['info', 'Tuần tự'],
+    PARALLEL: ['primary', 'Song song'],
+    '0_30_DAYS': ['danger', 'Hạn 0–30 ngày'],
+    '31_60_DAYS': ['warning', 'Hạn 31–60 ngày'],
+    '61_90_DAYS': ['info', 'Hạn 61–90 ngày'],
     ACTIVE: ['success', 'Hoạt động'],
     INACTIVE: ['danger', 'Ngưng'],
     TRUE: ['success', 'Hoạt động'],
@@ -58,12 +70,27 @@ export function Modal({ title, onClose, size = '', top = false, footer, children
   )
 }
 
-export function Pager({ page = 0, pageSize = 15, total = 0, onPage }) {
+export function Pager({ page = 0, pageSize = 15, total = 0, onPage, onPageSize }) {
   const pages = Math.max(1, Math.ceil((total || 0) / (pageSize || 15)))
   return (
     <div className="pager">
       <span>Tổng <b>{total}</b> bản ghi · Trang <b>{page + 1}/{pages}</b></span>
       <div className="row">
+        {onPageSize && (
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: 0, fontWeight: 500 }}>
+            <span>Dòng/trang</span>
+            <select
+              aria-label="Số dòng mỗi trang"
+              value={pageSize}
+              onChange={e => onPageSize(Number(e.target.value))}
+              style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
+            >
+              <option value={15}>15</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+          </label>
+        )}
         <button type="button" className="btn sm gray" disabled={page <= 0} onClick={() => onPage(page - 1)}>← Trước</button>
         <button type="button" className="btn sm gray" disabled={page + 1 >= pages} onClick={() => onPage(page + 1)}>Sau →</button>
       </div>

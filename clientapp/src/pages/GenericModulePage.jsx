@@ -27,6 +27,7 @@ export default function GenericModulePage() {
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(15)
   const [filters, setFilters] = useState({})
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -39,17 +40,17 @@ export default function GenericModulePage() {
     setPage(0); setFilters({}); setMsg(null); setEditModal(null); setDetailRow(null)
   }, [mod?.id])
 
-  const load = async (p = page, f = filters) => {
+  const load = async (p = page, f = filters, ps = pageSize) => {
     if (!mod) return
     setLoading(true)
     try {
-      const r = await api.list(mod.path, { ...f, page: p, pageSize: 15 })
+      const r = await api.list(mod.path, { ...f, page: p, pageSize: ps })
       setRows(r.items); setTotal(r.total)
     } catch (e) { flash(false, e.message); setRows([]); setTotal(0) }
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load(page, filters) }, [mod?.id, page])
+  useEffect(() => { load(page, filters, pageSize) }, [mod?.id, page, pageSize])
 
   const cols = useMemo(() => {
     if (mod?.columns && mod.columns.length > 0) {
@@ -61,9 +62,9 @@ export default function GenericModulePage() {
         if (v !== null && typeof v === 'object') return false
         return !['orgId', 'orgID', 'networkID', 'codeGuid', 'logLUDTimeUTC', 'logLUBy', 'updatedAt', 'createdAt', 'bodyTemplate'].includes(k)
       })
-      return keys.slice(0, 8).map(k => ({ key: k, label: k }))
+      return keys.map(k => ({ key: k, label: k }))
     }
-    return mod ? mod.fields.slice(0, 7).map(f => ({ key: f.name, label: f.label })) : []
+    return mod ? mod.fields.map(f => ({ key: f.name, label: f.label })) : []
   }, [rows, mod])
 
   if (!mod) return <div className="card">Không tìm thấy danh mục.</div>
@@ -242,7 +243,7 @@ export default function GenericModulePage() {
           </tbody>
         </table>
       </div>
-      <Pager page={page} pageSize={15} total={total} onPage={setPage} />
+      <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={sz => { setPage(0); setPageSize(sz) }} />
 
       {editModal && (
         <GenericEditModal

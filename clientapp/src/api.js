@@ -80,6 +80,14 @@ export function exportContractsPdfUrl(params = {}) {
   return `${BASE}/export/contracts.pdf` + buildQs(params)
 }
 
+export function exportGovernanceXlsxUrl() {
+  return `${BASE}/export/governance-bi.xlsx`
+}
+
+export function exportGovernancePdfUrl() {
+  return `${BASE}/export/governance-bi.pdf`
+}
+
 async function downloadExportBlob(endpoint, payload, fallbackExt) {
   const res = await fetch(`${BASE}${endpoint}`, {
     method: 'POST',
@@ -337,6 +345,20 @@ export const api = {
   diagnosticLogs: (take = 30) => reqData('/esign/diagnostics' + buildQs({ take })),
   /** Thực thi kiểm thử ký số (USB Token / Server HSM / Remote CA) */
   runDiagnosticTest: (b) => reqData('/esign/test-sign', { method: 'POST', body: b }),
+
+  // Enterprise Contract Governance Pro (Workflow, Renewals 30/60/90d, Bulk Audit, Clause Versioning)
+  proWorkflows: (p = {}) => reqData('/contract-pro/workflows' + buildQs(p)),
+  proWorkflowAudits: (id) => reqData(`/contract-pro/workflows/${id}/audits`),
+  proTransition: (id, b) => reqData(`/contract-pro/workflows/${id}/transition`, { method: 'POST', body: b }),
+  proSignParty: (id, b) => reqData(`/contract-pro/workflows/${id}/sign-party`, { method: 'POST', body: b }),
+  proAmend: (id, b) => reqData(`/contract-pro/workflows/${id}/amend`, { method: 'POST', body: b }),
+  proTerminate: (id, b) => reqData(`/contract-pro/workflows/${id}/terminate`, { method: 'POST', body: b }),
+  proRenewals: (horizonDays = 90) => reqData('/contract-pro/renewals/dashboard' + buildQs({ horizonDays })),
+  proRenewContract: (id, b) => reqData(`/contract-pro/renewals/${id}/renew`, { method: 'POST', body: b }),
+  proBulkSign: (b, isRemote = false) => reqData('/contract-pro/bulk-sign' + buildQs({ isRemote }), { method: 'POST', body: b }),
+  proBulkAudits: (q) => reqData('/contract-pro/bulk-sign-audits' + buildQs({ q })),
+  proClauses: (p = {}) => reqData('/contract-pro/clauses' + buildQs(p)),
+  proCreateClause: (b) => reqData('/contract-pro/clauses', { method: 'POST', body: b }),
 }
 
 export const lookups = {

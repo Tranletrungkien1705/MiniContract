@@ -1241,7 +1241,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         {
             if (!string.IsNullOrWhiteSpace(c.ElementJson))
             {
-                try { return JsonSerializer.Deserialize<object>(c.ElementJson)!; } catch { }
+                try { return JsonSerializer.Deserialize<object>(c.ElementJson)!; } catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("Deserialize ElementJson failed: " + ex.Message); }
             }
             return new { c.ElementID, c.ElementType, c.ParamContractCode, c.PartyCode, PageIdx = 1, ElementX = 120, ElementY = 120, ElementWidth = 180, ElementHeight = 60 };
         }).ToList();
