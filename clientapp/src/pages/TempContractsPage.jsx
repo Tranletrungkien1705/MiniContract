@@ -3,7 +3,7 @@
  * Bao gồm thông tin chung, các bên ký mặc định và tọa độ ô ký / tham số PDF (Update - Copy).
  */
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { api, exportRowsToCsv, fmtDate } from '../api'
 import { DetailDrawer, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 
@@ -90,6 +90,7 @@ export default function TempContractsPage() {
           <div className="muted">Thiết kế mẫu hợp đồng đa bên ký &amp; khởi tạo nhanh hợp đồng điện tử mới.</div>
         </div>
         <div className="row">
+          <NavLink className="btn ghost sm" to="/service-templates">Thư viện Mẫu HĐ Dịch vụ (.pdf/.docx)</NavLink>
           <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('MauHopDong', rows)}>Xuất CSV</button>
           <button type="button" className="btn sm" onClick={() => setModal({
             tContractCode: '', tContracName: '', contractName: '', typeId: '', tContractBody: '', flagCheckOrderSign: false, flagActive: true,

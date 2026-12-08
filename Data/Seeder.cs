@@ -251,7 +251,8 @@ public static class Seeder
         await TurboBWave4Seeder.MigrateAsync(db);
         await TurboBWave5Seeder.MigrateAsync(db);
         await EnterpriseClosureSeeder.MigrateAsync(db);
-await MasterCatalogSeeder.MigrateAsync(db);
+        await MasterCatalogSeeder.MigrateAsync(db);
+        await NetworkProvisioningSeeder.MigrateAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
@@ -489,7 +490,8 @@ await MasterCatalogSeeder.MigrateAsync(db);
         await TurboBWave4Seeder.SeedAsync(db);
         await TurboBWave5Seeder.SeedAsync(db);
         await EnterpriseClosureSeeder.SeedAsync(db);
-await MasterCatalogSeeder.SeedAsync(db);
+        await MasterCatalogSeeder.SeedAsync(db);
+        await NetworkProvisioningSeeder.SeedAsync(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)

@@ -30,6 +30,8 @@ import GenericModulePage from './pages/GenericModulePage'
 import ReportsHubPage from './pages/ReportsHubPage'
 import ScreensLauncherPage from './pages/ScreensLauncherPage'
 import ContractGovernancePage from './pages/ContractGovernancePage'
+import ContractTemplatesLibraryPage from './pages/ContractTemplatesLibraryPage'
+import NetworkProvisioningPage from './pages/NetworkProvisioningPage'
 import { CustomerSignPublicPage, ESignSuccessPublicPage } from './pages/CustomerSignPublicPage'
 import { SCREENS_110 } from './data/screens110'
 
@@ -99,6 +101,7 @@ function buildTopModules() {
         {
           items: [
             { to: '/temp-contracts', label: 'Mẫu hợp đồng', icon: 'fileCheck' },
+            { to: '/service-templates', label: 'Mẫu HĐ Dịch vụ & Import', icon: 'layers' },
             { to: '/pdf-templates', label: 'Mẫu PDF & Ô ký', icon: 'wrench' },
             { to: '/document-vault', label: 'Kho lưu trữ tài liệu', icon: 'folder' },
           ],
@@ -117,6 +120,7 @@ function buildTopModules() {
             { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
             { to: '/products', label: 'Hàng hóa & Định mức', icon: 'warehouse' },
             { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
+            { to: '/network-provisioning', label: 'Cấp phát Tenant Network', icon: 'layers' },
             { to: '/system-ops', label: 'Phân quyền · Kênh gửi · License', icon: 'settings' },
             { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
           ],
@@ -139,7 +143,7 @@ function buildTopModules() {
       defaultTo: '/screens-1-1',
       sections: [
         {
-          title: 'Danh mục 110 Màn hình SPA',
+          title: `Danh mục ${SCREENS_110.length} Màn hình SPA`,
           items: [
             {
               to: '/screens-1-1',
@@ -503,6 +507,7 @@ export default function App() {
         <Route path="/contracts/sign-multi" element={<SignMultiPage />} />
         <Route path="/contract-parties" element={<ContractPartiesPage />} />
         <Route path="/temp-contracts" element={<TempContractsPage />} />
+        <Route path="/service-templates" element={<ContractTemplatesLibraryPage />} />
         <Route path="/pdf-templates" element={<PdfTemplatesPage />} />
         <Route path="/esign-portal" element={<ESignPortalPage />} />
         <Route path="/document-vault" element={<DocumentVaultPage />} />
@@ -510,6 +515,7 @@ export default function App() {
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/org-branches" element={<OrgAndUsersPage />} />
+        <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
         <Route path="/system-ops" element={<SystemAccessPage />} />
         <Route path="/surveys" element={<SurveysAndContentPage />} />
         <Route path="/reports" element={<ReportsHubPage />} />

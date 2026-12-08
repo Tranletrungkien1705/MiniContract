@@ -39,16 +39,15 @@ export default function ScreensLauncherPage() {
   const paged = useMemo(() => filtered.slice(page * pageSize, (page + 1) * pageSize), [filtered, page, pageSize])
 
   const exportPayload = () => ({
-    title: `Danh sách ${SCREENS_110.length} Màn hình 1:1 QContract React SPA`,
-    subtitle: `Tổng số: ${filtered.length} / ${SCREENS_110.length} màn hình thuộc ${folders.length} thư mục`,
-    fileName: 'QContract_110_Screens_SPA',
+    title: `Danh sách ${SCREENS_110.length} Màn hình Nghiệp vụ QContract React SPA`,
+    subtitle: `Tổng số: ${filtered.length} / ${SCREENS_110.length} màn hình thuộc ${folders.length} phân hệ`,
+    fileName: 'QContract_Screens_SPA',
     columns: [
       { key: 'index', label: 'STT' },
-      { key: 'folder', label: 'Thư mục' },
+      { key: 'folder', label: 'Phân hệ' },
+      { key: 'entityName', label: 'Đối tượng nghiệp vụ' },
       { key: 'exactFile', label: 'Màn hình nghiệp vụ' },
-      { key: 'provenance', label: 'Nguồn đối chiếu' },
       { key: 'spaRoute', label: 'Route React SPA' },
-      { key: 'apiUrl', label: 'API kết nối' },
       { key: 'description', label: 'Mô tả chức năng' },
     ],
     rows: filtered,
@@ -106,11 +105,11 @@ export default function ScreensLauncherPage() {
           <thead>
             <tr>
               <th>#</th>
-              <th>Thư mục</th>
-              <th>Màn hình &amp; Nguồn đối chiếu</th>
+              <th>Phân hệ</th>
+              <th>Màn hình &amp; Đối tượng</th>
+              <th>Cột dữ liệu nghiệp vụ</th>
               <th>Mô tả chức năng</th>
               <th>Route SPA</th>
-              <th>API kết nối</th>
               <th>Thao tác</th>
             </tr>
           </thead>
@@ -121,11 +120,17 @@ export default function ScreensLauncherPage() {
                 <td><span className="nav-badge" style={{ background: '#eef2ff', color: '#3730a3' }}>{s.folder}</span></td>
                 <td>
                   <div><b>{s.exactFile}</b></div>
-                  <div className="mono muted" style={{ fontSize: 11.5 }}>{s.provenance}</div>
+                  <div className="muted" style={{ fontSize: 11.5 }}>{s.entityName || 'Nghiệp vụ QContract'}</div>
                 </td>
-                <td style={{ maxWidth: 280 }}>{s.description}</td>
+                <td style={{ maxWidth: 260 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    {(s.domainColumns || []).slice(0, 5).map(col => (
+                      <span key={col.key} className="nav-badge" style={{ background: '#f1f5f9', color: '#334155', fontSize: 10.5 }}>{col.label}</span>
+                    ))}
+                  </div>
+                </td>
+                <td style={{ maxWidth: 240 }}>{s.description}</td>
                 <td className="mono" style={{ fontSize: 11.5 }}>{s.spaRoute || '/'}</td>
-                <td className="mono" style={{ fontSize: 11.5 }}>{s.apiUrl}</td>
                 <td onClick={e => e.stopPropagation()}>
                   <div className="row">
                     <button type="button" className="btn ghost xs" onClick={() => setDetailRow(s)}>Đặc tả</button>
@@ -156,6 +161,25 @@ export default function ScreensLauncherPage() {
           }
         >
           <DetailFieldGrid record={detailRow} />
+          {(detailRow.domainColumns || []).length > 0 && (
+            <div style={{ marginTop: 14 }}>
+              <div className="section-h">Cấu trúc cột dữ liệu nghiệp vụ ({detailRow.domainColumns.length} cột)</div>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>STT</th><th>Tên cột nghiệp vụ</th><th>Khóa JSON API</th></tr></thead>
+                  <tbody>
+                    {detailRow.domainColumns.map((col, idx) => (
+                      <tr key={col.key}>
+                        <td className="center">{idx + 1}</td>
+                        <td><b>{col.label}</b></td>
+                        <td className="mono">{col.key}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </DetailDrawer>
       )}
     </div>

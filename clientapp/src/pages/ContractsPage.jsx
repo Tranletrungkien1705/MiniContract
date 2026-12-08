@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS } from '../api'
+import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS, templateEnterpriseUrl, templateStandardUrl } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
@@ -718,6 +718,14 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
             <Icon name="printer" size={14} />
             <span>In / Tải PDF</span>
           </a>
+          <a className="btn ghost sm" href={templateStandardUrl(c.id, 'docx')} download title="Xuất Word HĐ Dịch vụ Chuẩn">
+            <Icon name="download" size={14} />
+            <span>HĐDV Chuẩn (.docx)</span>
+          </a>
+          <a className="btn ghost sm" href={templateEnterpriseUrl(c.id, 'pdf')} target="_blank" rel="noreferrer" title="Xuất PDF HĐ Dịch vụ Doanh nghiệp">
+            <Icon name="printer" size={14} />
+            <span>HĐDV DN (.pdf)</span>
+          </a>
           {c.status === 0 && <button type="button" className="btn ghost sm" onClick={() => onEdit(c)}>Sửa HĐ</button>}
           {c.status === 0 && <button type="button" className="btn success sm" onClick={() => act(() => api.sendContract(id), 'Đã gửi hợp đồng đi ký!')}>Gửi ký</button>}
           {(c.status === 1 || c.status === 2) && (
@@ -828,9 +836,19 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
                       <td>
                         {!p.hasSigned && (c.status === 1 || c.status === 2) && (
                           lockedByOrder ? (
-                            <span className="lock-pill" title={`Cần bên #${nextUnsignedParty?.signOrder || 1} (${nextUnsignedParty?.name}) ký trước`}>
-                              Chờ lượt #{nextUnsignedParty?.signOrder || 1}
-                            </span>
+                            <div className="row" style={{ gap: 4, alignItems: 'center' }}>
+                              <button
+                                type="button"
+                                className="btn gray xs"
+                                disabled
+                                title={`Khóa theo thứ tự: Cần bên #${nextUnsignedParty?.signOrder || 1} (${nextUnsignedParty?.name}) ký trước`}
+                              >
+                                Ký CKS (Chờ lượt)
+                              </button>
+                              <span className="lock-pill" title={`Cần bên #${nextUnsignedParty?.signOrder || 1} (${nextUnsignedParty?.name}) ký trước`}>
+                                Chờ lượt #{nextUnsignedParty?.signOrder || 1}
+                              </span>
+                            </div>
                           ) : (
                             <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                               <button type="button" className="btn xs" onClick={() => act(() => api.signCks(id, p.id))}>Ký CKS</button>
@@ -1011,7 +1029,66 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
 
             {(c.elements || []).length > 0 && (
               <div style={{ marginTop: 18, marginBottom: 18 }}>
-                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: '#334155' }}>Vị trí ký &amp; Xác thực tài liệu ({c.elements.length})</div>
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: '#334155' }}>
+                  Sơ đồ Tọa độ Ô ký PDF trên khổ A4 ({c.elements.length} vị trí)
+                </div>
+                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginBottom: 12 }}>
+                  {Array.from(new Set(c.elements.map(e => e.pageIdx || 1))).sort((a, b) => a - b).map(pageNo => {
+                    const pageEls = c.elements.filter(e => (e.pageIdx || 1) === pageNo)
+                    return (
+                      <div key={pageNo} style={{ border: '1px solid var(--border-strong)', borderRadius: 8, padding: 8, background: '#f8fafc' }}>
+                        <div className="muted" style={{ fontSize: 11, fontWeight: 700, marginBottom: 6 }}>Trang A4 #{pageNo} (595 × 842 pt)</div>
+                        <div style={{ position: 'relative', width: 298, height: 421, background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 4, overflow: 'hidden' }}>
+                          <div style={{ padding: 12, fontSize: 8.5, color: '#94a3b8', lineHeight: 1.5, pointerEvents: 'none' }}>
+                            <div style={{ fontWeight: 700, color: '#64748b', marginBottom: 4 }}>{c.title}</div>
+                            <div>Số HĐ: {c.contractNo || c.code}</div>
+                            <div style={{ marginTop: 6, borderTop: '1px dashed #e2e8f0', paddingTop: 6 }}>
+                              {(c.body || 'Nội dung văn bản hợp đồng điện tử...').slice(0, 180)}
+                            </div>
+                          </div>
+                          {pageEls.map((el, idx) => {
+                            const pw = el.pageWidth || 595
+                            const ph = el.pageHeight || 842
+                            const leftPct = Math.min(82, Math.max(2, ((el.elementX ?? 60) / pw) * 100))
+                            const topPct = Math.min(84, Math.max(8, ((el.elementY ?? (580 + idx * 40)) / ph) * 100))
+                            const wPct = Math.min(46, Math.max(24, ((el.elementWidth || 160) / pw) * 100))
+                            const hPct = Math.min(18, Math.max(11, ((el.elementHeight || 60) / ph) * 100))
+                            const signed = el.elementSignStatus === 'CONFIRMED'
+                            return (
+                              <div
+                                key={el.id || idx}
+                                title={`${el.elementName || el.elementCode} · X=${el.elementX ?? 0}, Y=${el.elementY ?? 0}`}
+                                style={{
+                                  position: 'absolute',
+                                  left: `${leftPct}%`,
+                                  top: `${topPct}%`,
+                                  width: `${wPct}%`,
+                                  height: `${hPct}%`,
+                                  border: `1.5px ${signed ? 'solid #059669' : 'dashed #4338ca'}`,
+                                  background: signed ? 'rgba(16, 185, 129, 0.14)' : 'rgba(67, 56, 202, 0.08)',
+                                  borderRadius: 4,
+                                  padding: '2px 4px',
+                                  fontSize: 8.5,
+                                  overflow: 'hidden',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <div style={{ fontWeight: 700, color: signed ? '#065f46' : '#312e81', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {el.elementName || el.elementCode || 'Ô ký'}
+                                </div>
+                                <div style={{ fontSize: 7.5, color: '#475569' }}>
+                                  {el.partyCode || 'Bên ký'} · ({Math.round(el.elementX ?? 0)}, {Math.round(el.elementY ?? 0)})
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                   {c.elements.map(el => (
                     <div key={el.id} style={{ border: '1px dashed var(--border-strong)', borderRadius: 8, padding: '10px 12px', background: '#f8fafc' }}>

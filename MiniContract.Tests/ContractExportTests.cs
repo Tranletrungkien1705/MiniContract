@@ -15,7 +15,7 @@ using Xunit;
 namespace MiniContract.Tests;
 
 /// <summary>
-/// Kiểm thử xuất Excel (.xlsx qua ClosedXML) và xuất/in PDF (.pdf qua QuestPDF) cho MiniContract.
+/// Kiểm thử xuất Excel (.xlsx qua ClosedXML) và xuất/in PDF (.pdf qua PdfSharpCore) cho MiniContract.
 /// </summary>
 public class ContractExportTests
 {

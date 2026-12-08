@@ -3,9 +3,6 @@ using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
 using MiniContract.Models;
-using QuestPDF.Fluent;
-using QuestPDF.Helpers;
-using QuestPDF.Infrastructure;
 
 namespace MiniContract.Services;
 
@@ -17,7 +14,7 @@ public interface IContractExportService
     /// <summary>Xuất workbook Excel nhiều sheet: Hợp đồng, Bên ký &amp; Chữ ký, Nhật ký hệ thống.</summary>
     Task<byte[]> ExportContractsExcelAsync(ContractSearchFilter filter);
 
-    /// <summary>Xuất báo cáo tổng hợp Hợp đồng điện tử ra PDF bằng QuestPDF.</summary>
+    /// <summary>Xuất báo cáo tổng hợp Hợp đồng điện tử ra PDF bằng PdfSharpCore.</summary>
     Task<byte[]> ExportContractsPdfAsync(ContractSearchFilter filter);
 
     /// <summary>Xuất bảng dữ liệu Master/nghiệp vụ bất kỳ ra Excel (.xlsx).</summary>
@@ -52,19 +49,20 @@ public sealed class TableExportColumn
 }
 
 /// <summary>
-/// Triển khai xuất Excel (ClosedXML) và PDF (QuestPDF) từ dữ liệu thật trong cơ sở dữ liệu.
+/// Triển khai xuất Excel (ClosedXML) và PDF thuần managed C# (PdfSharpCore + DejaVu Sans) từ dữ liệu thật trong cơ sở dữ liệu.
 /// </summary>
 public sealed class ContractExportService(AppDbContext db, IContractService contractSvc) : IContractExportService
 {
-    private static readonly string PdfFont = OperatingSystem.IsLinux() ? "DejaVu Sans" : "Arial";
     private const string TealHeaderHex = "#0F766E";
     private const string ZebraRowHex = "#F8FAFC";
     private const string BorderHex = "#CBD5E1";
 
     static ContractExportService()
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        EnsureFontResolver();
     }
+
+    public static void EnsureFontResolver() => PdfLayoutWriter.EnsureFontResolver();
 
     /// <inheritdoc />
     public async Task<byte[]> ExportContractsExcelAsync(ContractSearchFilter filter)
@@ -119,7 +117,7 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
     /// <inheritdoc />
     public async Task<byte[]> ExportContractsPdfAsync(ContractSearchFilter filter)
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        EnsureFontResolver();
 
         var contracts = await contractSvc.SearchContractsAsync(filter);
         var contractIds = contracts.Select(c => c.Id).ToList();
@@ -149,166 +147,79 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
         var cancelledCount = contracts.Count(c => c.Status == ContractStatus.Cancelled);
         var totalValue = contracts.Sum(c => c.ValExchange > 0 ? c.ValExchange : c.Value);
 
-        var bytes = Document.Create(doc =>
+        using var pdf = new PdfLayoutWriter(
+            "QCONTRACT ESIGN PRO — BÁO CÁO ĐIỀU HÀNH",
+            "BÁO CÁO TỔNG HỢP HỢP ĐỒNG ĐIỆN TỬ",
+            "Danh sách hợp đồng, tiến độ ký số các bên và tổng hợp giá trị hiệu lực",
+            ["MiniContract — Hợp đồng Điện tử", $"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}"],
+            "MiniContract — Báo cáo tổng hợp Hợp đồng Điện tử",
+            landscape: true);
+
+        pdf.AddKpiRow([
+            ("Tổng hợp đồng", totalCount.ToString("N0"), "#0F766E"),
+            ("Bản nháp", draftCount.ToString("N0"), "#64748B"),
+            ("Đang chờ ký", awaitingCount.ToString("N0"), "#D97706"),
+            ("Đã hoàn tất", completedCount.ToString("N0"), "#059669"),
+            ("Đã hủy", cancelledCount.ToString("N0"), "#DC2626"),
+            ("Tổng giá trị (VND)", $"{totalValue:N0} đ", "#0F766E")
+        ]);
+
+        pdf.AddSectionHeading($"1. Danh sách Hợp đồng điện tử ({totalCount} hồ sơ)");
+
+        var contractRows = new List<IReadOnlyList<string>>(contracts.Count);
+        for (var i = 0; i < contracts.Count; i++)
         {
-            doc.Page(page =>
+            var c = contracts[i];
+            var (statusText, _) = Ui.Status(c.Status);
+            var signedCount = Math.Max(c.SignedCount, sigCounts.GetValueOrDefault(c.Id, 0));
+            contractRows.Add([
+                (i + 1).ToString(),
+                c.Code,
+                string.IsNullOrWhiteSpace(c.ContractNo) ? "—" : c.ContractNo,
+                c.Title,
+                c.Type?.Name ?? "—",
+                $"{c.Value:N0} {c.CurrencyCode}",
+                $"{signedCount}/{c.Parties.Count}",
+                statusText,
+                (c.ContractDate ?? c.CreatedAt).ToString("dd/MM/yyyy")
+            ]);
+        }
+
+        pdf.AddTable(
+            ["STT", "Mã HĐ", "Số HĐ", "Tiêu đề hợp đồng", "Loại hợp đồng", "Giá trị", "Đã ký", "Trạng thái", "Ngày lập"],
+            [0.45f, 1.15f, 1.2f, 2.5f, 1.4f, 1.25f, 0.7f, 1.25f, 0.95f],
+            contractRows,
+            rightAlign: [false, false, false, false, false, true, false, false, false],
+            centerAlign: [true, false, false, false, false, false, true, false, false],
+            emptyText: "Không có hợp đồng nào phù hợp với điều kiện lọc hiện tại.");
+
+        if (recentSigs.Count > 0)
+        {
+            pdf.AddSectionHeading($"2. Nhật ký chữ ký điện tử gần nhất ({recentSigs.Count} lượt ký)");
+            var sigRows = new List<IReadOnlyList<string>>(recentSigs.Count);
+            for (var i = 0; i < recentSigs.Count; i++)
             {
-                page.Size(PageSizes.A4.Landscape());
-                page.Margin(24);
-                page.DefaultTextStyle(t => t.FontFamily(PdfFont).FontSize(9).FontColor("#0F172A"));
+                var s = recentSigs[i];
+                contractMap.TryGetValue(s.ContractId, out var c);
+                sigRows.Add([
+                    (i + 1).ToString(),
+                    c?.Code ?? $"#{s.ContractId}",
+                    c?.Title ?? "—",
+                    s.SignerName,
+                    $"{Ui.Method(s.Method)} ({Ui.SignTypeLabel(s.SignType)})",
+                    s.SerialNumberCA ?? s.CertSubject ?? "Đã xác thực",
+                    s.SignedAt.ToString("dd/MM/yyyy HH:mm")
+                ]);
+            }
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(left =>
-                        {
-                            left.Item().Text("BÁO CÁO TỔNG HỢP HỢP ĐỒNG ĐIỆN TỬ")
-                                .FontSize(16f).Bold().FontColor(TealHeaderHex);
-                            left.Item().Text("Danh sách hợp đồng, tiến độ ký số các bên và tổng hợp giá trị hiệu lực")
-                                .FontSize(9f).FontColor("#475569");
-                        });
-                        row.ConstantItem(210).AlignRight().Column(right =>
-                        {
-                            right.Item().AlignRight().Text("MiniContract — Hợp đồng Điện tử").Bold().FontSize(9.5f).FontColor("#0F172A");
-                            right.Item().AlignRight().Text($"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8.5f).FontColor("#64748B");
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(TealHeaderHex);
-                });
+            pdf.AddTable(
+                ["STT", "Mã HĐ", "Hợp đồng", "Người ký", "Phương thức", "Chứng thư / Serial", "Thời gian ký"],
+                [0.45f, 1.1f, 2.0f, 1.4f, 1.3f, 1.8f, 1.2f],
+                sigRows,
+                centerAlign: [true, false, false, false, false, false, false]);
+        }
 
-                page.Content().PaddingVertical(10).Column(col =>
-                {
-                    col.Spacing(10);
-
-                    // Strip KPI tổng hợp
-                    col.Item().Row(row =>
-                    {
-                        row.Spacing(8);
-                        AddKpiBox(row.RelativeItem(), "Tổng hợp đồng", totalCount.ToString("N0"), "#0F766E");
-                        AddKpiBox(row.RelativeItem(), "Bản nháp", draftCount.ToString("N0"), "#64748B");
-                        AddKpiBox(row.RelativeItem(), "Đang chờ ký", awaitingCount.ToString("N0"), "#D97706");
-                        AddKpiBox(row.RelativeItem(), "Đã hoàn tất", completedCount.ToString("N0"), "#059669");
-                        AddKpiBox(row.RelativeItem(), "Đã hủy", cancelledCount.ToString("N0"), "#DC2626");
-                        AddKpiBox(row.RelativeItem(1.5f), "Tổng giá trị quy đổi (VND)", $"{totalValue:N0} ₫", "#0F766E");
-                    });
-
-                    // Bảng danh sách hợp đồng
-                    col.Item().Text($"1. Danh sách Hợp đồng điện tử ({totalCount} hồ sơ)").Bold().FontSize(10.5f).FontColor("#0F172A");
-
-                    if (contracts.Count == 0)
-                    {
-                        col.Item().Border(1).BorderColor(BorderHex).Background(ZebraRowHex).Padding(12)
-                            .Text("Không có hợp đồng nào phù hợp với điều kiện lọc hiện tại.").FontColor("#64748B");
-                    }
-                    else
-                    {
-                        col.Item().Table(table =>
-                        {
-                            table.ColumnsDefinition(c =>
-                            {
-                                c.ConstantColumn(28);   // STT
-                                c.ConstantColumn(78);   // Mã HĐ
-                                c.ConstantColumn(82);   // Số HĐ
-                                c.RelativeColumn(2.2f); // Tiêu đề
-                                c.RelativeColumn(1.2f); // Loại HĐ
-                                c.ConstantColumn(88);   // Giá trị
-                                c.ConstantColumn(48);   // Ký
-                                c.ConstantColumn(96);   // Trạng thái
-                                c.ConstantColumn(68);   // Ngày lập
-                            });
-
-                            table.Header(h =>
-                            {
-                                string[] headers = ["STT", "Mã HĐ", "Số HĐ", "Tiêu đề hợp đồng", "Loại hợp đồng", "Giá trị", "Đã ký", "Trạng thái", "Ngày lập"];
-                                foreach (var title in headers)
-                                {
-                                    h.Cell().Background(TealHeaderHex).PaddingVertical(5).PaddingHorizontal(4)
-                                        .Text(title).Bold().FontSize(8.5f).FontColor(Colors.White);
-                                }
-                            });
-
-                            for (var i = 0; i < contracts.Count; i++)
-                            {
-                                var c = contracts[i];
-                                var bg = i % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                                var (statusText, _) = Ui.Status(c.Status);
-                                var signedCount = Math.Max(c.SignedCount, sigCounts.GetValueOrDefault(c.Id, 0));
-                                var partyTotal = c.Parties.Count;
-
-                                AddPdfCell(table, (i + 1).ToString(), bg, alignRight: true);
-                                AddPdfCell(table, c.Code, bg);
-                                AddPdfCell(table, string.IsNullOrWhiteSpace(c.ContractNo) ? "—" : c.ContractNo, bg);
-                                AddPdfCell(table, c.Title, bg);
-                                AddPdfCell(table, c.Type?.Name ?? "—", bg);
-                                AddPdfCell(table, $"{c.Value:N0} {c.CurrencyCode}", bg, alignRight: true);
-                                AddPdfCell(table, $"{signedCount}/{partyTotal}", bg, alignCenter: true);
-                                AddPdfCell(table, statusText, bg);
-                                AddPdfCell(table, (c.ContractDate ?? c.CreatedAt).ToString("dd/MM/yyyy"), bg);
-                            }
-                        });
-                    }
-
-                    // Nhật ký chữ ký gần nhất
-                    if (recentSigs.Count > 0)
-                    {
-                        col.Item().PaddingTop(4).Text($"2. Nhật ký chữ ký điện tử gần nhất ({recentSigs.Count} lượt ký)").Bold().FontSize(10.5f).FontColor("#0F172A");
-                        col.Item().Table(table =>
-                        {
-                            table.ColumnsDefinition(c =>
-                            {
-                                c.ConstantColumn(28);
-                                c.ConstantColumn(82);
-                                c.RelativeColumn(1.5f);
-                                c.RelativeColumn(1.2f);
-                                c.ConstantColumn(95);
-                                c.RelativeColumn(1.4f);
-                                c.ConstantColumn(92);
-                            });
-
-                            table.Header(h =>
-                            {
-                                string[] headers = ["STT", "Mã HĐ", "Hợp đồng", "Người ký", "Phương thức", "Chứng thư / Serial", "Thời gian ký"];
-                                foreach (var title in headers)
-                                {
-                                    h.Cell().Background(TealHeaderHex).PaddingVertical(5).PaddingHorizontal(4)
-                                        .Text(title).Bold().FontSize(8.5f).FontColor(Colors.White);
-                                }
-                            });
-
-                            for (var i = 0; i < recentSigs.Count; i++)
-                            {
-                                var s = recentSigs[i];
-                                var bg = i % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                                contractMap.TryGetValue(s.ContractId, out var c);
-                                AddPdfCell(table, (i + 1).ToString(), bg, alignRight: true);
-                                AddPdfCell(table, c?.Code ?? $"#{s.ContractId}", bg);
-                                AddPdfCell(table, c?.Title ?? "—", bg);
-                                AddPdfCell(table, s.SignerName, bg);
-                                AddPdfCell(table, $"{Ui.Method(s.Method)} ({Ui.SignTypeLabel(s.SignType)})", bg);
-                                AddPdfCell(table, s.SerialNumberCA ?? s.CertSubject ?? "Đã xác thực", bg);
-                                AddPdfCell(table, s.SignedAt.ToString("dd/MM/yyyy HH:mm"), bg);
-                            }
-                        });
-                    }
-                });
-
-                page.Footer().Row(row =>
-                {
-                    row.RelativeItem().Text("MiniContract — Báo cáo tổng hợp Hợp đồng Điện tử").FontSize(8).FontColor("#64748B");
-                    row.ConstantItem(120).AlignRight().Text(t =>
-                    {
-                        t.DefaultTextStyle(s => s.FontSize(8).FontColor("#64748B"));
-                        t.Span("Trang ");
-                        t.CurrentPageNumber();
-                        t.Span(" / ");
-                        t.TotalPages();
-                    });
-                });
-            });
-        }).GeneratePdf();
-
-        return bytes;
+        return pdf.Finish();
     }
 
     private static bool HasActiveFilter(ContractSearchFilter f) =>
@@ -574,7 +485,7 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
         }
     }
 
-    private static void ApplyTealHeader(IXLWorksheet ws, (string Title, double Width)[] headers)
+    public static void ApplyTealHeader(IXLWorksheet ws, (string Title, double Width)[] headers)
     {
         var teal = XLColor.FromHtml(TealHeaderHex);
         var border = XLColor.FromHtml(BorderHex);
@@ -599,7 +510,7 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
         ws.SheetView.FreezeRows(1);
     }
 
-    private static void StyleDataRow(IXLWorksheet ws, int row, int colCount, bool zebra)
+    public static void StyleDataRow(IXLWorksheet ws, int row, int colCount, bool zebra)
     {
         var border = XLColor.FromHtml(BorderHex);
         var zebraBg = XLColor.FromHtml(ZebraRowHex);
@@ -612,25 +523,6 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
             cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
             cell.Style.Alignment.WrapText = true;
         }
-    }
-
-    private static void AddKpiBox(IContainer container, string label, string value, string accentHex)
-    {
-        container.Border(1).BorderColor(BorderHex).Background("#F8FAFC").Padding(8).Column(c =>
-        {
-            c.Item().Text(label).FontSize(8).FontColor("#475569");
-            c.Item().PaddingTop(2).Text(value).FontSize(12).Bold().FontColor(accentHex);
-        });
-    }
-
-    private static void AddPdfCell(TableDescriptor table, string text, string bgHex, bool alignRight = false, bool alignCenter = false)
-    {
-        var cell = table.Cell().Background(bgHex).BorderBottom(0.5f).BorderColor("#E2E8F0")
-            .PaddingVertical(4).PaddingHorizontal(4);
-
-        if (alignRight) cell.AlignRight().Text(text).FontSize(8.5f);
-        else if (alignCenter) cell.AlignCenter().Text(text).FontSize(8.5f);
-        else cell.Text(text).FontSize(8.5f);
     }
 
     private sealed record AuditEventRow(
@@ -691,94 +583,50 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
     /// <inheritdoc />
     public byte[] ExportTablePdf(TableExportRequest req)
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        EnsureFontResolver();
         var (cols, rows) = NormalizeTable(req);
         var title = string.IsNullOrWhiteSpace(req.Title) ? "BÁO CÁO DỮ LIỆU DANH MỤC" : req.Title!.Trim();
         var subtitle = string.IsNullOrWhiteSpace(req.Subtitle) ? $"Tổng số bản ghi: {rows.Count}" : req.Subtitle!.Trim();
         var visibleCols = cols.Take(10).ToList();
 
-        var bytes = Document.Create(doc =>
+        using var pdf = new PdfLayoutWriter(
+            "QCONTRACT ESIGN PRO — DANH MỤC MASTER & BÁO CÁO",
+            title.ToUpperInvariant(),
+            subtitle,
+            ["MiniContract — QContract eSign Pro", $"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}"],
+            $"MiniContract · Tổng bản ghi: {rows.Count}",
+            landscape: true);
+
+        var headers = new List<string>(visibleCols.Count + 1) { "STT" };
+        var weights = new List<float>(visibleCols.Count + 1) { 0.45f };
+        var centerAlign = new List<bool>(visibleCols.Count + 1) { true };
+        foreach (var vc in visibleCols)
         {
-            doc.Page(page =>
+            headers.Add(string.IsNullOrWhiteSpace(vc.Label) ? vc.Key : vc.Label!);
+            weights.Add(1.2f);
+            centerAlign.Add(false);
+        }
+
+        var tableRows = new List<IReadOnlyList<string>>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var r = new List<string>(visibleCols.Count + 1) { (i + 1).ToString() };
+            foreach (var vc in visibleCols)
             {
-                page.Size(PageSizes.A4.Landscape());
-                page.Margin(22);
-                page.DefaultTextStyle(t => t.FontFamily(PdfFont).FontSize(8.5f).FontColor("#0F172A"));
+                var text = FormatTableCell(LookupCI(rows[i], vc.Key));
+                r.Add(string.IsNullOrEmpty(text) ? "—" : text);
+            }
+            tableRows.Add(r);
+        }
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(left =>
-                        {
-                            left.Item().Text(title.ToUpperInvariant()).FontSize(14f).Bold().FontColor(TealHeaderHex);
-                            left.Item().Text(subtitle).FontSize(9f).FontColor("#475569");
-                        });
-                        row.ConstantItem(210).AlignRight().Column(right =>
-                        {
-                            right.Item().AlignRight().Text("MiniContract — QContract eSign Pro").Bold().FontSize(9f).FontColor("#0F172A");
-                            right.Item().AlignRight().Text($"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8f).FontColor("#64748B");
-                        });
-                    });
-                    col.Item().PaddingTop(5).LineHorizontal(1.5f).LineColor(TealHeaderHex);
-                });
+        pdf.AddTable(
+            headers,
+            weights.ToArray(),
+            tableRows,
+            centerAlign: centerAlign.ToArray(),
+            emptyText: "Chưa có dữ liệu phù hợp bộ lọc.");
 
-                page.Content().PaddingVertical(10).Column(col =>
-                {
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(28);
-                            foreach (var _ in visibleCols) c.RelativeColumn();
-                        });
-
-                        table.Header(h =>
-                        {
-                            h.Cell().Background(TealHeaderHex).Padding(5).AlignCenter().Text("STT").Bold().FontColor("#FFFFFF").FontSize(8f);
-                            foreach (var vc in visibleCols)
-                            {
-                                var lbl = string.IsNullOrWhiteSpace(vc.Label) ? vc.Key : vc.Label!;
-                                h.Cell().Background(TealHeaderHex).Padding(5).Text(lbl).Bold().FontColor("#FFFFFF").FontSize(8f);
-                            }
-                        });
-
-                        if (rows.Count == 0)
-                        {
-                            table.Cell().ColumnSpan((uint)(visibleCols.Count + 1)).Padding(12).AlignCenter()
-                                .Text("Chưa có dữ liệu phù hợp bộ lọc.").FontColor("#64748B");
-                        }
-                        else
-                        {
-                            for (var i = 0; i < rows.Count; i++)
-                            {
-                                var bg = i % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                                AddPdfCell(table, (i + 1).ToString(), bg, alignCenter: true);
-                                foreach (var vc in visibleCols)
-                                {
-                                    var text = FormatTableCell(LookupCI(rows[i], vc.Key));
-                                    AddPdfCell(table, string.IsNullOrEmpty(text) ? "—" : text, bg);
-                                }
-                            }
-                        }
-                    });
-                });
-
-                page.Footer().Row(f =>
-                {
-                    f.RelativeItem().Text($"MiniContract · Tổng bản ghi: {rows.Count}").FontSize(8f).FontColor("#64748B");
-                    f.ConstantItem(120).AlignRight().Text(x =>
-                    {
-                        x.Span("Trang ").FontSize(8f).FontColor("#64748B");
-                        x.CurrentPageNumber().FontSize(8f).FontColor("#64748B");
-                        x.Span(" / ").FontSize(8f).FontColor("#64748B");
-                        x.TotalPages().FontSize(8f).FontColor("#64748B");
-                    });
-                });
-            });
-        }).GeneratePdf();
-
-        return bytes;
+        return pdf.Finish();
     }
 
     private static (List<TableExportColumn> Cols, List<Dictionary<string, object?>> Rows) NormalizeTable(TableExportRequest req)
@@ -839,7 +687,7 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
     /// <inheritdoc />
     public async Task<byte[]?> ExportSingleContractPdfAsync(int id)
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        EnsureFontResolver();
         var c = await contractSvc.GetAsync(id);
         if (c == null) return null;
 
@@ -853,122 +701,63 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
         var stage = string.IsNullOrWhiteSpace(c.WorkflowStage) ? statusText : c.WorkflowStage;
         var signMode = string.IsNullOrWhiteSpace(c.SigningMode) ? (c.FlagCheckOrderSign ? "SEQUENTIAL" : "PARALLEL") : c.SigningMode;
 
-        return Document.Create(doc =>
+        using var pdf = new PdfLayoutWriter(
+            "MINICONTRACT — QCONTRACT PRO",
+            "HỒ SƠ HỢP ĐỒNG ĐIỆN TỬ",
+            $"{c.Code} · Số HĐ: {c.DisplayNo}",
+            ["MiniContract — QContract Pro", $"In lúc: {DateTime.Now:dd/MM/yyyy HH:mm}"],
+            $"MiniContract · Mã hồ sơ {c.Code}",
+            landscape: false);
+
+        pdf.AddSectionHeading(c.Title);
+        pdf.AddInfoBox([
+            $"Loại hợp đồng: {c.Type?.Name ?? "Tiêu chuẩn"}  |  Giá trị: {c.Value:N0} {c.CurrencyCode}  |  Trạng thái: {statusText} ({effText})",
+            $"Quy trình Pro: {stage}  |  Luồng ký: {signMode}  |  Phê duyệt pháp chế: {(string.IsNullOrWhiteSpace(c.LegalReviewedBy) ? "Chờ thẩm định" : c.LegalReviewedBy)}",
+            $"Hiệu lực: {(c.EffDateStart.HasValue ? c.EffDateStart.Value.ToString("dd/MM/yyyy") : "—")} -> {(c.EffDateEnd.HasValue ? c.EffDateEnd.Value.ToString("dd/MM/yyyy") : "Không xác định")}"
+        ]);
+
+        pdf.AddSectionHeading("1. Các bên tham gia & Tiến độ ký");
+        var orderedParties = c.Parties.OrderBy(p => p.SignOrder).ThenBy(p => p.Id).ToList();
+        var partyRows = orderedParties.Select(p => (IReadOnlyList<string>)new[]
         {
-            doc.Page(page =>
+            p.SignOrder.ToString(),
+            Ui.Role(p.Role),
+            string.IsNullOrWhiteSpace(p.CustomerName) ? p.Name : $"{p.Name} ({p.CustomerName})",
+            $"{p.Email ?? "—"} · MST: {p.TaxCode ?? "—"}",
+            p.HasSigned ? $"Đã ký ({p.SignedAt:dd/MM/yy HH:mm})" : "Chờ ký"
+        }).ToList();
+
+        pdf.AddTable(
+            ["TT", "Vai trò", "Đơn vị / Đại diện", "Liên hệ / MST", "Trạng thái"],
+            [0.45f, 1.0f, 2.2f, 2.0f, 1.3f],
+            partyRows,
+            centerAlign: [true, false, false, false, false]);
+
+        pdf.AddSectionHeading("2. Nội dung điều khoản hợp đồng");
+        var bodyLines = string.IsNullOrWhiteSpace(c.Body)
+            ? new[] { "(Không có nội dung văn bản đính kèm)" }
+            : c.Body.Split('\n');
+        pdf.AddParagraphs(bodyLines, highlightArticles: true);
+
+        if (sigs.Count > 0)
+        {
+            pdf.AddSpacer(6);
+            pdf.AddSectionHeading($"3. Chứng thực chữ ký điện tử ({sigs.Count})");
+            var sigRows = sigs.Select(s => (IReadOnlyList<string>)new[]
             {
-                page.Size(PageSizes.A4);
-                page.Margin(28);
-                page.DefaultTextStyle(t => t.FontFamily(PdfFont).FontSize(9.5f).FontColor("#0F172A"));
+                s.SignerName,
+                Ui.Method(s.Method),
+                s.SerialNumberCA ?? s.CertSubject ?? s.SignatureValue ?? "Verified",
+                s.SignedAt.ToString("dd/MM/yyyy HH:mm")
+            }).ToList();
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(l =>
-                        {
-                            l.Item().Text("HỒ SƠ HỢP ĐỒNG ĐIỆN TỬ").FontSize(15f).Bold().FontColor(TealHeaderHex);
-                            l.Item().Text($"{c.Code} · Số HĐ: {c.DisplayNo}").FontSize(9.5f).FontColor("#475569");
-                        });
-                        row.ConstantItem(180).AlignRight().Column(r =>
-                        {
-                            r.Item().AlignRight().Text("MiniContract — QContract Pro").Bold().FontSize(9f);
-                            r.Item().AlignRight().Text($"In lúc: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8f).FontColor("#64748B");
-                        });
-                    });
-                    col.Item().PaddingTop(6).LineHorizontal(1.5f).LineColor(TealHeaderHex);
-                });
+            pdf.AddTable(
+                ["Người ký", "Phương thức", "Chứng thư số / Hash", "Thời gian"],
+                [1.5f, 1.15f, 2.1f, 1.15f],
+                sigRows);
+        }
 
-                page.Content().PaddingVertical(12).Column(col =>
-                {
-                    col.Spacing(10);
-
-                    col.Item().Text(c.Title).FontSize(13f).Bold().FontColor("#0F172A");
-
-                    col.Item().Border(1).BorderColor(BorderHex).Background(ZebraRowHex).Padding(10).Column(info =>
-                    {
-                        info.Spacing(4);
-                        info.Item().Text($"Loại hợp đồng: {c.Type?.Name ?? "Tiêu chuẩn"}  |  Giá trị: {c.Value:N0} {c.CurrencyCode}  |  Trạng thái: {statusText} ({effText})");
-                        info.Item().Text($"Quy trình Pro: {stage}  |  Luồng ký: {signMode}  |  Phê duyệt pháp chế: {(string.IsNullOrWhiteSpace(c.LegalReviewedBy) ? "Chờ thẩm định" : c.LegalReviewedBy)}");
-                        info.Item().Text($"Hiệu lực: {(c.EffDateStart.HasValue ? c.EffDateStart.Value.ToString("dd/MM/yyyy") : "—")} -> {(c.EffDateEnd.HasValue ? c.EffDateEnd.Value.ToString("dd/MM/yyyy") : "Không xác định")}");
-                    });
-
-                    col.Item().Text("1. Các bên tham gia & Tiến độ ký").Bold().FontSize(10.5f).FontColor(TealHeaderHex);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(cols =>
-                        {
-                            cols.ConstantColumn(30);
-                            cols.ConstantColumn(75);
-                            cols.RelativeColumn(1.8f);
-                            cols.RelativeColumn(1.5f);
-                            cols.ConstantColumn(85);
-                        });
-                        table.Header(h =>
-                        {
-                            foreach (var hdr in new[] { "TT", "Vai trò", "Đơn vị / Đại diện", "Liên hệ / MST", "Trạng thái" })
-                                h.Cell().Background(TealHeaderHex).Padding(5).Text(hdr).Bold().FontSize(8.5f).FontColor(Colors.White);
-                        });
-
-                        var orderedParties = c.Parties.OrderBy(p => p.SignOrder).ThenBy(p => p.Id).ToList();
-                        for (var i = 0; i < orderedParties.Count; i++)
-                        {
-                            var p = orderedParties[i];
-                            var bg = i % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                            AddPdfCell(table, p.SignOrder.ToString(), bg, alignCenter: true);
-                            AddPdfCell(table, Ui.Role(p.Role), bg);
-                            AddPdfCell(table, string.IsNullOrWhiteSpace(p.CustomerName) ? p.Name : $"{p.Name} ({p.CustomerName})", bg);
-                            AddPdfCell(table, $"{p.Email ?? "—"} · MST: {p.TaxCode ?? "—"}", bg);
-                            AddPdfCell(table, p.HasSigned ? $"Đã ký ({p.SignedAt:dd/MM/yy HH:mm})" : "Chờ ký", bg);
-                        }
-                    });
-
-                    col.Item().Text("2. Nội dung điều khoản hợp đồng").Bold().FontSize(10.5f).FontColor(TealHeaderHex);
-                    col.Item().Border(1).BorderColor(BorderHex).Padding(10).Text(string.IsNullOrWhiteSpace(c.Body) ? "(Không có nội dung văn bản đính kèm)" : c.Body).FontSize(9f).LineHeight(1.35f);
-
-                    if (sigs.Count > 0)
-                    {
-                        col.Item().Text($"3. Chứng thực chữ ký điện tử ({sigs.Count})").Bold().FontSize(10.5f).FontColor(TealHeaderHex);
-                        col.Item().Table(table =>
-                        {
-                            table.ColumnsDefinition(cols =>
-                            {
-                                cols.RelativeColumn(1.3f);
-                                cols.ConstantColumn(95);
-                                cols.RelativeColumn(1.6f);
-                                cols.ConstantColumn(90);
-                            });
-                            table.Header(h =>
-                            {
-                                foreach (var hdr in new[] { "Người ký", "Phương thức", "Chứng thư số / Hash", "Thời gian" })
-                                    h.Cell().Background(TealHeaderHex).Padding(5).Text(hdr).Bold().FontSize(8.5f).FontColor(Colors.White);
-                            });
-                            for (var i = 0; i < sigs.Count; i++)
-                            {
-                                var s = sigs[i];
-                                var bg = i % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                                AddPdfCell(table, s.SignerName, bg);
-                                AddPdfCell(table, Ui.Method(s.Method), bg);
-                                AddPdfCell(table, s.SerialNumberCA ?? s.CertSubject ?? s.SignatureValue ?? "Verified", bg);
-                                AddPdfCell(table, s.SignedAt.ToString("dd/MM/yyyy HH:mm"), bg);
-                            }
-                        });
-                    }
-                });
-
-                page.Footer().Row(f =>
-                {
-                    f.RelativeItem().Text($"MiniContract · Mã hồ sơ {c.Code}").FontSize(8f).FontColor("#64748B");
-                    f.ConstantItem(100).AlignRight().Text(x =>
-                    {
-                        x.Span("Trang ").FontSize(8f).FontColor("#64748B");
-                        x.CurrentPageNumber().FontSize(8f).FontColor("#64748B");
-                        x.Span("/").FontSize(8f).FontColor("#64748B");
-                        x.TotalPages().FontSize(8f).FontColor("#64748B");
-                    });
-                });
-            });
-        }).GeneratePdf();
+        return pdf.Finish();
     }
 
     /// <inheritdoc />
@@ -981,7 +770,6 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
 
         using var wb = new XLWorkbook();
 
-        // Sheet 1: TongQuan_GiaHan
         var ws1 = wb.Worksheets.Add("TongQuan_GiaHan");
         ApplyTealHeader(ws1, [("Chỉ số Quản trị Hợp đồng", 38), ("Giá trị", 22), ("Diễn giải", 46)]);
         var kpis = new (string Label, string Val, string Note)[]
@@ -1003,7 +791,6 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
             StyleDataRow(ws1, r, 3, i % 2 == 1);
         }
 
-        // Sheet 2: CanhBao_HetHan_30_60_90
         var ws2 = wb.Worksheets.Add("CanhBao_HetHan_30_60_90");
         ApplyTealHeader(ws2, [
             ("STT", 7), ("Mã HĐ", 16), ("Số HĐ", 18), ("Tiêu đề hợp đồng", 36),
@@ -1029,7 +816,6 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
             StyleDataRow(ws2, r, 11, i % 2 == 1);
         }
 
-        // Sheet 3: NhatKy_KyLo_Va_DieuKhoan
         var ws3 = wb.Worksheets.Add("KyLo_Va_DieuKhoan");
         ApplyTealHeader(ws3, [
             ("Loại bản ghi", 18), ("Mã lô / Mã điều khoản", 22), ("Chế độ / Nhóm", 18),
@@ -1069,138 +855,64 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
     /// <inheritdoc />
     public async Task<byte[]> ExportGovernanceBiPdfAsync()
     {
-        QuestPDF.Settings.License = LicenseType.Community;
+        EnsureFontResolver();
         var ent = new ContractEnterpriseService(db, contractSvc);
         var dash = await ent.GetRenewalExpiryDashboardAsync(90);
         var audits = await ent.ListBulkSignAuditsAsync(null);
         var clauses = await ent.ListClauseTemplatesAsync(null, null, true);
 
-        return Document.Create(doc =>
+        using var pdf = new PdfLayoutWriter(
+            "MINICONTRACT GOVERNANCE BI",
+            "BÁO CÁO QUẢN TRỊ HỢP ĐỒNG PRO & CẢNH BÁO GIA HẠN (30/60/90 NGÀY)",
+            "Giám sát luồng ký tuần tự/song song, hợp đồng sắp hết hạn, nhật ký ký lô và phiên bản điều khoản",
+            ["MiniContract Governance BI", $"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}"],
+            "MiniContract — Báo cáo Quản trị Hợp đồng Enterprise BI",
+            landscape: true);
+
+        pdf.AddKpiRow([
+            ("Đã quá hạn", dash.ExpiredCount.ToString("N0"), "#DC2626"),
+            ("0 – 30 ngày", dash.Within30DaysCount.ToString("N0"), "#EA580C"),
+            ("31 – 60 ngày", dash.Within60DaysCount.ToString("N0"), "#D97706"),
+            ("61 – 90 ngày", dash.Within90DaysCount.ToString("N0"), "#0F766E"),
+            ("Tổng giá trị rủi ro", $"{dash.TotalAtRiskValue:N0} VND", "#0F766E")
+        ]);
+
+        pdf.AddSectionHeading($"1. Danh sách Hợp đồng cần gia hạn trong 90 ngày ({dash.Alerts.Count})");
+        var alertRows = dash.Alerts.Take(25).Select((a, i) => (IReadOnlyList<string>)new[]
         {
-            doc.Page(page =>
-            {
-                page.Size(PageSizes.A4.Landscape());
-                page.Margin(22);
-                page.DefaultTextStyle(t => t.FontFamily(PdfFont).FontSize(8.5f).FontColor("#0F172A"));
+            (i + 1).ToString(),
+            a.Code,
+            a.Title,
+            a.WorkflowStage,
+            a.EffDateEnd?.ToString("dd/MM/yyyy") ?? "—",
+            $"{a.DaysRemaining} ngày",
+            a.Bucket,
+            $"{a.Value:N0} {a.CurrencyCode}"
+        }).ToList();
 
-                page.Header().Column(col =>
-                {
-                    col.Item().Row(row =>
-                    {
-                        row.RelativeItem().Column(l =>
-                        {
-                            l.Item().Text("BÁO CÁO QUẢN TRỊ HỢP ĐỒNG PRO & CẢNH BÁO GIA HẠN (30/60/90 NGÀY)")
-                                .FontSize(14f).Bold().FontColor(TealHeaderHex);
-                            l.Item().Text("Giám sát luồng ký tuần tự/song song, hợp đồng sắp hết hạn, nhật ký ký lô và phiên bản điều khoản")
-                                .FontSize(8.5f).FontColor("#475569");
-                        });
-                        row.ConstantItem(200).AlignRight().Column(r =>
-                        {
-                            r.Item().AlignRight().Text("MiniContract Governance BI").Bold().FontSize(9f);
-                            r.Item().AlignRight().Text($"Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8f).FontColor("#64748B");
-                        });
-                    });
-                    col.Item().PaddingTop(5).LineHorizontal(1.5f).LineColor(TealHeaderHex);
-                });
+        pdf.AddTable(
+            ["STT", "Mã HĐ", "Tiêu đề hợp đồng", "Quy trình", "Hết hạn", "Còn lại", "Mức độ", "Giá trị"],
+            [0.45f, 1.15f, 2.5f, 1.15f, 1.0f, 0.9f, 1.15f, 1.3f],
+            alertRows,
+            rightAlign: [false, false, false, false, false, true, false, true],
+            centerAlign: [true, false, false, false, false, false, false, false]);
 
-                page.Content().PaddingVertical(10).Column(col =>
-                {
-                    col.Spacing(10);
+        pdf.AddSectionHeading($"2. Nhật ký Ký lô ({audits.Count} đợt) & Điều khoản hiện hành ({clauses.Count} mẫu)");
+        var logRows = new List<IReadOnlyList<string>>();
+        foreach (var a in audits.Take(10))
+        {
+            logRows.Add(["Ký lô CKS", a.BatchGuid, $"{a.SignMode} ({a.SuccessCount}/{a.TotalContracts})", a.ContractCodesSummary ?? "—", a.ExecutedAtUtc.ToString("dd/MM/yy HH:mm")]);
+        }
+        foreach (var cl in clauses.Take(10))
+        {
+            logRows.Add(["Điều khoản", $"{cl.ClauseCode} {cl.VersionTag}", cl.Category, cl.Title, cl.EffectiveFrom.ToString("dd/MM/yyyy")]);
+        }
 
-                    col.Item().Row(row =>
-                    {
-                        row.Spacing(8);
-                        AddKpiBox(row.RelativeItem(), "Đã quá hạn", dash.ExpiredCount.ToString("N0"), "#DC2626");
-                        AddKpiBox(row.RelativeItem(), "0 – 30 ngày", dash.Within30DaysCount.ToString("N0"), "#EA580C");
-                        AddKpiBox(row.RelativeItem(), "31 – 60 ngày", dash.Within60DaysCount.ToString("N0"), "#D97706");
-                        AddKpiBox(row.RelativeItem(), "61 – 90 ngày", dash.Within90DaysCount.ToString("N0"), "#0F766E");
-                        AddKpiBox(row.RelativeItem(1.5f), "Tổng giá trị rủi ro", $"{dash.TotalAtRiskValue:N0} VND", "#0F766E");
-                    });
+        pdf.AddTable(
+            ["Loại", "Mã", "Trạng thái / Kết quả", "Chi tiết", "Thời điểm"],
+            [1.0f, 1.3f, 1.6f, 2.5f, 1.15f],
+            logRows);
 
-                    col.Item().Text($"1. Danh sách Hợp đồng cần gia hạn trong 90 ngày ({dash.Alerts.Count})").Bold().FontSize(10f);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(28);
-                            c.ConstantColumn(78);
-                            c.RelativeColumn(2f);
-                            c.ConstantColumn(80);
-                            c.ConstantColumn(68);
-                            c.ConstantColumn(55);
-                            c.ConstantColumn(75);
-                            c.ConstantColumn(86);
-                        });
-                        table.Header(h =>
-                        {
-                            foreach (var hdr in new[] { "STT", "Mã HĐ", "Tiêu đề hợp đồng", "Quy trình", "Hết hạn", "Còn lại", "Mức độ", "Giá trị" })
-                                h.Cell().Background(TealHeaderHex).Padding(4).Text(hdr).Bold().FontSize(8f).FontColor(Colors.White);
-                        });
-                        for (var i = 0; i < Math.Min(dash.Alerts.Count, 25); i++)
-                        {
-                            var a = dash.Alerts[i];
-                            var bg = i % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                            AddPdfCell(table, (i + 1).ToString(), bg, alignCenter: true);
-                            AddPdfCell(table, a.Code, bg);
-                            AddPdfCell(table, a.Title, bg);
-                            AddPdfCell(table, a.WorkflowStage, bg);
-                            AddPdfCell(table, a.EffDateEnd?.ToString("dd/MM/yyyy") ?? "—", bg);
-                            AddPdfCell(table, $"{a.DaysRemaining} ngày", bg, alignRight: true);
-                            AddPdfCell(table, a.Bucket, bg);
-                            AddPdfCell(table, $"{a.Value:N0} {a.CurrencyCode}", bg, alignRight: true);
-                        }
-                    });
-
-                    col.Item().Text($"2. Nhật ký Ký lô ({audits.Count} đợt) & Điều khoản hiện hành ({clauses.Count} mẫu)").Bold().FontSize(10f);
-                    col.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(c =>
-                        {
-                            c.ConstantColumn(88);
-                            c.ConstantColumn(95);
-                            c.RelativeColumn(1.4f);
-                            c.RelativeColumn(1.8f);
-                            c.ConstantColumn(92);
-                        });
-                        table.Header(h =>
-                        {
-                            foreach (var hdr in new[] { "Loại", "Mã", "Trạng thái / Kết quả", "Chi tiết", "Thời điểm" })
-                                h.Cell().Background(TealHeaderHex).Padding(4).Text(hdr).Bold().FontSize(8f).FontColor(Colors.White);
-                        });
-                        var rowIdx = 0;
-                        foreach (var a in audits.Take(10))
-                        {
-                            var bg = rowIdx++ % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                            AddPdfCell(table, "Ký lô CKS", bg);
-                            AddPdfCell(table, a.BatchGuid, bg);
-                            AddPdfCell(table, $"{a.SignMode} ({a.SuccessCount}/{a.TotalContracts})", bg);
-                            AddPdfCell(table, a.ContractCodesSummary ?? "—", bg);
-                            AddPdfCell(table, a.ExecutedAtUtc.ToString("dd/MM/yy HH:mm"), bg);
-                        }
-                        foreach (var cl in clauses.Take(10))
-                        {
-                            var bg = rowIdx++ % 2 == 1 ? ZebraRowHex : "#FFFFFF";
-                            AddPdfCell(table, "Điều khoản", bg);
-                            AddPdfCell(table, $"{cl.ClauseCode} {cl.VersionTag}", bg);
-                            AddPdfCell(table, cl.Category, bg);
-                            AddPdfCell(table, cl.Title, bg);
-                            AddPdfCell(table, cl.EffectiveFrom.ToString("dd/MM/yyyy"), bg);
-                        }
-                    });
-                });
-
-                page.Footer().Row(f =>
-                {
-                    f.RelativeItem().Text("MiniContract — Báo cáo Quản trị Hợp đồng Enterprise BI").FontSize(8f).FontColor("#64748B");
-                    f.ConstantItem(100).AlignRight().Text(x =>
-                    {
-                        x.Span("Trang ").FontSize(8f).FontColor("#64748B");
-                        x.CurrentPageNumber().FontSize(8f).FontColor("#64748B");
-                        x.Span("/").FontSize(8f).FontColor("#64748B");
-                        x.TotalPages().FontSize(8f).FontColor("#64748B");
-                    });
-                });
-            });
-        }).GeneratePdf();
+        return pdf.Finish();
     }
 }

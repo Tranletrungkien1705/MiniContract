@@ -176,8 +176,11 @@ public class MasterCatalogAndScreensTests
         Assert.False(Directory.Exists(Path.Combine(root, "Views")), "Legacy Razor Views/ directory must be removed.");
 
         var screensJs = File.ReadAllText(Path.Combine(root, "clientapp", "src", "data", "screens110.js"), Encoding.UTF8);
-        Assert.Equal(110, System.Text.RegularExpressions.Regex.Matches(screensJs, "\"index\":\\s*\\d+").Count);
+        Assert.Equal(104, System.Text.RegularExpressions.Regex.Matches(screensJs, "\"index\":\\s*\\d+").Count);
         Assert.DoesNotContain("/screens/", screensJs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CKFinder", screensJs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("- Copy", screensJs, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("domainColumns", screensJs);
 
         foreach (var file in Directory.GetFiles(Path.Combine(root, "clientapp", "src"), "*.*", SearchOption.AllDirectories))
         {

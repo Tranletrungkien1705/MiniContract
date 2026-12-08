@@ -88,6 +88,26 @@ export function exportGovernancePdfUrl() {
   return `${BASE}/export/governance-bi.pdf`
 }
 
+export function templateStandardUrl(contractId = 0, fmt = 'pdf') {
+  return `${BASE}/contract-templates/hddv-standard/${contractId}.${fmt}`
+}
+
+export function templateEnterpriseUrl(contractId = 0, fmt = 'pdf') {
+  return `${BASE}/contract-templates/hddv-enterprise/${contractId}.${fmt}`
+}
+
+export function partyImportTemplateXlsxUrl() {
+  return `${BASE}/contract-templates/party-import-template.xlsx`
+}
+
+export function networkProvisioningXlsxUrl(params = {}) {
+  return `${BASE}/network-provisioning/export.xlsx` + buildQs(params)
+}
+
+export function networkProvisioningPdfUrl(params = {}) {
+  return `${BASE}/network-provisioning/export.pdf` + buildQs(params)
+}
+
 async function downloadExportBlob(endpoint, payload, fallbackExt) {
   const res = await fetch(`${BASE}${endpoint}`, {
     method: 'POST',
@@ -359,6 +379,38 @@ export const api = {
   proBulkAudits: (q) => reqData('/contract-pro/bulk-sign-audits' + buildQs({ q })),
   proClauses: (p = {}) => reqData('/contract-pro/clauses' + buildQs(p)),
   proCreateClause: (b) => reqData('/contract-pro/clauses', { method: 'POST', body: b }),
+
+  // Thư viện Mẫu HĐ Dịch vụ (.pdf/.docx) & Import Các bên (.xlsx)
+  templateCatalog: () => reqData('/contract-templates/catalog'),
+  importPartiesFile: async (file, defaultContractCode) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (defaultContractCode) fd.append('defaultContractCode', defaultContractCode)
+    const res = await fetch(`${BASE}/contract-templates/party-import`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: fd,
+    })
+    const txt = await res.text()
+    let data = null
+    try { data = txt ? JSON.parse(txt) : null } catch { data = txt }
+    if (!res.ok) throw new Error((data && (data.error || data.message)) || `Lỗi HTTP ${res.status}`)
+    return data
+  },
+  importPartiesRows: (b) => reqData('/contract-templates/party-import/rows', { method: 'POST', body: b }),
+
+  // ToolGenNetWork — Cấp phát Tenant Network, Quota, Gói mẫu & Bootstrap Ký số
+  netOverview: () => reqData('/network-provisioning/overview'),
+  netList: (p = {}) => reqData('/network-provisioning/networks' + buildQs(p)),
+  netDetail: (id) => reqData(`/network-provisioning/networks/${id}`),
+  netCreate: (b) => reqData('/network-provisioning/networks', { method: 'POST', body: b }),
+  netUpdate: (id, b) => reqData(`/network-provisioning/networks/${id}`, { method: 'PUT', body: b }),
+  netDelete: (id) => reqData(`/network-provisioning/networks/${id}`, { method: 'DELETE' }),
+  netProvision: (id) => reqData(`/network-provisioning/networks/${id}/provision`, { method: 'POST' }),
+  netAllocateQuota: (id, b) => reqData(`/network-provisioning/networks/${id}/quota`, { method: 'POST', body: b }),
+  netDistributeTemplates: (id, b) => reqData(`/network-provisioning/networks/${id}/templates`, { method: 'POST', body: b }),
+  netBootstrapWorkflow: (id, b) => reqData(`/network-provisioning/networks/${id}/workflow-bootstrap`, { method: 'POST', body: b }),
+  netToggleStatus: (id, active) => reqData(`/network-provisioning/networks/${id}/toggle-status`, { method: 'POST', body: { active } }),
 }
 
 export const lookups = {

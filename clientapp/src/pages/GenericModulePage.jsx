@@ -135,7 +135,6 @@ export default function GenericModulePage() {
         <div>
           <div className="row" style={{ gap: 8, alignItems: 'center' }}>
             <h1 className="card-title" style={{ margin: 0 }}>{mod.title}</h1>
-            <span className="nav-badge" style={{ background: '#eef2ff', color: '#3730a3' }}>{mod.code}</span>
           </div>
           <div className="muted">Danh mục Master QContract · {mod.group} · Tổng {total} bản ghi</div>
         </div>

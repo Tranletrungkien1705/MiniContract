@@ -48,6 +48,11 @@ export function StatusBadge({ value }) {
     '61_90_DAYS': ['info', 'Hạn 61–90 ngày'],
     ACTIVE: ['success', 'Hoạt động'],
     INACTIVE: ['danger', 'Ngưng'],
+    QUEUED: ['warning', 'Chờ cấp phát'],
+    PROVISIONED: ['info', 'Đã khởi tạo'],
+    SUSPENDED: ['danger', 'Tạm ngưng'],
+    INSERTED: ['success', 'Thêm mới'],
+    UPDATED: ['info', 'Cập nhật'],
     TRUE: ['success', 'Hoạt động'],
     FALSE: ['danger', 'Ngưng'],
   }

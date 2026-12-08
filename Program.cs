@@ -8,7 +8,7 @@ using Serilog;
 // Npgsql: DateTime Kind Local/Unspecified → timestamp without time zone
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minicontract");
-QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+ContractExportService.EnsureFontResolver();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilog();
@@ -42,6 +42,8 @@ builder.Services.AddScoped<ITurboBWave5Service, TurboBWave5Service>();
 builder.Services.AddScoped<IEnterpriseClosureService, EnterpriseClosureService>();
 builder.Services.AddScoped<IContractExportService, ContractExportService>();
 builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
+builder.Services.AddScoped<IContractTemplateService, ContractTemplateService>();
+builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
 builder.Services.AddFleetObs();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { api, fmtMoney } from '../api'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { api, fmtMoney, partyImportTemplateXlsxUrl } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 
 export default function ContractPartiesPage() {
@@ -47,6 +47,8 @@ export default function ContractPartiesPage() {
             <div className="muted">Quản lý danh sách bên ký, phân công đối tác &amp; theo dõi trạng thái ký từng bên.</div>
           </div>
           <div className="row">
+            <a className="btn ghost sm" href={partyImportTemplateXlsxUrl()} download>Tải Mẫu Import (.xlsx)</a>
+            <NavLink className="btn ghost sm" to="/service-templates">Import từ Excel</NavLink>
             <button type="button" className="btn ghost sm" onClick={() => setAssignModal(true)}>Gán Khách hàng vào HĐ</button>
             <button type="button" className="btn sm" onClick={() => setEditModal({ contractCode: filters.contractCode, partyName: '', role: 'PartyB', mst: '', customerEmail: '', customerPhoneNo: '' })}>+ Thêm bên tham gia</button>
           </div>

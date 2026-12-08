@@ -263,6 +263,7 @@ public partial class AppDbContext : DbContext
         OnModelCreatingTurboBWave5(b);
         OnModelCreatingEnterpriseClosure(b);
         OnModelCreatingMasterCatalog(b);
+        OnModelCreatingNetworkProvisioning(b);
     }
 
     public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }
