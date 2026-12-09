@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.Sqlite;
@@ -150,17 +151,24 @@ public class EnterpriseClosureTests
             });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
-            builder.Services.AddScoped(_ => db);
+            builder.Services.AddSingleton(db);
             builder.Services.AddScoped<IEnterpriseClosureService>(_ => closureSvc);
             builder.Services.AddScoped<IContractService>(_ => cSvc);
             builder.Services.AddScoped<ITempContractService>(_ => tplSvc);
+            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1EnterpriseClosureController).Assembly);
 
             await using var app = builder.Build();
+            app.UseAuthentication();
+            app.UseAuthorization();
             app.MapControllers();
             await app.StartAsync();
 
-            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+            var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
+            using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            loginRes.EnsureSuccessStatusCode();
 
             string[] routes =
             [

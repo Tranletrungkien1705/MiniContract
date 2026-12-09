@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Models;
 using MiniContract.Services;
@@ -14,6 +15,7 @@ namespace MiniContract.Controllers;
 /// - Idealer (DongAnh, HaiPhong, LamKinh, NinhBinh)
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBWave5Controller(ITurboBWave5Service svc) : ControllerBase

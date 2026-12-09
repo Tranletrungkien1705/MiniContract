@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
@@ -8,6 +9,7 @@ namespace MiniContract.Controllers;
 [ApiController]
 [Route("api/v1/auth")]
 [Produces("application/json")]
+[AllowAnonymous]
 public sealed class ContractAuthController(AppDbContext db) : ControllerBase
 {
     public sealed record LoginRequest(string? UserCode, string? Password, bool RememberMe = true);
@@ -38,17 +40,11 @@ public sealed class ContractAuthController(AppDbContext db) : ControllerBase
         }
 
         var lower = code.ToLowerInvariant();
-        var user = await db.SysUsers.AsNoTracking()
+        var user = await db.SysUsers.IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(u => u.UserCode.ToLower() == lower || (u.EMail != null && u.EMail.ToLower() == lower));
-        if (user is null || !user.FlagActive)
+        if (user is null || !user.FlagActive || !ContractActorAuth.VerifyPassword(pwd, user.UserPasswordHash))
         {
-            return Unauthorized(new { ok = false, error = $"Không tìm thấy tài khoản hoạt động '{code}'." });
-        }
-
-        var expectedHash = ContractActorAuth.HashPassword(pwd);
-        if (!string.Equals(user.UserPasswordHash, expectedHash, StringComparison.OrdinalIgnoreCase))
-        {
-            return Unauthorized(new { ok = false, error = "Mật khẩu đăng nhập không chính xác." });
+            return Unauthorized(new { ok = false, error = "Mã tài khoản hoặc mật khẩu không chính xác." });
         }
 
         var roles = ContractActorAuth.ResolveRolesForUser(user);

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Services;
 
@@ -10,6 +11,7 @@ namespace MiniContract.Controllers;
 /// - Bulk Signing Audit & Clause Template Versioning
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1/contract-pro")]
 [Produces("application/json")]
 public class ApiV1ContractProController(IContractEnterpriseService ent) : ControllerBase

@@ -263,7 +263,7 @@ public class UserService(AppDbContext db) : IUserService
     }
 
     public static string HashPassword(string raw)
-        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("mc:" + raw)));
+        => ContractActorAuth.HashPassword(raw);
 
     private static string NormalizeUserType(string? raw)
     {

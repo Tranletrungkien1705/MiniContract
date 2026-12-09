@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -151,15 +152,22 @@ public class Wave8FinalTests
             builder.Services.AddScoped<IContractExportService, ContractExportService>();
             builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
             builder.Services.AddFleetObs();
+            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1Controller).Assembly);
 
             await using var app = builder.Build();
+            app.UseAuthentication();
+            app.UseAuthorization();
             app.UseStaticFiles();
             app.MapControllers();
             app.MapFallbackToFile("index.html");
             await app.StartAsync();
 
-            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+            var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
+            using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            loginRes.EnsureSuccessStatusCode();
 
             // 1. Contracts API
             var r1 = await client.GetAsync("/api/v1/contracts?q=HD&page=0&pageSize=10");

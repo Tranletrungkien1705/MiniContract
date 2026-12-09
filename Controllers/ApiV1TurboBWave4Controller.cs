@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Models;
 using MiniContract.Services;
@@ -14,6 +15,7 @@ namespace MiniContract.Controllers;
 /// - ESign (Notification)
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBWave4Controller(ITurboBWave4Service svc) : ControllerBase
@@ -203,7 +205,7 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service svc) : ControllerBas
             vm.CustomerName,
             vm.RecipientEmail,
             vm.LinkUrl,
-            vm.OtpCode,
+            otpMasked = string.IsNullOrEmpty(vm.OtpCode) ? "" : "******",
             vm.FinishCustomerName,
             vm.NNTFullName,
             vm.UserNameCreate,
@@ -418,7 +420,7 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service svc) : ControllerBas
         x.RecipientEmail,
         x.Subject,
         x.LinkUrl,
-        x.OtpCode,
+        otpMasked = string.IsNullOrEmpty(x.OtpCode) ? "" : "******",
         x.FinishCustomerName,
         x.NNTFullName,
         x.UserNameCreate,

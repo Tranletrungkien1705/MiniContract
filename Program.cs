@@ -55,29 +55,7 @@ builder.Services.AddMiniContractVinaPlatform(conn);
 builder.Services.AddHttpClient();
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
 var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
-{
-    o.Authority = ssoAuthority;
-    o.RequireHttpsMetadata = ssoAuthority.StartsWith("https");
-    o.TokenValidationParameters = new TokenValidationParameters
-    {
-        ValidateIssuer = true,
-        ValidIssuer = ssoAuthority,
-        ValidateAudience = false,
-        ValidateLifetime = true,
-        NameClaimType = "name",
-        RoleClaimType = "role"
-    };
-    o.Events = new JwtBearerEvents
-    {
-        OnMessageReceived = ctx =>
-        {
-            if (string.IsNullOrEmpty(ctx.Token) && ctx.Request.Cookies.TryGetValue("vc_access_token", out var cookieToken))
-                ctx.Token = cookieToken;
-            return Task.CompletedTask;
-        }
-    };
-});
+builder.Services.AddMiniContractAuthentication(ssoAuthority);
 builder.Services.AddAuthorization();
 builder.Services.AddFleetObs();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -94,6 +72,7 @@ app.UseForwardedHeaders();
 static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger)
 {
     using var scope = services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<ITenantContext>().OrgId = TenantContext.DefaultOrgId;
     await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniContract hoàn tất.");
 }
@@ -150,19 +129,25 @@ app.MapVinaSsoAuthEndpoints(o =>
     o.LegacyPasswordClientSecret = ssoClientSecret;
 });
 
-// Multi-tenant: org = cookie org_key (UI) hoặc header X-Api-Key (API). Đặt TRƯỚC khi dựng AppDbContext.
+// Multi-tenant: chỉ gán OrgId khi có X-Api-Key/cookie org_key hợp lệ hoặc phiên đã xác thực.
+// Request ẩn danh không tự rơi vào DefaultOrgId.
 app.Use(async (ctx, next) =>
 {
-    if (!ctx.Request.Path.StartsWithSegments("/healthz"))
+    if (!ctx.Request.Path.StartsWithSegments("/healthz") && !ctx.Request.Path.StartsWithSegments("/health"))
     {
+        var tenant = ctx.RequestServices.GetRequiredService<ITenantContext>();
         var key = ctx.Request.Headers["X-Api-Key"].FirstOrDefault();
         if (string.IsNullOrWhiteSpace(key)) ctx.Request.Cookies.TryGetValue(TenantContext.CookieName, out key);
         if (!string.IsNullOrWhiteSpace(key))
         {
             using var lookup = app.Services.CreateScope();
             var ldb = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
-            var org = await ldb.Orgs.FirstOrDefaultAsync(o => o.ApiKey == key);
-            if (org != null) ctx.RequestServices.GetRequiredService<ITenantContext>().OrgId = org.Id;
+            var org = await ldb.Orgs.IgnoreQueryFilters().FirstOrDefaultAsync(o => o.ApiKey == key);
+            if (org != null) tenant.OrgId = org.Id;
+        }
+        else if (ctx.User.Identity?.IsAuthenticated == true)
+        {
+            tenant.OrgId = TenantContext.DefaultOrgId;
         }
     }
     await next();
@@ -179,22 +164,23 @@ app.Use(async (ctx, next) =>
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapGet("/healthz", () => "ok");
+app.MapGet("/healthz", () => "ok").AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { status = "ok", app = "minicontract" })).AllowAnonymous();
 
-// Đăng ký tổ chức mới (nhận khách)
+// Đăng ký tổ chức mới — yêu cầu quyền quản trị (Admin)
 app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
 {
-    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cần Name." });
+    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cần nhập tên đơn vị (Name)." });
     var org = new Org { Name = dto.Name.Trim(), ApiKey = "ctr_" + Guid.NewGuid().ToString("N") };
     db.Orgs.Add(org);
     await db.SaveChangesAsync();
-    return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey, note = "Header X-Api-Key (API) hoặc cookie org_key (UI qua /Org)." });
-});
+    return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey, note = "Dùng Header X-Api-Key (API) hoặc cookie org_key." });
+}).RequireAuthorization(p => p.RequireRole("Admin"));
 
-// API tạo hợp đồng từ hệ thống ngoài (VD MiniDMS tạo HĐ đại lý)
+// API tạo hợp đồng từ hệ thống ngoài — yêu cầu xác thực
 app.MapPost("/api/contracts", async (CreateContractDto dto, IContractService svc) =>
 {
-    if (string.IsNullOrWhiteSpace(dto.Title)) return Results.BadRequest(new { error = "Cần Title." });
+    if (string.IsNullOrWhiteSpace(dto.Title)) return Results.BadRequest(new { error = "Cần nhập tiêu đề hợp đồng (Title)." });
     var c = new Contract { Title = dto.Title, Body = dto.Body ?? "", Value = dto.Value, CreatedBy = "api" };
     var parties = (dto.Parties ?? []).Select(p => new ContractParty
     {
@@ -204,12 +190,12 @@ app.MapPost("/api/contracts", async (CreateContractDto dto, IContractService svc
     var id = await svc.CreateAsync(c, parties);
     var created = await svc.GetAsync(id);
     return Results.Ok(new { id, code = created!.Code, status = created.Status.ToString() });
-});
+}).RequireAuthorization();
 
-// Import hàng loạt hợp đồng nguyên tắc đại lý thật từ Dlr_Contract (SQL nguồn 2010.HTC). Dedupe theo Title=DlrContractNo.
+// Import hàng loạt hợp đồng nguyên tắc đại lý — yêu cầu xác thực
 app.MapPost("/api/import/contracts", async (List<ImportContractDto> rows, AppDbContext db, IContractService svc) =>
 {
-    if (rows is null || rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu import." });
+    if (rows is null || rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu nhập khẩu." });
     int added = 0, skipped = 0;
     foreach (var r in rows)
     {
@@ -221,7 +207,7 @@ app.MapPost("/api/import/contracts", async (List<ImportContractDto> rows, AppDbC
         added++;
     }
     return Results.Ok(new { added, skipped, total = rows.Count });
-});
+}).RequireAuthorization();
 
 app.UseVinaCorePlatform();
 app.MapControllers();

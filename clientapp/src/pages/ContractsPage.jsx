@@ -34,6 +34,7 @@ export default function ContractsPage() {
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(15)
   const [filters, setFilters] = useState({ q: '', contractNo: '', status: '', typeId: '', needToSign: false })
+  const [appliedFilters, setAppliedFilters] = useState({ q: '', contractNo: '', status: '', typeId: '', needToSign: false })
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [openId, setOpenId] = useState(() => {
@@ -58,18 +59,19 @@ export default function ContractsPage() {
       }
       const r = await api.contracts(params)
       setRows(r.items); setTotal(r.total)
+      setAppliedFilters({ ...f })
     } catch (e) { flash(false, e.message) }
     finally { setLoading(false) }
   }
 
-  useEffect(() => { load(page, filters, pageSize) }, [page, pageSize])
+  useEffect(() => { load(page, appliedFilters, pageSize) }, [page, pageSize])
 
   const exportParams = {
-    q: filters.q,
-    contractNo: filters.contractNo,
-    status: filters.status,
-    typeId: filters.typeId,
-    needToSign: filters.needToSign || undefined,
+    q: appliedFilters.q,
+    contractNo: appliedFilters.contractNo,
+    status: appliedFilters.status,
+    typeId: appliedFilters.typeId,
+    needToSign: appliedFilters.needToSign || undefined,
   }
 
   useVinaPageExport({
@@ -78,7 +80,7 @@ export default function ContractsPage() {
     pdfLabel: 'Báo cáo Hợp đồng theo bộ lọc',
     onExcel: () => downloadUrlFile(exportContractsXlsxUrl(exportParams), 'DanhSachHopDong.xlsx'),
     onPdf: () => downloadUrlFile(exportContractsPdfUrl(exportParams), 'BaoCaoHopDong.pdf'),
-  }, [filters.q, filters.contractNo, filters.status, filters.typeId, filters.needToSign])
+  }, [appliedFilters.q, appliedFilters.contractNo, appliedFilters.status, appliedFilters.typeId, appliedFilters.needToSign])
 
   useEffect(() => {
     if (sp.get('new') === '1') {

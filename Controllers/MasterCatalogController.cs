@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
 using MiniContract.Models;
+using MiniContract.Services;
 
 namespace MiniContract.Controllers;
 
@@ -11,6 +13,7 @@ namespace MiniContract.Controllers;
 /// Map_UserInNotifyType, Mst_NNT, Mst_ParamContractElement, ZaloCustomerInfo) dùng chung SQLite &amp; PostgreSQL.
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1/master")]
 [Produces("application/json")]
 public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
@@ -527,7 +530,7 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
             NetworkID = "NET01",
             UserCode = code,
             UserName = input.UserName.Trim(),
-            UserPasswordHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input.Password ?? "123456"))),
+            UserPasswordHash = ContractActorAuth.HashPassword(input.Password ?? "123456"),
             EMail = input.EMail?.Trim(),
             PhoneNo = input.PhoneNo?.Trim(),
             MST = input.Mst?.Trim(),

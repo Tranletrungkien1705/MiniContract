@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Builder;
@@ -159,18 +160,31 @@ public class ContractExportTests
             });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
-            builder.Services.AddScoped(_ => db);
+            builder.Services.AddSingleton(db);
             builder.Services.AddScoped<IContractService>(_ => contractSvc);
             builder.Services.AddScoped<IContractExportService>(_ => exportSvc);
             builder.Services.AddScoped<ICustomerService>(_ => customerSvc);
             builder.Services.AddScoped<ITempContractService>(_ => tempSvc);
+            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1ExportController).Assembly);
 
             await using var app = builder.Build();
+            app.UseAuthentication();
+            app.UseAuthorization();
             app.MapControllers();
             await app.StartAsync();
 
-            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+            var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
+            using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
+
+            // Chưa đăng nhập -> 401
+            var unauth = await client.GetAsync("/api/v1/export/contracts.xlsx");
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, unauth.StatusCode);
+
+            // Đăng nhập tài khoản nội bộ
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            loginRes.EnsureSuccessStatusCode();
 
             // 1. GET /api/v1/export/contracts.xlsx
             var xlsxRes = await client.GetAsync("/api/v1/export/contracts.xlsx");

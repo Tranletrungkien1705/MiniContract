@@ -162,8 +162,8 @@ export default function NetworkProvisioningPage() {
       <div className="card">
         <div className="card-header">
           <div>
-            <h1 className="card-title">Quản trị Cấp phát Tenant Network &amp; Hạn mức (ToolGenNetWork)</h1>
-            <div className="muted">Khởi tạo không gian Tenant đa tổ chức, cấp phát hạn mức hợp đồng, phân phối gói mẫu và bootstrap luồng ký số tự động.</div>
+            <h1 className="card-title">Quản trị Cấp phát Mạng Đơn vị &amp; Hạn mức Hợp đồng</h1>
+            <div className="muted">Khởi tạo không gian mạng đa đơn vị, cấp phát hạn mức hợp đồng, phân phối gói mẫu và thiết lập luồng ký số tự động.</div>
           </div>
           <div className="row">
             <button
@@ -190,7 +190,7 @@ export default function NetworkProvisioningPage() {
                 autoProvision: true,
               })}
             >
-              + Cấp phát Tenant mới
+              + Cấp phát mạng đơn vị mới
             </button>
           </div>
         </div>
@@ -199,7 +199,7 @@ export default function NetworkProvisioningPage() {
 
         <div className="kpi-grid">
           <div className="kpi">
-            <div className="kpi-top"><span className="kpi-label">Tổng Tenant Network</span><span className="kpi-icon"><Icon name="layers" size={17} /></span></div>
+            <div className="kpi-top"><span className="kpi-label">Tổng mạng đơn vị</span><span className="kpi-icon"><Icon name="layers" size={17} /></span></div>
             <div className="kpi-val">{fmtNum(sum.totalNetworks || 0)}</div>
             <div className="kpi-sub"><span>Đang hoạt động: {fmtNum(sum.activeNetworks || 0)}</span><span className="delta-up">Sẵn sàng</span></div>
           </div>
@@ -222,10 +222,10 @@ export default function NetworkProvisioningPage() {
 
         <div className="tabs">
           <button type="button" className={`tab-btn ${tab === 'networks' ? 'active' : ''}`} onClick={() => setTab('networks')}>
-            Danh sách Tenant Network ({total})
+            Danh sách mạng đơn vị ({total})
           </button>
           <button type="button" className={`tab-btn ${tab === 'pillars' ? 'active' : ''}`} onClick={() => setTab('pillars')}>
-            4 Trụ cột Provisioning (27 Controller)
+            4 trụ cột cấp phát hệ thống
           </button>
         </div>
 
@@ -269,7 +269,7 @@ export default function NetworkProvisioningPage() {
                     <th>NetworkID</th>
                     <th>Mã SLN</th>
                     <th>MST</th>
-                    <th>Tên đơn vị Tenant</th>
+                    <th>Tên đơn vị</th>
                     <th>Gói cước</th>
                     <th className="right">Còn lại / Tổng</th>
                     <th>Gói mẫu &amp; Tiền tố</th>
@@ -279,8 +279,8 @@ export default function NetworkProvisioningPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu Tenant Network...</td></tr>}
-                  {!loading && rows.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Không có Tenant Network phù hợp.</td></tr>}
+                  {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu mạng đơn vị...</td></tr>}
+                  {!loading && rows.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Không có mạng đơn vị phù hợp.</td></tr>}
                   {!loading && rows.map(n => (
                     <tr key={n.id} className="clickable" onClick={() => openDetail(n.id)}>
                       <td className="mono"><b>{n.networkID}</b></td>
@@ -335,7 +335,7 @@ export default function NetworkProvisioningPage() {
 
       {formModal && (
         <Modal
-          title={formModal.id ? `Cập nhật Tenant Network — ${formModal.networkID}` : 'Cấp phát Tenant Network mới'}
+          title={formModal.id ? `Cập nhật mạng đơn vị — ${formModal.networkID}` : 'Cấp phát mạng đơn vị mới'}
           size="wide"
           onClose={() => setFormModal(null)}
           footer={
@@ -354,7 +354,7 @@ export default function NetworkProvisioningPage() {
             <div><label>Tài khoản Quản trị</label><input value={formModal.adminUserCode || ''} onChange={e => setFormModal(p => ({ ...p, adminUserCode: e.target.value }))} /></div>
             <div><label>Email Quản trị</label><input value={formModal.adminEmail || ''} onChange={e => setFormModal(p => ({ ...p, adminEmail: e.target.value }))} /></div>
             <div>
-              <label>Gói License Hợp đồng</label>
+              <label>Gói hạn mức hợp đồng</label>
               <select
                 value={formModal.packageCode}
                 onChange={e => {
@@ -391,7 +391,7 @@ export default function NetworkProvisioningPage() {
             {!formModal.id && (
               <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <input id="auto-prov" type="checkbox" checked={Boolean(formModal.autoProvision)} onChange={e => setFormModal(p => ({ ...p, autoProvision: e.target.checked }))} />
-                <label htmlFor="auto-prov" style={{ margin: 0 }}>Tự động chạy full quy trình Provisioning 4 bước (Chi nhánh, License, Mẫu HĐ &amp; RBAC)</label>
+                <label htmlFor="auto-prov" style={{ margin: 0 }}>Tự động chạy đầy đủ quy trình cấp phát 4 bước (Chi nhánh, Hạn mức, Mẫu HĐ &amp; Phân quyền)</label>
               </div>
             )}
           </form>
@@ -445,7 +445,7 @@ export default function NetworkProvisioningPage() {
           </div>
 
           <div className="card" style={{ background: '#f8fafc', marginBottom: 12 }}>
-            <div className="section-h" style={{ marginTop: 0 }}>1. Cấp thêm Hạn mức Hợp đồng (License Quota)</div>
+            <div className="section-h" style={{ marginTop: 0 }}>1. Cấp thêm hạn mức hợp đồng</div>
             <div className="row">
               <select value={quotaForm.packageCode} onChange={e => setQuotaForm(p => ({ ...p, packageCode: e.target.value }))} style={{ maxWidth: 240 }}>
                 {packages.map(pk => <option key={pk.code} value={pk.code}>{pk.name}</option>)}

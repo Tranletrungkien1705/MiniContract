@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Models;
 using MiniContract.Services;
@@ -14,6 +15,7 @@ namespace MiniContract.Controllers;
 /// - ESign (CustomerSign, ShowModalPopupPartySign_QRCode)
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBase
@@ -323,6 +325,7 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBas
     }
 
     // ── 11-12: ESign CustomerSign & ShowModalPopupPartySign_QRCode ──────
+    [AllowAnonymous]
     [HttpGet("esign/customer-sign")]
     public async Task<IActionResult> GetCustomerSign([FromQuery] string? token)
     {
@@ -331,6 +334,7 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBas
         return Ok(ProjectSigningVm(vm));
     }
 
+    [AllowAnonymous]
     [HttpPost("esign/customer-sign")]
     public async Task<IActionResult> SubmitCustomerSign([FromBody] CustomerSignSubmitInput input)
     {
@@ -353,6 +357,7 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBas
         return ok ? Ok(new { ok, msg, data = ProjectVerifyOtp(data!) }) : FailNotFoundOrBadRequest(msg);
     }
 
+    [AllowAnonymous]
     [HttpPost("esign/verify-otp")]
     public async Task<IActionResult> VerifyPartyOtp([FromBody] VerifyOtpRequest req)
     {
@@ -461,7 +466,7 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBas
     {
         x.Id,
         x.OtpID,
-        x.OtpCode,
+        otpMasked = string.IsNullOrEmpty(x.OtpCode) ? "" : "******",
         x.ContractCode,
         x.UserCodeSign,
         x.PartyCode,

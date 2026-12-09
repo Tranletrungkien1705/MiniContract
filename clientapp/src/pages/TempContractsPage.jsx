@@ -50,7 +50,7 @@ export default function TempContractsPage() {
   })
 
   useVinaPageExport({
-    title: 'Mẫu hợp đồng chuẩn (Temp)',
+    title: 'Mẫu hợp đồng chuẩn',
     onExcel: () => exportTableXlsx(buildTempExportPayload()),
     onPdf: () => exportTablePdf(buildTempExportPayload()),
   }, [rows, total, q])
@@ -112,6 +112,8 @@ export default function TempContractsPage() {
         </div>
         <div className="row">
           <NavLink className="btn ghost sm" to="/service-templates">Thư viện Mẫu HĐ Dịch vụ (.pdf/.docx)</NavLink>
+          <button type="button" className="btn ghost sm" onClick={() => exportTableXlsx(buildTempExportPayload())}>Xuất Excel</button>
+          <button type="button" className="btn ghost sm" onClick={() => exportTablePdf(buildTempExportPayload())}>Xuất PDF</button>
           <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('MauHopDong', rows)}>Xuất CSV</button>
           <button type="button" className="btn sm" onClick={() => setModal({
             tContractCode: '', tContracName: '', contractName: '', typeId: '', tContractBody: '', flagCheckOrderSign: false, flagActive: true,

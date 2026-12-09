@@ -254,7 +254,7 @@ export default function ContractGovernancePage() {
         {renewalDash && (
           <div className="kpi-grid">
             <div className="kpi" onClick={() => setTab('renewals')}>
-              <div className="kpi-top"><span className="kpi-label">HĐ Đã quá hạn</span><span className="badge danger">EXPIRED</span></div>
+              <div className="kpi-top"><span className="kpi-label">HĐ Đã quá hạn</span><span className="badge danger">Quá hạn</span></div>
               <div className="kpi-val" style={{ color: 'var(--err)' }}>{fmtNum(renewalDash.expiredCount)}</div>
               <div className="kpi-sub"><span>Cần gia hạn / thanh lý</span></div>
             </div>
@@ -269,9 +269,9 @@ export default function ContractGovernancePage() {
               <div className="kpi-sub"><span>Tổng rủi ro: {fmtMoney(renewalDash.totalAtRiskValue, 'VND')}</span></div>
             </div>
             <div className="kpi" onClick={() => setTab('clauses')}>
-              <div className="kpi-top"><span className="kpi-label">Ký lô &amp; Điều khoản</span><span className="badge success">Audit Ready</span></div>
+              <div className="kpi-top"><span className="kpi-label">Ký lô &amp; Điều khoản</span><span className="badge success">Sẵn sàng kiểm toán</span></div>
               <div className="kpi-val">{fmtNum(bulkAudits.length)} / {fmtNum(clauses.filter(c => c.isCurrent).length)}</div>
-              <div className="kpi-sub"><span>Lô ký Audit / Điều khoản hiệu lực</span></div>
+              <div className="kpi-sub"><span>Lô ký kiểm toán / Điều khoản hiệu lực</span></div>
             </div>
           </div>
         )}
@@ -467,7 +467,7 @@ export default function ContractGovernancePage() {
           <>
             <div className="filter-bar">
               <div className="f-item" style={{ flex: 1 }}>
-                <label>Tìm theo Batch GUID, phương thức ký hoặc mã HĐ</label>
+                <label>Tìm theo mã lô ký, phương thức ký hoặc mã HĐ</label>
                 <input value={bulkQ} onChange={e => setBulkQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && loadBulkAudits(bulkQ)} />
               </div>
               <button type="button" className="btn sm" onClick={() => { setBulkPage(0); loadBulkAudits(bulkQ) }}>Tìm kiếm</button>
@@ -478,7 +478,7 @@ export default function ContractGovernancePage() {
               <table>
                 <thead>
                   <tr>
-                    <th>Mã Lô (Batch GUID)</th>
+                    <th>Mã lô ký</th>
                     <th>Kiểu ký</th>
                     <th>Kết quả</th>
                     <th>Serial Chứng thư</th>
@@ -489,7 +489,7 @@ export default function ContractGovernancePage() {
                 </thead>
                 <tbody>
                   {pagedBulk.map(b => (
-                    <tr key={b.id} className="clickable" onClick={() => setDetailRow({ title: `Audit Ký lô ${b.batchGuid}`, row: b })}>
+                    <tr key={b.id} className="clickable" onClick={() => setDetailRow({ title: `Nhật ký lô ký ${b.batchGuid}`, row: b })}>
                       <td className="mono">{b.batchGuid}</td>
                       <td><span className="pill">{b.signMode}</span></td>
                       <td><span className="badge success">{b.successCount}/{b.totalContracts} thành công</span></td>

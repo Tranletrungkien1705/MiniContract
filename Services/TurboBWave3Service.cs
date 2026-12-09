@@ -268,6 +268,7 @@ public class CustomerSignSubmitInput
 {
     public string UserToken { get; set; } = "";
     public string ContractCode { get; set; } = "";
+    public string? AccessKey { get; set; }
     public string? OtpCode { get; set; }
     public string? SignType { get; set; }
     public string? SerialNumberCA { get; set; }
@@ -349,8 +350,11 @@ public interface ITurboBWave3Service
     Task<(bool ok, string msg, CustomerSigningVm data)> SubmitCustomerSignAsync(CustomerSignSubmitInput input);
 }
 
-public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
+public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureService = null) : ITurboBWave3Service
 {
+    private readonly ISignatureService _signer = signatureService ?? new SignatureService();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, int> _otpFailedAttempts = new();
+    private const int MaxOtpFailedAttempts = 5;
     public static readonly IReadOnlyDictionary<string, string> StopReasonLabels = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["1"] = "Chuyển đổi nhà cung cấp dịch vụ",
@@ -416,7 +420,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
             return (false, $"ErridQContract.Sys_User_CheckDB_UserCodeNotFound: Mã người dùng '{uc}' không có trong hệ thống!");
 
         var oldPwd = (input.PassOld ?? "").Trim();
-        if (string.IsNullOrWhiteSpace(oldPwd) || !string.Equals(user.UserPasswordHash, UserService.HashPassword(oldPwd), StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(oldPwd) || !ContractActorAuth.VerifyPassword(oldPwd, user.UserPasswordHash))
             return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordOld: Mật khẩu cũ không đúng!");
 
         var pwdNew = (input.PassNew ?? "").Trim();
@@ -1195,11 +1199,11 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
 
         if (!string.IsNullOrWhiteSpace(key))
         {
-            party = await db.Parties.AsNoTracking()
+            party = await db.Parties.IgnoreQueryFilters().AsNoTracking()
                 .FirstOrDefaultAsync(p => p.UserToken != null && p.UserToken == key);
             if (party != null)
             {
-                contract = await db.Contracts
+                contract = await db.Contracts.IgnoreQueryFilters()
                     .Include(c => c.Parties)
                     .Include(c => c.Elements)
                     .AsNoTracking()
@@ -1233,7 +1237,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
             return new CustomerSigningVm
             {
                 Status = Wave3SigningStatus.Canceled,
-                ErrorMessage = string.IsNullOrWhiteSpace(key) ? "Chưa có hợp đồng để ký." : $"invalid user token '{key}'"
+                ErrorMessage = string.IsNullOrWhiteSpace(key) ? "Chưa có hợp đồng để ký." : "Mã truy cập người ký không hợp lệ."
             };
         }
 
@@ -1247,13 +1251,18 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         var status = Wave3SigningStatus.Pending;
         if (contract.Status == ContractStatus.Cancelled)
             status = Wave3SigningStatus.Canceled;
-        else if (contract.Status == ContractStatus.Completed)
+        else if (contract.Status == ContractStatus.Completed || contract.EffStatus == EffStatus.Finished)
             status = Wave3SigningStatus.Finished;
+        else if (contract.Status == ContractStatus.Draft)
+            status = Wave3SigningStatus.Waiting;
         else if (party.SignedAt.HasValue || string.Equals(party.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase))
             status = Wave3SigningStatus.Signed;
         else if (contract.FlagCheckOrderSign)
         {
-            var hasPreUnsigned = contract.Parties.Any(p => p.Id < party.Id && !p.SignedAt.HasValue && !string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase));
+            var hasPreUnsigned = contract.Parties.Any(p =>
+                (p.SignOrder < party.SignOrder || (p.SignOrder == party.SignOrder && p.Id < party.Id))
+                && !p.SignedAt.HasValue
+                && !string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase));
             if (hasPreUnsigned) status = Wave3SigningStatus.Waiting;
         }
 
@@ -1354,7 +1363,7 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
             PartyCode = party?.PartyCode ?? input.PartyCode?.Trim(),
             ChannelType = channel,
             Recipient = recipient,
-            QRCodePayload = $"QCONTRACT|OTP|{contract.Code}|{party?.UserToken ?? userSign}|{hexOtp}",
+            QRCodePayload = $"QCONTRACT|OTP|{contract.Code}|{party?.UserToken ?? userSign}",
             CreatedDate = now,
             EndDate = now.AddMinutes(2),
             FlagActive = true,
@@ -1375,11 +1384,11 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
             BulletinType = "OTP",
             InfoReceive = recipient,
             PartyName = party?.CustomerName ?? party?.Name,
-            Remark = $"Gửi mã OTP {hexOtp}"
+            Remark = "Đã gửi mã OTP xác thực"
         });
 
         await db.SaveChangesAsync();
-        return (true, $"Đã tạo và gửi mã OTP '{hexOtp}' cho '{userSign}'.", otp);
+        return (true, $"Đã tạo và gửi mã OTP xác thực cho '{userSign}'.", otp);
     }
 
     public async Task<(bool ok, string msg, ContractVerifyOtp? data)> VerifyPartyOtpAsync(
@@ -1388,27 +1397,52 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         var cc = (contractCode ?? "").Trim();
         var code = (otpCode ?? "").Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(cc))
-            return (false, "ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng (ContractCode) là bắt buộc.", null);
+            return (false, "ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng là bắt buộc.", null);
         if (string.IsNullOrWhiteSpace(code))
-            return (false, "ErridQContract.Contract_Contract_PartySignX_OtpCodeNull: Mã OTP không được trống.", null);
+            return (false, "ErridQContract.Contract_Contract_PartySignX_OtpCodeNull: Mã OTP không được để trống.", null);
 
         var now = DateTime.UtcNow;
-        var q = db.ContractVerifyOtps.Where(o => o.ContractCode == cc && o.FlagActive && o.OtpCode.ToUpper() == code);
+        var q = db.ContractVerifyOtps.IgnoreQueryFilters().Where(o => o.ContractCode == cc && o.FlagActive);
         if (!string.IsNullOrWhiteSpace(userCodeSign))
         {
             var u = userCodeSign.Trim();
             q = q.Where(o => o.UserCodeSign == u);
         }
-        var otp = await q.OrderByDescending(o => o.CreatedDate).FirstOrDefaultAsync();
-        if (otp == null || otp.EndDate < now)
+        var activeOtp = await q.OrderByDescending(o => o.CreatedDate).FirstOrDefaultAsync();
+        if (activeOtp == null)
             return (false, "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP không hợp lệ hoặc đã hết hạn.", null);
 
-        otp.VerifiedAt = now;
-        otp.FlagActive = false;
-        otp.LogLUDTimeUTC = now;
-        otp.LogLUBy = actor;
+        if (activeOtp.EndDate < now)
+        {
+            activeOtp.FlagActive = false;
+            activeOtp.LogLUDTimeUTC = now;
+            await db.SaveChangesAsync();
+            _otpFailedAttempts.TryRemove(activeOtp.Id, out _);
+            return (false, "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP đã hết hạn. Vui lòng yêu cầu cấp mã mới.", null);
+        }
+
+        if (!string.Equals(activeOtp.OtpCode.Trim(), code, StringComparison.OrdinalIgnoreCase))
+        {
+            var failed = _otpFailedAttempts.AddOrUpdate(activeOtp.Id, 1, (_, prev) => prev + 1);
+            if (failed >= MaxOtpFailedAttempts)
+            {
+                activeOtp.FlagActive = false;
+                activeOtp.LogLUDTimeUTC = now;
+                activeOtp.LogLUBy = "otp-locked";
+                await db.SaveChangesAsync();
+                _otpFailedAttempts.TryRemove(activeOtp.Id, out _);
+                return (false, "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Nhập sai mã OTP quá 5 lần. Mã OTP đã bị khóa, vui lòng yêu cầu mã mới.", null);
+            }
+            return (false, $"ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP không chính xác (còn {MaxOtpFailedAttempts - failed} lần thử).", null);
+        }
+
+        _otpFailedAttempts.TryRemove(activeOtp.Id, out _);
+        activeOtp.VerifiedAt = now;
+        activeOtp.FlagActive = false;
+        activeOtp.LogLUDTimeUTC = now;
+        activeOtp.LogLUBy = actor;
         await db.SaveChangesAsync();
-        return (true, $"Xác thực OTP thành công cho hợp đồng '{cc}'.", otp);
+        return (true, $"Xác thực OTP thành công cho hợp đồng '{cc}'.", activeOtp);
     }
 
     public async Task<(bool ok, string msg, CustomerSigningVm data)> SubmitCustomerSignAsync(CustomerSignSubmitInput input)
@@ -1416,29 +1450,60 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         var token = (input.UserToken ?? "").Trim();
         var code = (input.ContractCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(token))
-            return (false, "invalid token", await GetCustomerSigningModelAsync(code));
+            return (false, "Mã truy cập không hợp lệ.", await GetCustomerSigningModelAsync(code));
 
-        var party = await db.Parties.FirstOrDefaultAsync(p => p.UserToken != null && p.UserToken == token);
+        var party = await db.Parties.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.UserToken != null && p.UserToken == token);
         if (party == null)
-            return (false, "invalid user token", await GetCustomerSigningModelAsync(code));
+            return (false, "Mã truy cập người ký không hợp lệ.", await GetCustomerSigningModelAsync(code));
 
-        var contract = await db.Contracts
+        var contract = await db.Contracts.IgnoreQueryFilters()
             .Include(c => c.Parties)
             .Include(c => c.Elements)
             .FirstOrDefaultAsync(c => c.Id == party.ContractId);
         if (contract == null || (!string.IsNullOrWhiteSpace(code) && !string.Equals(contract.Code, code, StringComparison.OrdinalIgnoreCase)))
-            return (false, "invalid contract", await GetCustomerSigningModelAsync(token));
+            return (false, "Không tìm thấy hợp đồng phù hợp với mã truy cập.", await GetCustomerSigningModelAsync(token));
 
+        if (contract.Status == ContractStatus.Draft)
+            return (false, "Hợp đồng đang ở trạng thái Nháp (chưa duyệt/chưa gửi ký), không thể ký.", await GetCustomerSigningModelAsync(token));
         if (contract.Status == ContractStatus.Cancelled)
             return (false, "Hợp đồng đã bị hủy, không thể ký.", await GetCustomerSigningModelAsync(token));
+        if (contract.EffStatus == EffStatus.Finished)
+            return (false, "Hợp đồng đã kết thúc hiệu lực, không thể ký.", await GetCustomerSigningModelAsync(token));
         if (contract.Status == ContractStatus.Completed || party.SignedAt.HasValue)
             return (false, "Bên đối tác đã hoàn thành ký trước đó.", await GetCustomerSigningModelAsync(token));
 
+        // Kiểm tra người kiểm tra nội bộ (ContractChecker) nếu hợp đồng có cấu hình bước kiểm tra
+        var pendingCheckers = await db.ContractCheckers.IgnoreQueryFilters()
+            .Where(x => x.ContractId == contract.Id && x.FlagActive && x.FlagChecker && !x.FlagCheck)
+            .CountAsync();
+        if (pendingCheckers > 0)
+            return (false, "Hợp đồng chưa hoàn tất xác nhận của người kiểm tra, không thể ký.", await GetCustomerSigningModelAsync(token));
+
+        // Bắt buộc kiểm tra AccessKey nếu bên ký có mã truy cập bảo mật
+        if (!string.IsNullOrWhiteSpace(party.AccessKey))
+        {
+            var providedKey = (input.AccessKey ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(providedKey) || !string.Equals(providedKey, party.AccessKey.Trim(), StringComparison.Ordinal))
+                return (false, "Mã bảo mật truy cập (AccessKey) không hợp lệ hoặc bị thiếu.", await GetCustomerSigningModelAsync(token));
+        }
+
+        // Tôn trọng quy tắc đối tác ký trước (FlagCreatePartnerSignFirst)
+        if (contract.FlagCreatePartnerSignFirst && party.FlagOrgCreate)
+        {
+            var unsignedPartner = contract.Parties.FirstOrDefault(p => !p.FlagOrgCreate && !p.SignedAt.HasValue && !string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase));
+            if (unsignedPartner != null)
+                return (false, $"Hợp đồng yêu cầu đối tác '{unsignedPartner.Name}' ký trước đơn vị tạo.", await GetCustomerSigningModelAsync(token));
+        }
+
+        // Kiểm tra đúng thứ tự ký theo SignOrder (OrderNo)
         if (contract.FlagCheckOrderSign)
         {
-            var hasPreUnsigned = contract.Parties.Any(p => p.Id < party.Id && !p.SignedAt.HasValue && !string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase));
+            var hasPreUnsigned = contract.Parties.Any(p =>
+                (p.SignOrder < party.SignOrder || (p.SignOrder == party.SignOrder && p.Id < party.Id))
+                && !p.SignedAt.HasValue
+                && !string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase));
             if (hasPreUnsigned)
-                return (false, "Chưa đến lượt ký theo thứ tự (FlagCheckOrderSign).", await GetCustomerSigningModelAsync(token));
+                return (false, "Chưa đến lượt ký theo thứ tự quy định của hợp đồng.", await GetCustomerSigningModelAsync(token));
         }
 
         var partyCode = party.PartyCode ?? $"PARTY_{party.Id}";
@@ -1455,6 +1520,28 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
         }
 
         var now = DateTime.UtcNow;
+        var certInfo = _signer.GetCertificateInfo();
+        string sigValue;
+        string certSubject;
+        string certIssuer;
+        string certSerial;
+        if (needOtp)
+        {
+            var (sv, cs) = _signer.SignContract(contract.Id, contract.Title, contract.Body, $"{party.Name}|OTP");
+            sigValue = sv;
+            certSubject = cs;
+            certIssuer = certInfo.Issuer;
+            certSerial = certInfo.SerialNumber;
+        }
+        else
+        {
+            var (sv, cs) = _signer.SignContract(contract.Id, contract.Title, contract.Body, party.Name);
+            sigValue = sv;
+            certSubject = cs;
+            certIssuer = certInfo.Issuer;
+            certSerial = certInfo.SerialNumber;
+        }
+
         party.SignedAt = now;
         party.UserSignStatus = "CONFIRMED";
         party.ContractPartyStatus = "CONFIRMED";
@@ -1464,18 +1551,24 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
             el.ElementSignStatus = "CONFIRMED";
             el.TimeOfSigning = now;
             el.ConfirmBy = actor;
-            if (!string.IsNullOrWhiteSpace(input.SerialNumberCA)) el.SerialNumberCA = input.SerialNumberCA.Trim();
+            el.SerialNumberCA = certSerial;
             if (!string.IsNullOrWhiteSpace(input.SigningReason)) el.SigningReason = input.SigningReason.Trim();
         }
 
         db.Signatures.Add(new ContractSignature
         {
+            OrgId = contract.OrgId,
             ContractId = contract.Id,
             PartyId = party.Id,
             Method = needOtp ? SignMethod.Otp : SignMethod.DigitalCertificate,
             SignerName = party.Name,
-            CertSubject = party.RepresentName ?? party.Name,
-            SerialNumberCA = input.SerialNumberCA?.Trim(),
+            CertSubject = certSubject,
+            CertIssuer = certIssuer,
+            CertTaxCode = party.TaxCode,
+            CertNotBefore = certInfo.NotBefore,
+            CertNotAfter = certInfo.NotAfter,
+            SignatureValue = sigValue,
+            SerialNumberCA = certSerial,
             SigningReason = input.SigningReason?.Trim() ?? $"Chứng nhận {party.Name} ký điện tử trên MiniContract.",
             SignType = string.IsNullOrWhiteSpace(input.SignType) ? (needOtp ? "ELECTRONIC" : "USBTOKEN") : NormCode(input.SignType),
             ElementType = needOtp ? "ELECTRONIC" : "DIGITAL",
@@ -1484,10 +1577,14 @@ public class TurboBWave3Service(AppDbContext db) : ITurboBWave3Service
 
         bool allSigned = contract.Parties.All(p => p.Id == party.Id || p.SignedAt.HasValue || string.Equals(p.UserSignStatus, "CONFIRMED", StringComparison.OrdinalIgnoreCase));
         contract.Status = allSigned ? ContractStatus.Completed : ContractStatus.PartiallySigned;
-        if (allSigned) contract.ConfirmBy = actor;
+        if (allSigned)
+        {
+            contract.ConfirmBy = actor;
+            contract.CompletedAt ??= now;
+        }
 
         await db.SaveChangesAsync();
-        return (true, $"Duyệt & ký hợp đồng '{contract.Code}' thành công!", await GetCustomerSigningModelAsync(token));
+        return (true, $"Duyệt và ký hợp đồng '{contract.Code}' thành công!", await GetCustomerSigningModelAsync(token));
     }
 
     private static string CsvEsc(string? s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";

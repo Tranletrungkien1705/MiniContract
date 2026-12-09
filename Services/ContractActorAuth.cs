@@ -1,28 +1,61 @@
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using MiniContract.Models;
 using VinaCore.Core.Copilot;
 
 namespace MiniContract.Services;
 
 /// <summary>
-/// Signed HttpOnly session actor cookie and role mapper for MiniContract ContractCopilot & RBAC.
+/// Signed HttpOnly session actor cookie, PBKDF2 password hashing, and ASP.NET Core auth handler for MiniContract RBAC.
 /// </summary>
 public static class ContractActorAuth
 {
     public const string CookieName = "vc_mc_actor";
+    public const string SchemeName = "ContractActor";
+    public const string CombinedSchemeName = "MiniContractAuth";
+
+    private const int Pbkdf2Iterations = 100_000;
+    private const int SaltBytes = 16;
+    private const int HashBytes = 32;
+    private const string Pbkdf2Prefix = "PBKDF2$";
 
     private static readonly Lazy<byte[]> SecretKey = new(() =>
     {
         var raw = Environment.GetEnvironmentVariable("VINACORE_ACTOR_SECRET")
             ?? Environment.GetEnvironmentVariable("CONNECTION_STRING")
-            ?? Environment.GetEnvironmentVariable("DATABASE_URL")
-            ?? "minicontract-vinacore-session-key-2026";
-        return SHA256.HashData(Encoding.UTF8.GetBytes($"MiniContract|{raw}"));
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+
+        if (!string.IsNullOrWhiteSpace(raw))
+            return SHA256.HashData(Encoding.UTF8.GetBytes($"MiniContract|{raw}"));
+
+        // Không hardcode khóa ký phiên: nạp hoặc sinh ngẫu nhiên 256-bit lưu vào file khóa cục bộ.
+        var keyPath = Environment.GetEnvironmentVariable("MINICONTRACT_SESSION_KEY_PATH")
+            ?? Path.Combine(AppContext.BaseDirectory, ".minicontract-session.key");
+        try
+        {
+            if (File.Exists(keyPath))
+            {
+                var existing = Convert.FromBase64String(File.ReadAllText(keyPath).Trim());
+                if (existing.Length >= 32) return existing;
+            }
+            var generated = RandomNumberGenerator.GetBytes(32);
+            File.WriteAllText(keyPath, Convert.ToBase64String(generated));
+            return generated;
+        }
+        catch
+        {
+            return RandomNumberGenerator.GetBytes(32);
+        }
     });
 
-    private sealed record SignedSessionPayload(
+    public sealed record SignedSessionPayload(
         string UserId,
         string? Email,
         string? FullName,
@@ -31,8 +64,97 @@ public static class ContractActorAuth
 
     public static string HashPassword(string raw)
     {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes("mc:" + raw));
-        return Convert.ToHexString(bytes);
+        var salt = RandomNumberGenerator.GetBytes(SaltBytes);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(raw),
+            salt,
+            Pbkdf2Iterations,
+            HashAlgorithmName.SHA256,
+            HashBytes);
+        return $"{Pbkdf2Prefix}{Pbkdf2Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+    }
+
+    public static bool VerifyPassword(string raw, string? storedHash)
+    {
+        if (string.IsNullOrEmpty(raw) || string.IsNullOrWhiteSpace(storedHash))
+            return false;
+
+        if (storedHash.StartsWith(Pbkdf2Prefix, StringComparison.Ordinal))
+        {
+            var parts = storedHash.Split('$');
+            if (parts.Length != 4 || !int.TryParse(parts[1], out var iterations) || iterations < 10_000)
+                return false;
+            try
+            {
+                var salt = Convert.FromBase64String(parts[2]);
+                var expected = Convert.FromBase64String(parts[3]);
+                var actual = Rfc2898DeriveBytes.Pbkdf2(
+                    Encoding.UTF8.GetBytes(raw),
+                    salt,
+                    iterations,
+                    HashAlgorithmName.SHA256,
+                    expected.Length);
+                return CryptographicOperations.FixedTimeEquals(actual, expected);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        // Tương thích ngược với mật khẩu băm SHA256 cũ ("mc:" + raw)
+        var legacy = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("mc:" + raw)));
+        var legacyBytes = Encoding.ASCII.GetBytes(legacy);
+        var storedBytes = Encoding.ASCII.GetBytes(storedHash.Trim().ToUpperInvariant());
+        return legacyBytes.Length == storedBytes.Length
+            && CryptographicOperations.FixedTimeEquals(legacyBytes, storedBytes);
+    }
+
+    public static IServiceCollection AddMiniContractAuthentication(this IServiceCollection services, string ssoAuthority)
+    {
+        services.AddAuthentication(o =>
+        {
+            o.DefaultAuthenticateScheme = CombinedSchemeName;
+            o.DefaultChallengeScheme = CombinedSchemeName;
+            o.DefaultScheme = CombinedSchemeName;
+        })
+        .AddPolicyScheme(CombinedSchemeName, "JWT or ContractActor Cookie", o =>
+        {
+            o.ForwardDefaultSelector = ctx =>
+            {
+                var hasBearer = ctx.Request.Headers.Authorization.FirstOrDefault()?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true;
+                var hasSsoCookie = ctx.Request.Cookies.ContainsKey("vc_access_token");
+                if (hasBearer || hasSsoCookie)
+                    return JwtBearerDefaults.AuthenticationScheme;
+                return SchemeName;
+            };
+        })
+        .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, o =>
+        {
+            o.Authority = ssoAuthority;
+            o.RequireHttpsMetadata = ssoAuthority.StartsWith("https", StringComparison.OrdinalIgnoreCase);
+            o.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = ssoAuthority,
+                ValidateAudience = false,
+                ValidateLifetime = true,
+                NameClaimType = "name",
+                RoleClaimType = "role"
+            };
+            o.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = ctx =>
+                {
+                    if (string.IsNullOrEmpty(ctx.Token) && ctx.Request.Cookies.TryGetValue("vc_access_token", out var cookieToken))
+                        ctx.Token = cookieToken;
+                    return Task.CompletedTask;
+                }
+            };
+        })
+        .AddScheme<AuthenticationSchemeOptions, ContractActorAuthenticationHandler>(SchemeName, _ => { });
+
+        return services;
     }
 
     public static string[] ResolveRolesForUser(SysUser user)
@@ -127,7 +249,7 @@ public static class ContractActorAuth
             IpAddress: http.Connection.RemoteIpAddress?.ToString());
     }
 
-    private static bool TryVerifyToken(string? rawToken, out SignedSessionPayload? payload)
+    internal static bool TryVerifyToken(string? rawToken, out SignedSessionPayload? payload)
     {
         payload = null;
         if (string.IsNullOrWhiteSpace(rawToken)) return false;
@@ -171,5 +293,44 @@ public static class ContractActorAuth
         var mod = padded.Length % 4;
         if (mod > 0) padded = padded.PadRight(padded.Length + (4 - mod), '=');
         return Convert.FromBase64String(padded);
+    }
+}
+
+public sealed class ContractActorAuthenticationHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (!Request.Cookies.TryGetValue(ContractActorAuth.CookieName, out var rawToken)
+            || !ContractActorAuth.TryVerifyToken(rawToken, out var parsed)
+            || parsed is null)
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
+        var claims = new List<Claim>
+        {
+            new("sub", parsed.UserId),
+            new(ClaimTypes.NameIdentifier, parsed.UserId),
+            new("name", parsed.FullName ?? parsed.UserId),
+            new(ClaimTypes.Name, parsed.FullName ?? parsed.UserId)
+        };
+        if (!string.IsNullOrWhiteSpace(parsed.Email))
+        {
+            claims.Add(new Claim("email", parsed.Email));
+            claims.Add(new Claim(ClaimTypes.Email, parsed.Email));
+        }
+        foreach (var role in parsed.Roles)
+        {
+            claims.Add(new Claim("role", role));
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
+
+        var identity = new ClaimsIdentity(claims, Scheme.Name, "name", "role");
+        var principal = new ClaimsPrincipal(identity);
+        var ticket = new AuthenticationTicket(principal, Scheme.Name);
+        return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 }

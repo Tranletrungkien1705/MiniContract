@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Services;
 
@@ -8,6 +9,7 @@ namespace MiniContract.Controllers;
 /// (chuyển đổi đầy đủ 27 Controller phân hệ ToolGenNetWork sang REST API v1).
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1/network-provisioning")]
 public sealed class ApiV1NetworkProvisioningController(INetworkProvisioningService svc) : ControllerBase
 {

@@ -60,16 +60,23 @@ public class S107ClosureTests
             });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
-            builder.Services.AddScoped(_ => db);
+            builder.Services.AddSingleton(db);
             builder.Services.AddScoped<IContractTemplateService>(sp =>
                 new ContractTemplateService(db, sp.GetRequiredService<ITenantContext>()));
+            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1ContractTemplatesController).Assembly);
 
             await using var app = builder.Build();
+            app.UseAuthentication();
+            app.UseAuthorization();
             app.MapControllers();
             await app.StartAsync();
 
-            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+            var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
+            using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            loginRes.EnsureSuccessStatusCode();
 
             // 1. Catalog
             var catRes = await client.GetAsync("/api/v1/contract-templates/catalog");
@@ -153,15 +160,22 @@ public class S107ClosureTests
             });
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
-            builder.Services.AddScoped(_ => db);
+            builder.Services.AddSingleton(db);
             builder.Services.AddScoped<INetworkProvisioningService>(_ => new NetworkProvisioningService(db));
+            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1NetworkProvisioningController).Assembly);
 
             await using var app = builder.Build();
+            app.UseAuthentication();
+            app.UseAuthorization();
             app.MapControllers();
             await app.StartAsync();
 
-            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+            var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
+            using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            loginRes.EnsureSuccessStatusCode();
 
             var ov = await client.GetAsync("/api/v1/network-provisioning/overview");
             ov.EnsureSuccessStatusCode();

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Services;
 
@@ -8,6 +9,7 @@ namespace MiniContract.Controllers;
 /// Kiểm thử &amp; giám sát tiến trình ký số, và Phân tích điều hành cho Dashboard Thương mại.
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public sealed class ApiV1EnterpriseClosureController(IEnterpriseClosureService svc) : ControllerBase

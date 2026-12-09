@@ -174,12 +174,19 @@ public class Wave7Tests
             testBuilder.Services.AddScoped<IContractExportService, ContractExportService>();
             testBuilder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
             testBuilder.Services.AddFleetObs();
+            testBuilder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            testBuilder.Services.AddAuthorization();
             testBuilder.Services.AddControllers().AddApplicationPart(typeof(ApiV1Controller).Assembly);
             await using var testApp = testBuilder.Build();
+            testApp.UseAuthentication();
+            testApp.UseAuthorization();
             testApp.MapControllers();
             await testApp.StartAsync();
 
-            using var client = new HttpClient { BaseAddress = new Uri(testApp.Urls.First()) };
+            var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
+            using var client = new HttpClient(handler) { BaseAddress = new Uri(testApp.Urls.First()) };
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            loginRes.EnsureSuccessStatusCode();
             var sendTarget = await cSvc.CreateFullAsync(new ContractUpsertFullInput
             {
                 ContractNo = "W7-SENDHIST-IDX",

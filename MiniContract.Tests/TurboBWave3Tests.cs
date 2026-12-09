@@ -368,11 +368,24 @@ public class TurboBWave3Tests
             });
             Assert.False(badSign.ok);
 
-            // Case dương: ký với OTP đúng -> thành công
+            // Case âm: ký thiếu AccessKey (khi party có AccessKey) -> từ chối
+            if (!string.IsNullOrWhiteSpace(targetParty.AccessKey))
+            {
+                var noAk = await w3.SubmitCustomerSignAsync(new CustomerSignSubmitInput
+                {
+                    UserToken = targetParty.UserToken!,
+                    ContractCode = contract.Code,
+                    OtpCode = otpGen.data.OtpCode
+                });
+                Assert.False(noAk.ok);
+            }
+
+            // Case dương: ký với OTP đúng + AccessKey đúng -> thành công
             var okSign = await w3.SubmitCustomerSignAsync(new CustomerSignSubmitInput
             {
                 UserToken = targetParty.UserToken!,
                 ContractCode = contract.Code,
+                AccessKey = targetParty.AccessKey,
                 OtpCode = otpGen.data.OtpCode
             });
             Assert.True(okSign.ok, okSign.msg);

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Data;
 using MiniContract.Models;
@@ -10,6 +11,7 @@ namespace MiniContract.Controllers;
 /// DTO phẳng, giữ đủ toàn bộ cột nghiệp vụ ở cả POST/PUT lẫn GET projection.
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1Controller(
@@ -267,9 +269,13 @@ public class ApiV1Controller(
         return ok ? Ok(new { ok, msg }) : BadRequest(new { ok, error = msg });
     }
 
-    // Cấp mã OTP cho 1 bên (demo trả thẳng mã; thực tế gửi SMS/email).
+    // Cấp mã OTP cho 1 bên (không trả thẳng mã OTP trong response; gửi qua kênh SMS/Email/Zalo đã cấu hình).
     [HttpPost("contracts/{id:int}/parties/{pid:int}/otp")]
-    public IActionResult Otp(int id, int pid) => Ok(new { code = svc.OtpGenerate(pid) });
+    public IActionResult Otp(int id, int pid)
+    {
+        _ = svc.OtpGenerate(pid);
+        return Ok(new { ok = true, sent = true, expiresInSeconds = 300, msg = "Đã tạo mã OTP xác thực và chuyển tới kênh nhận của bên ký." });
+    }
 
     [HttpPost("contracts/{id:int}/parties/{pid:int}/sign-otp")]
     public async Task<IActionResult> SignOtp(int id, int pid, [FromBody] OtpReq r)
@@ -333,6 +339,15 @@ public class ApiV1Controller(
         var (ok, msg, data) = await svc.AddOrUpdateCheckerAsync(id, input);
         if (!ok) return BadRequest(new { ok, error = msg });
         return Ok(new { ok, msg, checker = new { data!.Id, data.ContractId, data.ContractCode, data.UserCode, data.Idx, data.UserName, data.Email, data.Position, data.FlagChecker, data.FlagCheck, data.FlagSeq, data.Remark, data.FlagActive } });
+    }
+
+    [HttpPost("contracts/{id:int}/checkers/{checkerId:int}/accept")]
+    public async Task<IActionResult> AcceptChecker(int id, int checkerId, [FromBody] CheckerAcceptReq? req = null)
+    {
+        var actor = User?.Identity?.Name ?? "checker";
+        var (ok, msg, data) = await svc.AcceptCheckerAsync(id, checkerId, actor, req?.Remark);
+        if (!ok) return BadRequest(new { ok, error = msg });
+        return Ok(new { ok, msg, checker = new { data!.Id, data.ContractId, data.ContractCode, data.UserCode, data.Idx, data.UserName, data.FlagChecker, data.FlagCheck, data.CheckDTimeUTC, data.ApprovedDTimeUTC, data.Remark } });
     }
 
     [HttpDelete("contracts/{id:int}/checkers/{checkerId:int}")]
@@ -1545,6 +1560,7 @@ public class ContractReq
 }
 
 public class OtpReq { public string? Code { get; set; } }
+public class CheckerAcceptReq { public string? Remark { get; set; } }
 public class RemarkReq { public string? Remark { get; set; } }
 public class ZaloUpdateReq { public string? ZaloUserID { get; set; } }
 public class IdListReq { public List<int>? Ids { get; set; } }

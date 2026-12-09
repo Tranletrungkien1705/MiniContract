@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Models;
+using MiniContract.Services;
 
 namespace MiniContract.Data;
 
@@ -1006,11 +1007,7 @@ public static class Seeder
 
         if (!await db.SysUsers.AnyAsync())
         {
-            static string HashSeedPwd(string raw)
-            {
-                var bytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("mc:" + raw));
-                return Convert.ToHexString(bytes);
-            }
+            static string HashSeedPwd(string raw) => ContractActorAuth.HashPassword(raw);
 
             db.SysUsers.AddRange(
                 new SysUser
@@ -1124,18 +1121,7 @@ public static class Seeder
                     CreateBy = "seed"
                 });
             }
-            else
-            {
-                existingUser.UserName = string.IsNullOrWhiteSpace(existingUser.UserName) ? fullName : existingUser.UserName;
-                existingUser.EMail = string.IsNullOrWhiteSpace(existingUser.EMail) ? email : existingUser.EMail;
-                existingUser.UserType = "Admin";
-                existingUser.FlagSysAdmin = true;
-                existingUser.FlagNNTAdmin = true;
-                existingUser.FlagActive = true;
-                existingUser.UserPasswordHash = GlobalAdminMcHash;
-                existingUser.LUBy = "seed";
-                existingUser.UpdatedAt = DateTime.UtcNow;
-            }
+            // Không ghi đè mật khẩu admin đã tồn tại mỗi lần khởi động lại hệ thống.
         }
         await db.SaveChangesAsync();
     }

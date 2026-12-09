@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Models;
 using MiniContract.Services;
@@ -14,6 +15,7 @@ namespace MiniContract.Controllers;
 /// Đảm bảo trả đủ cột ở GET projection và hỗ trợ partial PUT/PATCH không wipe trường.
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBController(ITurboBService svc) : ControllerBase

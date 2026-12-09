@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Models;
 using MiniContract.Services;
@@ -11,6 +12,7 @@ namespace MiniContract.Controllers;
 /// - Sys_Access/ShowDetailData, Sys_Group/GetSysUser, Map_UserInNotifyType
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 [Produces("application/json")]
 public class ApiV1TurboBWave2Controller(ITurboBWave2Service svc) : ControllerBase

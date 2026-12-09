@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Models;
 using MiniContract.Services;
@@ -8,6 +9,7 @@ namespace MiniContract.Controllers;
 /// API xuất báo cáo Hợp đồng điện tử ra Excel (.xlsx) và PDF (.pdf).
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1/export")]
 public sealed class ApiV1ExportController(IContractExportService exportSvc) : ControllerBase
 {

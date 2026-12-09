@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
@@ -460,6 +461,7 @@ public interface IContractService
     Task<ContractModalDataVm> GetModalDataAsync(int? contractId);
     Task<(bool ok, string msg, List<ContractUserAccess> users)> SaveUserInContractAsync(int contractId, List<UserInContractInput> users);
     Task<(bool ok, string msg, ContractChecker? checker)> AddOrUpdateCheckerAsync(int contractId, CheckerInput input);
+    Task<(bool ok, string msg, ContractChecker? checker)> AcceptCheckerAsync(int contractId, int checkerId, string? actor = null, string? remark = null);
     Task<(bool ok, string msg)> RemoveCheckerAsync(int contractId, int checkerId);
     Task<(bool ok, string msg, ContractElement? element)> UpdateAttributeElementAsync(int contractId, ContractAttrEditInput input);
     Task<(bool ok, string msg)> FinishContractAsync(int contractId, FinishContractInput input);
@@ -876,13 +878,15 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     public async Task<(bool ok, string msg, int count)> CancelMultiAsync(List<int> ids)
     {
         if (ids == null || ids.Count == 0) return (false, "Chưa chọn hợp đồng nào.", 0);
-        var items = await db.Contracts.Where(c => ids.Contains(c.Id)).ToListAsync();
+        var items = await db.Contracts.Include(c => c.Parties).Where(c => ids.Contains(c.Id)).ToListAsync();
         int count = 0;
         foreach (var c in items)
         {
             if (c.Status is ContractStatus.Completed or ContractStatus.Cancelled) continue;
             c.Status = ContractStatus.Cancelled;
             c.CancelAt = DateTime.Now;
+            foreach (var p in c.Parties.Where(x => !x.HasSigned))
+                p.ContractPartyStatus = "CANCELED";
             count++;
         }
         if (count == 0) return (false, "Không có hợp đồng hợp lệ để hủy (đã hoàn tất hoặc đã hủy).", 0);
@@ -944,7 +948,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             p.ValExchange = Math.Round(p.ValContract * (c.CurrencyRate <= 0 ? 1m : c.CurrencyRate), 2);
             p.ValRemain = p.ValContract - p.ValPaymented;
             if (string.IsNullOrWhiteSpace(p.ContractPartyStatus)) p.ContractPartyStatus = "PENDING";
-            if (string.IsNullOrWhiteSpace(p.UserToken)) p.UserToken = $"TK-{Guid.NewGuid():N}"[..14];
+            if (string.IsNullOrWhiteSpace(p.UserToken)) p.UserToken = GenerateSecureUserToken();
             p.UserSignStatus = "NONE";
             c.Parties.Add(p);
         }
@@ -952,16 +956,53 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             el.ElementSignStatus = NormalizeElementStatus(el.ElementSignStatus);
 
         c.FlagElement = c.Elements.Count > 0;
+
+        // Trừ hạn mức hợp đồng (QuotaUsed / QuotaRemain) nếu đơn vị có cấu hình hạn mức hoạt động
+        var activeProvision = await db.NetworkTenantProvisions
+            .Where(x => x.FlagActive && x.QuotaIssued > 0)
+            .OrderByDescending(x => x.Id)
+            .FirstOrDefaultAsync();
+        if (activeProvision != null)
+        {
+            if (activeProvision.QuotaRemain <= 0)
+                throw new InvalidOperationException("Đơn vị đã hết hạn mức số lượng hợp đồng được cấp.");
+            activeProvision.QuotaUsed += 1;
+            activeProvision.QuotaRemain = Math.Max(0, activeProvision.QuotaIssued - activeProvision.QuotaUsed);
+            activeProvision.UpdatedAt = DateTime.UtcNow;
+        }
+
+        var activeLicense = await db.InvoiceLicenses
+            .Where(x => x.FlagActive && x.TotalQty > 0)
+            .OrderByDescending(x => x.Id)
+            .FirstOrDefaultAsync();
+        if (activeLicense != null && activeLicense.QtyRemain > 0)
+        {
+            activeLicense.TotalQtyUsed += 1;
+            activeLicense.QtyRemain = Math.Max(0, activeLicense.TotalQty - activeLicense.TotalQtyUsed);
+            activeLicense.LogLUDTimeUTC = DateTime.UtcNow;
+        }
+
         db.Contracts.Add(c);
         await db.SaveChangesAsync();
         return c.Id;
     }
+
+    private static string GenerateSecureUserToken()
+        => "TK-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
     public async Task SendAsync(int id)
     {
         var c = await db.Contracts.Include(x => x.Parties).FirstOrDefaultAsync(x => x.Id == id) ?? throw new KeyNotFoundException();
         if (c.Status != ContractStatus.Draft) throw new InvalidOperationException("Chỉ gửi ký hợp đồng ở trạng thái Nháp.");
         if (c.Parties.Count == 0) throw new InvalidOperationException("Hợp đồng chưa có bên tham gia.");
+
+        // Kiểm tra điều kiện người kiểm tra (CheckerAccept) trước khi gửi ký
+        var pendingCheckers = await db.ContractCheckers
+            .Where(x => x.ContractId == c.Id && x.FlagActive && x.FlagChecker && !x.FlagCheck)
+            .OrderBy(x => x.Idx)
+            .ToListAsync();
+        if (pendingCheckers.Count > 0)
+            throw new InvalidOperationException($"Hợp đồng chưa được người kiểm tra xác nhận ({pendingCheckers[0].UserName}). Vui lòng hoàn tất bước kiểm tra trước khi gửi ký.");
 
         var chErr = ValidatePartyChannels(c.Parties, c.ChannelTypeContract, c.ChannelTypeOTP, requireEmail: false);
         if (chErr != null) throw new InvalidOperationException(chErr);
@@ -976,7 +1017,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         bool firstPendingAssigned = false;
         foreach (var p in ordered)
         {
-            if (string.IsNullOrWhiteSpace(p.UserToken)) p.UserToken = $"TK-{c.Id}-{p.Id}";
+            if (string.IsNullOrWhiteSpace(p.UserToken)) p.UserToken = GenerateSecureUserToken();
             if (!p.HasSigned)
             {
                 p.ContractPartyStatus = "ONPROCESS";
@@ -2371,6 +2412,37 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         return (true, $"Đã thêm bước {(isChecker ? "Kiểm tra" : "Ký hợp đồng")} cho {entity.UserName}.", entity);
     }
 
+    public async Task<(bool ok, string msg, ContractChecker? checker)> AcceptCheckerAsync(int contractId, int checkerId, string? actor = null, string? remark = null)
+    {
+        var c = await db.Contracts.FirstOrDefaultAsync(x => x.Id == contractId);
+        if (c == null) return (false, "Không tìm thấy hợp đồng.", null);
+        if (c.Status == ContractStatus.Cancelled)
+            return (false, "Không thể xác nhận kiểm tra cho hợp đồng đã hủy.", null);
+
+        var checkers = await db.ContractCheckers
+            .Where(x => x.ContractId == contractId && x.FlagActive)
+            .OrderBy(x => x.Idx)
+            .ToListAsync();
+        var item = checkers.FirstOrDefault(x => x.Id == checkerId);
+        if (item == null) return (false, "Không tìm thấy bước kiểm tra.", null);
+        if (item.FlagCheck) return (false, $"Người kiểm tra {item.UserName} đã xác nhận trước đó.", item);
+
+        if (item.FlagSeq)
+        {
+            var prevUnchecked = checkers.FirstOrDefault(x => x.FlagChecker && x.Idx < item.Idx && !x.FlagCheck);
+            if (prevUnchecked != null)
+                return (false, $"Chưa đến lượt kiểm tra: '{prevUnchecked.UserName}' phải xác nhận trước.", item);
+        }
+
+        var now = DateTime.UtcNow;
+        item.FlagCheck = true;
+        item.CheckDTimeUTC = now;
+        item.ApprovedDTimeUTC = now;
+        if (!string.IsNullOrWhiteSpace(remark)) item.Remark = remark.Trim();
+        await db.SaveChangesAsync();
+        return (true, $"Người kiểm tra {item.UserName} đã xác nhận hợp đồng {c.DisplayNo}.", item);
+    }
+
     public async Task<(bool ok, string msg)> RemoveCheckerAsync(int contractId, int checkerId)
     {
         var item = await db.ContractCheckers.FirstOrDefaultAsync(x => x.Id == checkerId && x.ContractId == contractId);
@@ -2384,6 +2456,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     {
         var c = await GetAsync(contractId);
         if (c == null) return (false, "Không tìm thấy hợp đồng.", null);
+        if (c.Status != ContractStatus.Draft || c.EffStatus == EffStatus.Finished)
+            return (false, "Không thể sửa tham số khi hợp đồng đã gửi ký, đã ký hoặc đã hoàn tất.", null);
         if (string.IsNullOrWhiteSpace(input.AttributeContractCode) || string.IsNullOrWhiteSpace(input.AttributeName))
             return (false, "Mã tham số và Tên tham số không được trống.", null);
 
@@ -2424,8 +2498,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         if (c == null) return (false, "Không tìm thấy hợp đồng.");
         if (c.Status == ContractStatus.Cancelled)
             return (false, "Không thể kết thúc hợp đồng đã hủy.");
-        if (c.Status == ContractStatus.Draft)
-            return (false, "Hợp đồng đang ở Bản nháp, không thể kết thúc hợp đồng.");
+        if (c.Status != ContractStatus.Completed)
+            return (false, "Chỉ có thể kết thúc hợp đồng đã hoàn tất ký đầy đủ các bên.");
         if (!input.FinishedAt.HasValue)
             return (false, "Ngày kết thúc (FinishedDTimeUTC) không được trống.");
         if (string.IsNullOrWhiteSpace(input.ContractFinishReasonCode))
@@ -2663,7 +2737,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
         var normSignType = string.IsNullOrWhiteSpace(signType) ? (c.SignType ?? "USBTOKEN") : signType.Trim().ToUpperInvariant();
         var normElType = string.IsNullOrWhiteSpace(elementType) ? (method == SignMethod.Otp ? "ELECTRONIC" : "DIGITAL") : elementType.Trim().ToUpperInvariant();
-        var serial = string.IsNullOrWhiteSpace(serialNumberCA) ? $"SN-{c.Id:D4}-{p!.Id:D4}-{DateTime.UtcNow:HHmmss}" : serialNumberCA.Trim();
+        var certInfo = signer.GetCertificateInfo();
+        var serial = string.IsNullOrWhiteSpace(serialNumberCA) ? certInfo.SerialNumber : serialNumberCA.Trim();
         var now = DateTime.Now;
 
         // Biz LIVE QContract.1.cs:5057-5087: chỉ đánh CONFIRMED cho ô ký được chọn; chỉ MarkSigned khi còn 0 ô ký pending
@@ -2709,10 +2784,10 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             PageIdx = pageIdx,
             SigningReason = signingReason,
             SerialNumberCA = serial,
-            CertIssuer = method == SignMethod.DigitalCertificate ? "CN=MiniContract Demo CA" : "OTP-Gateway",
+            CertIssuer = method == SignMethod.DigitalCertificate ? certInfo.Issuer : "OTP-Gateway",
             CertTaxCode = p.TaxCode,
-            CertNotBefore = now.Date.AddYears(-1),
-            CertNotAfter = now.Date.AddYears(2),
+            CertNotBefore = certInfo.NotBefore,
+            CertNotAfter = certInfo.NotAfter,
             SignType = normSignType,
             SignFrom = "WEB",
             BatchGuid = batchGuid
@@ -2756,6 +2831,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     {
         var c = await db.Contracts.Include(x => x.Parties).FirstOrDefaultAsync(x => x.Id == contractId);
         if (c == null) return (null, null, "Không tìm thấy hợp đồng.");
+        if (c.EffStatus == EffStatus.Finished)
+            return (null, null, "Hợp đồng đã kết thúc hiệu lực, không thể ký.");
         if (c.Status is not (ContractStatus.Sent or ContractStatus.PartiallySigned))
             return (null, null, "Hợp đồng chưa được gửi ký hoặc đã kết thúc.");
         var p = c.Parties.FirstOrDefault(x => x.Id == partyId);
@@ -3062,7 +3139,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
             foreach (var p in c.Parties.OrderBy(x => x.SignOrder))
             {
-                var tok = string.IsNullOrWhiteSpace(p.UserToken) ? $"TK-{c.Id}-{p.Id}" : p.UserToken;
+                var tok = string.IsNullOrWhiteSpace(p.UserToken) ? GenerateSecureUserToken() : p.UserToken;
                 foreach (var ch in channels)
                 {
                     bool exists = items.Any(i =>
@@ -3431,8 +3508,12 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     {
         var c = await db.Contracts.Include(x => x.Parties).FirstOrDefaultAsync(x => x.Id == contractId);
         if (c == null) return (false, "Không tìm thấy hợp đồng (ErridQContract.Contract_Contract_Get).", null);
+        if (c.Status != ContractStatus.Draft || c.EffStatus == EffStatus.Finished)
+            return (false, "Không thể sửa thông tin bên ký khi hợp đồng đã gửi ký, đã ký hoặc đã hoàn tất.", null);
         var p = c.Parties.FirstOrDefault(x => x.Id == partyId);
         if (p == null) return (false, "Không tìm thấy bên tham gia (ErridQContract.Contract_ContractUser_CheckDB_ContractUserNotFound).", null);
+        if (p.HasSigned)
+            return (false, "Không thể sửa thông tin của bên đã ký hợp đồng.", null);
 
         if (patch.AccessKey != null)
         {
@@ -4009,7 +4090,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
                 foreach (var p in targetList)
                 {
-                    if (string.IsNullOrWhiteSpace(p.UserToken)) p.UserToken = $"TK-{c.Id}-{p.Id}";
+                    if (string.IsNullOrWhiteSpace(p.UserToken)) p.UserToken = GenerateSecureUserToken();
                     if (c.FlagSysGenAccessKey && string.IsNullOrWhiteSpace(p.AccessKey))
                         p.AccessKey = $"AK{Random.Shared.Next(100000, 999999)}";
 

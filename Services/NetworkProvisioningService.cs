@@ -325,20 +325,29 @@ public sealed class NetworkProvisioningService(AppDbContext db) : INetworkProvis
     public async Task<(bool ok, string msg, NetworkTenantProvision? data)> ProvisionFullAsync(int id, string actor)
     {
         var item = await db.NetworkTenantProvisions.FirstOrDefaultAsync(x => x.Id == id);
-        if (item == null) return (false, $"Không tìm thấy Tenant Network #{id}.", null);
+        if (item == null) return (false, $"Không tìm thấy đơn vị thuê bao mạng #{id}.", null);
 
-        var now = DateTime.UtcNow;
+        // Không bật trạng thái Hoạt động ngay từ đầu; chỉ kích hoạt ở bước cuối B11 sau khi hoàn tất cấp phát.
+        item.FlagActive = false;
+        item.ProvisionStatus = "PROVISIONING";
+        item.UpdatedAt = DateTime.UtcNow;
+        item.QuotaRemain = Math.Max(0, item.QuotaIssued - item.QuotaUsed);
+
+        var t1 = DateTime.UtcNow;
+        await SyncLicenseAndBranchAsync(item, actor);
+        var t2 = DateTime.UtcNow;
+        await EnsureTemplateSeqSyncAsync(item, actor);
+        var t3 = DateTime.UtcNow;
+        await EnsureRbacBootstrapAsync(item, actor);
+        var t4 = DateTime.UtcNow;
+
+        // Bước cuối B11: chỉ đặt trạng thái Hoạt động sau khi toàn bộ bước khởi tạo & đồng bộ hoàn tất
         item.FlagTemplatesSynced = true;
         item.FlagRBACBootstrapped = true;
         item.FlagActive = true;
         item.ProvisionStatus = "ACTIVE";
-        item.ProvisionedAt ??= now;
-        item.UpdatedAt = now;
-        item.QuotaRemain = Math.Max(0, item.QuotaIssued - item.QuotaUsed);
-
-        await SyncLicenseAndBranchAsync(item, actor);
-        await EnsureTemplateSeqSyncAsync(item, actor);
-        await EnsureRbacBootstrapAsync(item, actor);
+        item.ProvisionedAt ??= t4;
+        item.UpdatedAt = t4;
 
         db.NetworkProvisionEvents.AddRange(
             new NetworkProvisionEvent
@@ -346,12 +355,12 @@ public sealed class NetworkProvisioningService(AppDbContext db) : INetworkProvis
                 NetworkProvisionId = item.Id,
                 NetworkID = item.NetworkID,
                 StepCode = "STEP-01-TENANT",
-                StepName = "Khởi tạo không gian Tenant & Chi nhánh Mst_NNT",
+                StepName = "Khởi tạo không gian Đơn vị & Chi nhánh Mst_NNT",
                 ControllerScope = "MstNNTController, MasterServerController, OSInosController",
                 Status = "COMPLETED",
                 Detail = $"Đồng bộ chi nhánh MST={item.MST}, DB={item.DBName}, Endpoint={item.WSUrlAddr}",
                 Actor = actor,
-                ExecutedAtUtc = now
+                ExecutedAtUtc = t1
             },
             new NetworkProvisionEvent
             {
@@ -363,7 +372,7 @@ public sealed class NetworkProvisioningService(AppDbContext db) : INetworkProvis
                 Status = "COMPLETED",
                 Detail = $"Gói {item.PackageCode}: Tổng={item.QuotaTotal:N0}, Còn lại={item.QuotaRemain:N0}",
                 Actor = actor,
-                ExecutedAtUtc = now.AddSeconds(1)
+                ExecutedAtUtc = t2
             },
             new NetworkProvisionEvent
             {
@@ -375,23 +384,23 @@ public sealed class NetworkProvisioningService(AppDbContext db) : INetworkProvis
                 Status = "COMPLETED",
                 Detail = $"Gói mẫu {item.TemplateBundleCode} · Tiền tố {item.SeqPrefix} ({item.SeqLength} ký tự)",
                 Actor = actor,
-                ExecutedAtUtc = now.AddSeconds(2)
+                ExecutedAtUtc = t3
             },
             new NetworkProvisionEvent
             {
                 NetworkProvisionId = item.Id,
                 NetworkID = item.NetworkID,
-                StepCode = "STEP-04-WORKFLOW",
-                StepName = "Bootstrap Luồng ký số & Phân quyền RBAC",
+                StepCode = "STEP-11-ACTIVATE",
+                StepName = "Kích hoạt Phân quyền RBAC & Trạng thái Hoạt động (B11)",
                 ControllerScope = "SysGroupController, SysUserController, SysAccessController, EmailController",
                 Status = "COMPLETED",
-                Detail = $"Luồng {item.SigningMode} · CKS {item.DefaultSignType} · Kênh {item.ChannelContract}/{item.ChannelOTP}",
+                Detail = $"Luồng {item.SigningMode} · CKS {item.DefaultSignType} · Kênh {item.ChannelContract}/{item.ChannelOTP} · Đã bật Hoạt động ở bước B11",
                 Actor = actor,
-                ExecutedAtUtc = now.AddSeconds(3)
+                ExecutedAtUtc = t4
             });
 
         await db.SaveChangesAsync();
-        return (true, $"Đã cấp phát hoàn chỉnh Tenant {item.NetworkID} ({item.TenantName})!", item);
+        return (true, $"Đã cấp phát hoàn chỉnh đơn vị {item.NetworkID} ({item.TenantName})!", item);
     }
 
     public async Task<(bool ok, string msg, NetworkTenantProvision? data)> AllocateQuotaAsync(int id, NetworkQuotaInput input, string actor)

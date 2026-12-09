@@ -81,8 +81,8 @@ function buildProcessTiers() {
         title: 'Tầng 1 · Soạn thảo & Mẫu Hợp đồng',
         items: [
           { to: '/', label: 'Tổng quan điều hành', icon: 'dashboard', end: true },
-          { to: '/service-templates', label: 'Mẫu HĐ Dịch vụ & Import', icon: 'layers' },
-          { to: '/temp-contracts', label: 'Mẫu hợp đồng (Temp)', icon: 'fileCheck' },
+          { to: '/service-templates', label: 'Mẫu HĐ Dịch vụ & Nhập khẩu', icon: 'layers' },
+          { to: '/temp-contracts', label: 'Mẫu hợp đồng chuẩn', icon: 'fileCheck' },
           { to: '/pdf-templates', label: 'Mẫu PDF & Ô ký', icon: 'wrench' },
           { to: '/contracts', label: 'Quản lý Hợp đồng', icon: 'order', end: true },
           { to: '/contracts/create-multi', label: 'Tạo HĐ hàng loạt', icon: 'layers' },
@@ -92,11 +92,11 @@ function buildProcessTiers() {
         key: 'tier2',
         tierNo: 2,
         phase: 'approve',
-        title: 'Tầng 2 · Trình duyệt & Xác thực eKYC',
+        title: 'Tầng 2 · Trình duyệt & Xác thực định danh',
         items: [
           { to: '/governance?tab=workflow', label: 'Ma trận Duyệt & Ký đa bên', icon: 'shield' },
           { to: '/contract-parties', label: 'Các bên ký kết', icon: 'users' },
-          { to: '/esign-portal?tab=otp', label: 'Xác thực eKYC / OTP & QR', icon: 'qr' },
+          { to: '/esign-portal?tab=otp', label: 'Xác thực OTP & Mã QR', icon: 'qr' },
           { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
           { to: '/products', label: 'Hàng hóa & Định mức', icon: 'warehouse' },
         ],
@@ -105,26 +105,26 @@ function buildProcessTiers() {
         key: 'tier3',
         tierNo: 3,
         phase: 'process',
-        title: 'Tầng 3 · Ký số PAdES/CeCA & Gia hạn',
+        title: 'Tầng 3 · Ký số điện tử & Gia hạn',
         items: [
-          { to: '/contracts/sign-multi', label: 'Ký số PAdES & Gửi nhiều HĐ', icon: 'signature' },
-          { to: '/esign-portal?tab=portal', label: 'Cổng Ký Đối tác & CeCA', icon: 'qr' },
-          { to: '/esign-workbench?tab=processing', label: 'Kiểm thử & Tiến trình Ký số', icon: 'activity' },
-          { to: '/governance?tab=renewals', label: 'Thanh toán & Gia hạn 30/60/90d', icon: 'finance' },
+          { to: '/contracts/sign-multi', label: 'Ký số & Gửi nhiều HĐ', icon: 'signature' },
+          { to: '/esign-portal?tab=portal', label: 'Cổng ký đối tác trực tuyến', icon: 'qr' },
+          { to: '/esign-workbench?tab=processing', label: 'Kiểm thử & Tiến trình ký số', icon: 'activity' },
+          { to: '/governance?tab=renewals', label: 'Thanh toán & Gia hạn 30/60/90 ngày', icon: 'finance' },
         ],
       },
       {
         key: 'tier4',
         tierNo: 4,
         phase: 'done',
-        title: 'Tầng 4 · Lưu trữ, SLA, BI & Master',
+        title: 'Tầng 4 · Lưu trữ, Báo cáo & Danh mục',
         items: [
           { to: '/document-vault', label: 'Kho lưu trữ tài liệu số', icon: 'folder' },
-          { to: '/reports', label: `Trung tâm ${REPORTS_CATALOG.length} Báo cáo SLA & BI`, icon: 'chart', count: REPORTS_CATALOG.length },
-          { to: '/screens-1-1', label: `Tất cả Màn hình SPA (${SCREENS_110.length})`, icon: 'activity', count: SCREENS_110.length },
+          { to: '/reports', label: `Trung tâm ${REPORTS_CATALOG.length} Báo cáo quản trị`, icon: 'chart', count: REPORTS_CATALOG.length },
+          { to: '/screens-1-1', label: `Tất cả màn hình nghiệp vụ (${SCREENS_110.length})`, icon: 'activity', count: SCREENS_110.length },
           { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
-          { to: '/network-provisioning', label: 'Cấp phát Tenant Network', icon: 'layers' },
-          { to: '/system-ops', label: 'Phân quyền · Kênh · License', icon: 'settings' },
+          { to: '/network-provisioning', label: 'Cấp phát mạng đơn vị', icon: 'layers' },
+          { to: '/system-ops', label: 'Phân quyền · Kênh gửi · Hạn mức', icon: 'settings' },
           { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
         ],
         masterItems,
@@ -395,7 +395,7 @@ function Shell() {
     return (
       <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 24 }}>
         <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'center', marginBottom: 0 }}>
-          <h2 className="card-title" style={{ marginBottom: 8 }}>QContract Pro</h2>
+          <h2 className="card-title" style={{ marginBottom: 8 }}>Hợp đồng Điện tử VinaCore</h2>
           <div className="muted" style={{ marginBottom: 6 }}>Đăng nhập MiniSSO không hoàn tất: {ssoError}</div>
           <div className="muted" style={{ marginBottom: 16 }}>Vui lòng đăng nhập tập trung để tiếp tục.</div>
           <div className="row" style={{ justifyContent: 'center' }}>
@@ -429,10 +429,10 @@ function Shell() {
           ☰
         </button>
         <NavLink to="/" className="mc-brand" onClick={() => { setActiveTabKey('overview'); setMobileNavOpen(false) }}>
-          <div className="mc-brand-mark">QC</div>
+          <div className="mc-brand-mark">HD</div>
           <div>
-            <div className="mc-brand-name">QContract Pro</div>
-            <div className="mc-brand-sub">Hợp đồng ĐT</div>
+            <div className="mc-brand-name">Hợp đồng Điện tử</div>
+            <div className="mc-brand-sub">VinaCore</div>
           </div>
         </NavLink>
 

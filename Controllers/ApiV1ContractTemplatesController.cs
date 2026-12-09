@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniContract.Services;
 
@@ -7,6 +8,7 @@ namespace MiniContract.Controllers;
 /// API Thư viện Mẫu Hợp đồng Dịch vụ Điện tử (.pdf / .docx) &amp; Import Các bên ký từ Excel (.xlsx).
 /// </summary>
 [ApiController]
+[Authorize]
 [Route("api/v1/contract-templates")]
 public sealed class ApiV1ContractTemplatesController(IContractTemplateService svc) : ControllerBase
 {

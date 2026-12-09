@@ -111,7 +111,16 @@ public class Wave1AndWave2Tests
             });
             Assert.True(ok3, msg3);
 
-            // Hoàn tất phụ lục này rồi thử tạo phụ lục lồng phụ lục → PHẢI bị chặn
+            // Hoàn tất bước người kiểm tra (CheckerAccept) trước khi gửi ký, sau đó hoàn tất phụ lục rồi thử tạo phụ lục lồng phụ lục → PHẢI bị chặn
+            var pendingCheckers = await db.ContractCheckers
+                .Where(x => x.ContractId == draft.Id && x.FlagActive && x.FlagChecker && !x.FlagCheck)
+                .OrderBy(x => x.Idx)
+                .ToListAsync();
+            foreach (var ch in pendingCheckers)
+            {
+                var acc = await svc.AcceptCheckerAsync(draft.Id, ch.Id, ch.UserCode);
+                Assert.True(acc.ok, acc.msg);
+            }
             await svc.SendAsync(draft.Id);
             var pl = await svc.GetAsync(draft.Id);
             foreach (var p in pl!.Parties) await svc.SignCksAsync(pl.Id, p.Id);
@@ -506,7 +515,23 @@ public class Wave1AndWave2Tests
             Assert.True(rsOk.ok);
             Assert.Single(rsOk.created);
 
-            // 5. FinishContract — guard thiếu file biên bản & thành công khi đủ dữ liệu
+            // 5. FinishContract — chặn kết thúc khi chưa ký xong, guard thiếu file biên bản & thành công sau khi ký đầy đủ
+            var (finUnsigned, _) = await svc.FinishContractAsync(sentContract.Id, new FinishContractInput
+            {
+                FinishedAt = DateTime.Today,
+                ContractFinishReasonCode = "F01",
+                ContractFinishReasonFilePath = "/docs/BBTL-01.pdf"
+            });
+            Assert.False(finUnsigned);
+
+            // Hoàn tất ký các bên trước khi kết thúc hợp đồng
+            var fullSent = await svc.GetAsync(sentContract.Id);
+            foreach (var p in fullSent!.Parties.Where(x => !x.HasSigned))
+            {
+                var (sOk, sMsg) = await svc.SignCksAsync(sentContract.Id, p.Id);
+                Assert.True(sOk, sMsg);
+            }
+
             var (finBad, _) = await svc.FinishContractAsync(sentContract.Id, new FinishContractInput
             {
                 FinishedAt = DateTime.Today,
