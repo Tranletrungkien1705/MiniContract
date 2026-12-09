@@ -164,9 +164,18 @@ export default function OrgAndUsersPage() {
                 <option value="USBTOKEN">USBTOKEN</option><option value="SERVER">SERVER</option><option value="REMOTE">REMOTE</option>
               </select>
             </div>
-            <div><label>Serial CA</label><input value={signModal.caNumber} onChange={e => setSignModal(p => ({ ...p, caNumber: e.target.value }))} /></div>
-            <div><label>Tổ chức cấp CA</label><input value={signModal.caOrg} onChange={e => setSignModal(p => ({ ...p, caOrg: e.target.value }))} /></div>
-            <div><label>Remote Agreement UUID</label><input value={signModal.remoteSignAgreementUUID || ''} onChange={e => setSignModal(p => ({ ...p, remoteSignAgreementUUID: e.target.value }))} /></div>
+            <div><label>{signModal.signType === 'USBTOKEN' ? 'Số serial chứng thư số *' : 'Số serial chứng thư số'}</label><input required={signModal.signType === 'USBTOKEN'} value={signModal.caNumber || ''} onChange={e => setSignModal(p => ({ ...p, caNumber: e.target.value }))} /></div>
+            <div><label>Tổ chức cấp CA</label><input value={signModal.caOrg || ''} onChange={e => setSignModal(p => ({ ...p, caOrg: e.target.value }))} /></div>
+            {signModal.signType === 'SERVER' && (
+              <>
+                <div><label>Đường dẫn file chứng thư PFX *</label><input required value={signModal.serverSignFilePath || ''} onChange={e => setSignModal(p => ({ ...p, serverSignFilePath: e.target.value }))} /></div>
+                <div><label>Mật khẩu chứng thư *</label><input required type="password" autoComplete="new-password" value={signModal.serverSignPassword || ''} onChange={e => setSignModal(p => ({ ...p, serverSignPassword: e.target.value }))} /></div>
+              </>
+            )}
+            {signModal.signType === 'REMOTE' && (
+              <div><label>Mã nhà cung cấp ký từ xa * (VD: EFY / VNPT / VIETTEL)</label><input required placeholder="EFY / VNPT / VIETTEL" value={signModal.supplierCode || ''} onChange={e => setSignModal(p => ({ ...p, supplierCode: e.target.value }))} /></div>
+            )}
+            <div><label>{signModal.signType === 'REMOTE' ? 'Remote Agreement UUID *' : 'Remote Agreement UUID'}</label><input required={signModal.signType === 'REMOTE'} value={signModal.remoteSignAgreementUUID || ''} onChange={e => setSignModal(p => ({ ...p, remoteSignAgreementUUID: e.target.value }))} /></div>
           </form>
         </Modal>
       )}

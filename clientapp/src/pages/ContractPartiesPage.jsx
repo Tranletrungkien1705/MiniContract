@@ -153,7 +153,7 @@ export default function ContractPartiesPage() {
         <Modal title={editModal.id ? 'Cập nhật Bên tham gia' : 'Thêm Bên tham gia'} onClose={() => setEditModal(null)}
           footer={<><button type="button" className="btn gray" onClick={() => setEditModal(null)}>Hủy</button><button type="submit" form="party-form" className="btn">Lưu</button></>}>
           <form id="party-form" onSubmit={saveParty} className="form-grid">
-            <PickerField label="Mã Hợp đồng *" type="contract" value={editModal.contractCode || ''} required
+            <PickerField label="Mã Hợp đồng" type="contract" value={editModal.contractCode || ''} required
               onChange={v => setEditModal(p => ({ ...p, contractCode: v }))}
               onPickRow={c => setEditModal(p => ({ ...p, contractCode: c.code }))} />
             <PickerField label="Chọn Khách hàng" type="customer" value={editModal.customerCode || ''}
