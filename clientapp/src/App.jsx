@@ -6,7 +6,6 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { api } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
@@ -162,7 +161,10 @@ function Shell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
-  const [openTiers, setOpenTiers] = useState({ tier1: true, tier2: true, tier3: true, tier4: true })
+  const [openGroups, setOpenGroups] = useState(() => {
+    const k = resolveCanonicalTabKey(loc.pathname, loc.search, tiers)
+    return { [k === 'overview' ? 'tier1' : k]: true }
+  })
   const [masterOpen, setMasterOpen] = useState(() => loc.pathname.startsWith('/catalog/'))
   const [cmdOpen, setCmdOpen] = useState(false)
   const [operator, setOperator] = useState(() => {
@@ -172,16 +174,11 @@ function Shell() {
     } catch {}
     return { userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false }
   })
-  const [ssoSession, setSsoSession] = useState({ authenticated: false, loading: true, ssoLoginUrl: '/api/auth/sso/login', authority: 'https://minisso.onrender.com' })
+  const [ssoSession, setSsoSession] = useState({ authenticated: false, loading: true, checked: false, ssoLoginUrl: '/api/auth/sso/login', authority: 'https://minisso.onrender.com' })
+  const [ssoError, setSsoError] = useState(() => new URLSearchParams(window.location.search).get('sso_error') || '')
   const [ssoBanner, setSsoBanner] = useState(null)
-  const [loginModal, setLoginModal] = useState(false)
   const [sessionModal, setSessionModal] = useState(false)
   const [consentModal, setConsentModal] = useState(false)
-  const [sysUsers, setSysUsers] = useState([])
-  const [loginCode, setLoginCode] = useState('kinhdoanh@htc.vn')
-  const [loginPwd, setLoginPwd] = useState('User@123')
-  const [loginBusy, setLoginBusy] = useState(false)
-  const [loginMsg, setLoginMsg] = useState(null)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportErr, setExportErr] = useState(null)
   const [consentEmail, setConsentEmail] = useState('')
@@ -191,15 +188,16 @@ function Shell() {
   const [consentBusy, setConsentBusy] = useState(false)
   const [consentMsg, setConsentMsg] = useState(null)
 
-  const returnTarget = `#${loc.pathname}${loc.search}`
-  const ssoLoginHref = `${ssoSession?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(returnTarget)}`
+  const startSsoLogin = () => {
+    window.location.assign(`${ssoSession?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+  }
   const ssoAuthority = (ssoSession?.authority || 'https://minisso.onrender.com').replace(/\/$/, '')
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search)
     const ssoErr = sp.get('sso_error')
     if (ssoErr) {
-      setSsoBanner({ ok: false, text: `Đăng nhập MiniSSO không hoàn tất: ${ssoErr}` })
+      setSsoError(ssoErr)
       sp.delete('sso_error')
       const qs = sp.toString()
       window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`)
@@ -207,8 +205,11 @@ function Shell() {
     fetch('/api/auth/session', { credentials: 'include' })
       .then(r => (r.ok ? r.json() : null))
       .then(s => {
-        if (!s) return
-        setSsoSession({ ...s, loading: false })
+        if (!s) {
+          setSsoSession(p => ({ ...p, loading: false, checked: true }))
+          return
+        }
+        setSsoSession(p => ({ ...p, ...s, loading: false, checked: true }))
         if (s.authenticated) {
           const next = {
             userCode: s.email || s.sub || s.name || 'SSO_USER',
@@ -223,7 +224,7 @@ function Shell() {
           localStorage.setItem('mc_operator', JSON.stringify(next))
         }
       })
-      .catch(() => {})
+      .catch(() => setSsoSession(p => ({ ...p, loading: false, checked: true })))
 
     fetch('/api/v1/auth/me', { credentials: 'include' })
       .then(r => (r.ok ? r.json() : null))
@@ -246,9 +247,18 @@ function Shell() {
 
   useEffect(() => {
     setMobileNavOpen(false)
-    setActiveTabKey(resolveCanonicalTabKey(loc.pathname, loc.search, tiers))
+    setExportErr(null)
+    const key = resolveCanonicalTabKey(loc.pathname, loc.search, tiers)
+    setActiveTabKey(key)
+    const gk = key === 'overview' ? 'tier1' : key
+    setOpenGroups(prev => (prev[gk] ? prev : { ...prev, [gk]: true }))
     if (loc.pathname.startsWith('/catalog/')) setMasterOpen(true)
   }, [loc.pathname, loc.search, tiers])
+
+  useEffect(() => {
+    if (ssoSession.checked && !ssoSession.authenticated && !ssoError) startSsoLogin()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ssoSession.checked, ssoSession.authenticated, ssoError])
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -263,13 +273,6 @@ function Shell() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
-
-  useEffect(() => {
-    if (loginModal) {
-      setLoginMsg(null)
-      api.users({ page: 0, pageSize: 50 }).then(r => setSysUsers(r.items || [])).catch(() => {})
-    }
-  }, [loginModal])
 
   useEffect(() => {
     if (consentModal) {
@@ -321,11 +324,17 @@ function Shell() {
   }
 
   const toggleTier = (tierKey) => {
-    setOpenTiers(prev => ({ ...prev, [tierKey]: !prev[tierKey] }))
+    setOpenGroups(prev => ({ ...prev, [tierKey]: !prev[tierKey] }))
   }
 
+  // Chỉ các màn hình dạng bảng/báo cáo/phiếu đã đăng ký export mới hiển thị nút Xuất; màn hình cấu hình/thiết kế/quy trình thì không.
+  const EXPORT_BLOCKED = ['/pdf-templates', '/system-ops', '/network-provisioning', '/screens-1-1', '/esign-portal', '/esign-workbench', '/surveys', '/governance']
+  const exportBlocked = loc.pathname === '/' || EXPORT_BLOCKED.some(p => loc.pathname.startsWith(p))
+  const excelFn = exportBlocked ? null : (exportConfig?.onExcel || exportConfig?.onExportExcel || null)
+  const pdfFn = exportBlocked ? null : (exportConfig?.onPdf || exportConfig?.onExportPdf || null)
+
   const triggerExport = async (kind) => {
-    const fn = kind === 'pdf' ? exportConfig?.onPdf : exportConfig?.onExcel
+    const fn = kind === 'pdf' ? pdfFn : excelFn
     if (!fn) return
     setExportBusy(true)
     setExportErr(null)
@@ -338,55 +347,17 @@ function Shell() {
     }
   }
 
-  const doSignIn = async (u, customPwd) => {
-    const account = (u?.userCode || loginCode || '').trim()
-    const pwd = (customPwd ?? loginPwd ?? '').trim()
-    if (!account || !pwd) {
-      setLoginMsg({ ok: false, text: 'Vui lòng nhập tài khoản và mật khẩu.' })
-      return
-    }
-    setLoginBusy(true)
-    setLoginMsg(null)
-    try {
-      const res = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ userCode: account, password: pwd, rememberMe: true })
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || `Đăng nhập thất bại (${res.status})`)
-      }
-      const next = {
-        userCode: data.user?.userCode || account,
-        userName: data.user?.userName || account,
-        eMail: data.user?.eMail || '',
-        roles: data.roles || ['Kinh doanh B2B'],
-        authenticated: true
-      }
-      setOperator(next)
-      localStorage.setItem('mc_operator', JSON.stringify(next))
-      setLoginModal(false)
-    } catch (err) {
-      setLoginMsg({ ok: false, text: err.message })
-    } finally {
-      setLoginBusy(false)
-    }
-  }
-
   const doSignOut = async () => {
     await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
-    const ssoRes = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+    const data = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
       .then(r => (r.ok ? r.json() : null))
       .catch(() => null)
     localStorage.removeItem('mc_operator')
     setOperator({ userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false })
     setSsoSession(s => ({ ...s, authenticated: false }))
-    setLoginModal(false)
     setSessionModal(false)
-    if (ssoRes?.ssoLogoutUrl) {
-      window.location.href = ssoRes.ssoLogoutUrl
+    if (data?.ssoLogoutUrl) {
+      window.location.assign(data.ssoLogoutUrl)
     }
   }
 
@@ -412,9 +383,42 @@ function Shell() {
     }
   }
 
+  if (!ssoSession.checked || (!ssoSession.authenticated && !ssoError)) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 24, textAlign: 'center' }}>
+        <div style={{ fontSize: 15, fontWeight: 600 }}>Đang đồng bộ phiên đăng nhập tập trung MiniSSO...</div>
+      </div>
+    )
+  }
+
+  if (!ssoSession.authenticated) {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', padding: 24 }}>
+        <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'center', marginBottom: 0 }}>
+          <h2 className="card-title" style={{ marginBottom: 8 }}>QContract Pro</h2>
+          <div className="muted" style={{ marginBottom: 6 }}>Đăng nhập MiniSSO không hoàn tất: {ssoError}</div>
+          <div className="muted" style={{ marginBottom: 16 }}>Vui lòng đăng nhập tập trung để tiếp tục.</div>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
+            <a className="btn ghost" href="https://minisso.onrender.com/register" target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mc-shell">
       <header className="mc-topbar">
+        <button
+          type="button"
+          className="mc-desktop-toggle"
+          onClick={() => setSidebarCollapsed(v => !v)}
+          title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+          aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+        >
+          {sidebarCollapsed ? '☰' : '⇄'}
+        </button>
         <button
           type="button"
           className="vc-hamburger-btn"
@@ -453,38 +457,18 @@ function Shell() {
             <Icon name="qr" size={14} />
             <span>Cổng KH</span>
           </a>
-          {ssoSession?.authenticated ? (
-            <>
-              <button
-                type="button"
-                className="mc-top-btn"
-                onClick={() => setSessionModal(true)}
-                title="Thông tin phiên MiniSSO"
-              >
-                <Icon name="users" size={14} />
-                <span>{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
-              </button>
-              <button type="button" className="mc-top-btn" onClick={doSignOut} title="Đăng xuất MiniSSO">
-                Đăng xuất
-              </button>
-            </>
-          ) : (
-            <>
-              <a className="mc-top-btn" href={ssoLoginHref} title="Đăng nhập một lần qua MiniSSO (OAuth2/OIDC)">
-                <Icon name="shield" size={14} />
-                <span>Đăng nhập MiniSSO</span>
-              </a>
-              <button
-                type="button"
-                className="mc-top-btn"
-                onClick={() => setLoginModal(true)}
-                title="Đăng nhập / Chuyển đổi tài khoản vận hành"
-              >
-                <Icon name="users" size={14} />
-                <span>{operator.authenticated ? operator.userCode : 'Demo'}</span>
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            className="mc-top-btn"
+            onClick={() => setSessionModal(true)}
+            title="Thông tin phiên MiniSSO"
+          >
+            <Icon name="users" size={14} />
+            <span>{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
+          </button>
+          <button type="button" className="mc-top-btn" onClick={doSignOut} title="Đăng xuất MiniSSO">
+            Đăng xuất
+          </button>
         </div>
       </header>
 
@@ -500,15 +484,6 @@ function Shell() {
           <div className="mc-sidebar-head">
             <span className="mc-sidebar-title">Quy trình 4 Tầng · HĐĐT</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button
-                type="button"
-                className="mc-collapse-btn"
-                onClick={() => setSidebarCollapsed(v => !v)}
-                title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-                aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-              >
-                {sidebarCollapsed ? '›' : '‹'}
-              </button>
               <button
                 type="button"
                 className="vc-sidebar-close"
@@ -536,7 +511,7 @@ function Shell() {
               const showMaster = tier.key === 'tier4' && (masterOpen || Boolean(q) || loc.pathname.startsWith('/catalog/'))
               if (visible.length === 0 && mVis.length === 0) return null
               const isTierActive = activeTabKey === tier.key
-              const isTierOpen = Boolean(q) || openTiers[tier.key] !== false
+              const isTierOpen = Boolean(q) || Boolean(openGroups[tier.key])
               return (
                 <div key={tier.key} className={`mc-tier-block ${isTierActive ? 'tier-active' : ''}`}>
                   <button
@@ -548,7 +523,7 @@ function Shell() {
                   >
                     <span className="mc-tier-no">{tier.tierNo}</span>
                     <span className="mc-tier-name" style={{ flex: 1 }}>{tier.title.replace(/^Tầng \d+ · /, '')}</span>
-                    {!sidebarCollapsed && <span style={{ fontSize: 10 }}>{isTierOpen ? '▾' : '▸'}</span>}
+                    <span className="mc-chevron" aria-hidden="true">{isTierOpen ? '▾' : '▸'}</span>
                   </button>
                   {isTierOpen && visible.map(it => {
                     const active = isLinkMatched(it.to, loc)
@@ -576,7 +551,7 @@ function Shell() {
                         aria-expanded={showMaster}
                       >
                         <span>Danh mục Master ({CATALOG_REGISTRY.length})</span>
-                        <span>{showMaster ? '▴' : '▾'}</span>
+                        <span>{showMaster ? '▾' : '▸'}</span>
                       </button>
                       {showMaster && mVis.map(it => (
                         <NavLink
@@ -611,26 +586,30 @@ function Shell() {
               <strong>{exportConfig?.title || activeBreadcrumb.page}</strong>
             </div>
             <div className="row">
-              <button
-                type="button"
-                className="btn ghost sm"
-                disabled={exportBusy || !exportConfig?.onExcel}
-                onClick={() => triggerExport('excel')}
-                title={exportConfig?.excelLabel ? `Xuất Excel: ${exportConfig.excelLabel}` : 'Xuất Excel màn hình hiện tại'}
-              >
-                <Icon name="excel" size={14} />
-                <span>{exportBusy ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-              </button>
-              <button
-                type="button"
-                className="btn ghost sm"
-                disabled={exportBusy || !exportConfig?.onPdf}
-                onClick={() => triggerExport('pdf')}
-                title={exportConfig?.pdfLabel ? `In / Tải PDF: ${exportConfig.pdfLabel}` : 'In / Tải PDF màn hình hiện tại'}
-              >
-                <Icon name="printer" size={14} />
-                <span>{exportBusy ? 'Đang tải...' : 'In / Tải PDF'}</span>
-              </button>
+              {excelFn && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={exportBusy}
+                  onClick={() => triggerExport('excel')}
+                  title={exportConfig?.excelLabel ? `Xuất Excel: ${exportConfig.excelLabel}` : 'Xuất Excel màn hình hiện tại'}
+                >
+                  <Icon name="excel" size={14} />
+                  <span>{exportBusy ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+                </button>
+              )}
+              {pdfFn && (
+                <button
+                  type="button"
+                  className="btn ghost sm"
+                  disabled={exportBusy}
+                  onClick={() => triggerExport('pdf')}
+                  title={exportConfig?.pdfLabel ? `In / Tải PDF: ${exportConfig.pdfLabel}` : 'In / Tải PDF màn hình hiện tại'}
+                >
+                  <Icon name="printer" size={14} />
+                  <span>{exportBusy ? 'Đang tải...' : 'In / Tải PDF'}</span>
+                </button>
+              )}
               <NavLink to="/contracts?new=1" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
               <NavLink to="/contracts/sign-multi" className="btn sm">
                 <Icon name="signature" size={14} />
@@ -677,82 +656,6 @@ function Shell() {
             <div className="dl-item"><span className="k">Email</span><span className="v">{ssoSession.email || '—'}</span></div>
             <div className="dl-item"><span className="k">Tenant</span><span className="v mono">{ssoSession.tenant || 'default'}</span></div>
             <div className="dl-item"><span className="k">Vai trò</span><span className="v">{(ssoSession.roles || []).join(', ') || 'User'}</span></div>
-          </div>
-        </Modal>
-      )}
-
-      {loginModal && (
-        <Modal title="Đăng nhập Hệ thống QContract Pro" onClose={() => setLoginModal(false)}>
-          <div className="card" style={{ background: '#eef2ff', borderColor: '#c7d2fe', marginBottom: 14, padding: 14 }}>
-            <div style={{ fontWeight: 700, color: '#312e81', marginBottom: 6 }}>Đăng nhập tập trung qua MiniSSO (OAuth2 / OIDC)</div>
-            <div className="muted" style={{ marginBottom: 10 }}>
-              Một tài khoản dùng chung toàn bộ hệ sinh thái VinaCore. Nếu chưa có tài khoản, bạn có thể đăng ký mới và xác nhận NĐ 13/2023 tại cổng MiniSSO.
-            </div>
-            <div className="row">
-              <a className="btn sm" href={ssoLoginHref}>
-                <Icon name="shield" size={14} />
-                <span>Đăng nhập tập trung qua MiniSSO</span>
-              </a>
-              <a
-                className="btn ghost sm"
-                href="https://minisso.onrender.com/register"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Đăng ký tài khoản mới
-              </a>
-            </div>
-          </div>
-
-          {loginMsg && <Flash msg={loginMsg} onClose={() => setLoginMsg(null)} />}
-          {operator.authenticated && (
-            <div className="flash ok" style={{ marginBottom: 12 }}>
-              <span>Đang đăng nhập: <strong>{operator.userName}</strong> ({(operator.roles || []).join(', ')})</span>
-              <button type="button" className="btn xs gray" onClick={doSignOut}>Đăng xuất</button>
-            </div>
-          )}
-          <div className="form-grid" style={{ marginBottom: 10 }}>
-            <div>
-              <label>Tài khoản nội bộ (UserCode / Email)</label>
-              <input placeholder="VD: kinhdoanh@htc.vn" value={loginCode} onChange={e => setLoginCode(e.target.value)} />
-            </div>
-            <div>
-              <label>Mật khẩu</label>
-              <input type="password" placeholder="Nhập mật khẩu..." value={loginPwd} onChange={e => setLoginPwd(e.target.value)} />
-            </div>
-          </div>
-          <div className="toolbar" style={{ justifyContent: 'space-between' }}>
-            <div className="row">
-              <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('admin@htc.vn'); setLoginPwd('Admin@123') }}>Admin</button>
-              <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('phapche@htc.vn'); setLoginPwd('User@123') }}>Pháp chế</button>
-              <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('kinhdoanh@htc.vn'); setLoginPwd('User@123') }}>Kinh doanh B2B</button>
-            </div>
-            <button type="button" className="btn sm" disabled={loginBusy} onClick={() => doSignIn(null)}>
-              {loginBusy ? 'Đang xác thực...' : 'Đăng nhập cục bộ'}
-            </button>
-          </div>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
-            Demo: <span className="mono">admin@htc.vn</span> / <span className="mono">Admin@123</span> · <span className="mono">phapche@htc.vn</span> hoặc <span className="mono">kinhdoanh@htc.vn</span> / <span className="mono">User@123</span>
-          </div>
-          <div className="table-wrap" style={{ maxHeight: 220, overflowY: 'auto' }}>
-            <table>
-              <thead><tr><th>Mã tài khoản</th><th>Họ tên</th><th>Phòng ban</th><th>Loại</th><th></th></tr></thead>
-              <tbody>
-                {sysUsers.map(u => (
-                  <tr key={u.id} className="clickable" onClick={() => {
-                    const pwd = u.userCode.toLowerCase().includes('admin') ? 'Admin@123' : 'User@123'
-                    setLoginCode(u.userCode)
-                    setLoginPwd(pwd)
-                  }}>
-                    <td className="mono">{u.userCode}</td>
-                    <td><b>{u.userName}</b></td>
-                    <td>{u.departmentName || u.eMail || '—'}</td>
-                    <td>{u.userType}</td>
-                    <td><button type="button" className="btn xs">Điền</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         </Modal>
       )}
