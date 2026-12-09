@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function SystemAccessPage() {
   const [tab, setTab] = useState('channels')
@@ -50,6 +51,73 @@ export default function SystemAccessPage() {
   }
 
   useEffect(() => { loadAll() }, [])
+
+  const buildSysOpsPayload = () => {
+    if (tab === 'groups') {
+      return {
+        title: `Phân quyền Nhóm Người dùng (${selectedGroup || 'Tất cả'})`,
+        subtitle: `Tổng ${groups.length} nhóm quyền`,
+        fileName: 'NhomQuyenHeThong',
+        columns: [
+          { key: 'groupCode', label: 'Mã nhóm' },
+          { key: 'groupName', label: 'Tên nhóm' },
+          { key: 'flagActive', label: 'Hoạt động' },
+        ],
+        rows: groups,
+      }
+    }
+    if (tab === 'notify') {
+      return {
+        title: 'Ma trận Thông báo Người dùng',
+        subtitle: `${notifyMatrix?.users?.length || 0} tài khoản`,
+        fileName: 'MaTranThongBao',
+        columns: [
+          { key: 'userCode', label: 'Mã User' },
+          { key: 'userName', label: 'Họ tên' },
+          { key: 'eMail', label: 'Email' },
+        ],
+        rows: notifyMatrix?.users || [],
+      }
+    }
+    if (tab === 'license') {
+      return {
+        title: 'Danh sách Hạn mức License theo MST',
+        subtitle: `Tổng ${licenses.length} gói license`,
+        fileName: 'HanMucLicense',
+        columns: [
+          { key: 'mst', label: 'MST' },
+          { key: 'licensePackage', label: 'Gói' },
+          { key: 'totalQty', label: 'Tổng cấp' },
+          { key: 'totalQtyUsed', label: 'Đã dùng' },
+          { key: 'qtyRemain', label: 'Còn lại' },
+          { key: 'flagActive', label: 'Trạng thái' },
+        ],
+        rows: licenses,
+      }
+    }
+    return {
+      title: 'Cấu hình Kênh gửi Hợp đồng & OTP',
+      subtitle: 'EMAIL / SMS / ZALO ZNS',
+      fileName: 'CauHinhKenhGui',
+      columns: [
+        { key: 'kenh', label: 'Tham số' },
+        { key: 'giaTri', label: 'Giá trị' },
+      ],
+      rows: [
+        { kenh: 'Kênh gửi HĐ mặc định', giaTri: channels?.channel?.channelTypeContract || 'EMAIL' },
+        { kenh: 'Kênh gửi OTP mặc định', giaTri: channels?.channel?.channelTypeOTP || 'EMAIL' },
+        { kenh: 'Email gửi đi', giaTri: channels?.email?.mailFrom || '' },
+        { kenh: 'SMS BrandName', giaTri: channels?.sms?.smsBrandName || '' },
+        { kenh: 'Zalo OA ID', giaTri: channels?.zalo?.zaloOAID || '' },
+      ],
+    }
+  }
+
+  useVinaPageExport({
+    title: 'Phân quyền · Kênh · License',
+    onExcel: () => exportTableXlsx(buildSysOpsPayload()),
+    onPdf: () => exportTablePdf(buildSysOpsPayload()),
+  }, [tab, groups, selectedGroup, notifyMatrix, licenses, channels])
 
   return (
     <div className="card">
@@ -106,7 +174,7 @@ export default function SystemAccessPage() {
       )}
 
       {tab === 'groups' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '280px minmax(0, 1fr)', gap: 16 }}>
+        <div className="mc-split-grid">
           <div className="table-wrap">
             <table>
               <thead><tr><th>Mã nhóm</th><th>Tên nhóm</th></tr></thead>

@@ -3,9 +3,10 @@
  * Hợp nhất 4 màn hình CKFinder nguồn: connector.aspx, popup.aspx, popups.aspx, standalone.aspx.
  */
 import React, { useEffect, useState } from 'react'
-import { api, exportRowsToCsv, fmtDateTime, fmtNum } from '../api'
+import { api, exportRowsToCsv, exportTablePdf, exportTableXlsx, fmtDateTime, fmtNum } from '../api'
 import { Icon, SkeletonRows } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const DEFAULT_FOLDERS = ['/', '/HopDong', '/MauHopDong', '/PhuLuc', '/ChungThuSo']
 
@@ -53,6 +54,27 @@ export default function DocumentVaultPage() {
   }
 
   useEffect(() => { load(page, folder, pageSize) }, [page, folder, pageSize])
+
+  const buildVaultPayload = () => ({
+    title: `Kho Tài liệu Hợp đồng & Chứng từ (${folder})`,
+    subtitle: `Tổng ${total} tài liệu · Hiển thị ${rows.length} dòng`,
+    fileName: 'KhoTaiLieuHopDong',
+    columns: [
+      { key: 'folderPath', label: 'Thư mục' },
+      { key: 'fileName', label: 'Tên tệp' },
+      { key: 'mimeType', label: 'Định dạng' },
+      { key: 'sizeBytes', label: 'Kích thước (Bytes)' },
+      { key: 'refContractCode', label: 'Mã HĐ liên kết' },
+      { key: 'refType', label: 'Loại hồ sơ' },
+    ],
+    rows,
+  })
+
+  useVinaPageExport({
+    title: 'Kho Tài liệu Hợp đồng & Chứng từ',
+    onExcel: () => exportTableXlsx(buildVaultPayload()),
+    onPdf: () => exportTablePdf(buildVaultPayload()),
+  }, [rows, total, folder])
 
   /**
    * Lưu tài liệu mới hoặc cập nhật tài liệu đang chọn.

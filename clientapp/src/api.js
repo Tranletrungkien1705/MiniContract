@@ -109,11 +109,14 @@ export function networkProvisioningPdfUrl(params = {}) {
 }
 
 async function downloadExportBlob(endpoint, payload, fallbackExt) {
+  const normCols = Array.isArray(payload?.columns)
+    ? payload.columns.map(c => (typeof c === 'string' ? { key: c, label: c } : c))
+    : payload?.columns
   const res = await fetch(`${BASE}${endpoint}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload || {})
+    body: JSON.stringify({ ...(payload || {}), columns: normCols })
   })
   if (!res.ok) {
     const txt = await res.text().catch(() => '')
@@ -122,18 +125,34 @@ async function downloadExportBlob(endpoint, payload, fallbackExt) {
   const blob = await res.blob()
   const baseName = (payload?.fileName || 'DanhMucMaster').replace(/[^a-zA-Z0-9_-]/g, '_')
   const url = URL.createObjectURL(blob)
-  if (fallbackExt === 'pdf') {
-    window.open(url, '_blank')
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
-    return true
-  }
   const a = document.createElement('a')
   a.href = url
   a.download = `${baseName}.${fallbackExt}`
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return true
+}
+
+export async function downloadUrlFile(url, fallbackName = 'BaoCao') {
+  const res = await fetch(url, { credentials: 'include' })
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '')
+    throw new Error(txt || `Lỗi tải báo cáo (${res.status})`)
+  }
+  const blob = await res.blob()
+  const cd = res.headers.get('content-disposition') || ''
+  const m = cd.match(/filename\*?=(?:UTF-8''|")?([^";\r\n"]+)/i)
+  const fileName = m ? decodeURIComponent(m[1].replace(/"/g, '').trim()) : fallbackName
+  const objUrl = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = objUrl
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(objUrl), 1000)
   return true
 }
 

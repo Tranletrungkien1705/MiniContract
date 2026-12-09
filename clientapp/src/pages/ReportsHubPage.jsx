@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { buildQs, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, exportTablePdf, exportTableXlsx, extractList, reqData } from '../api'
-import { Icon } from '../components/EnterprisePrimitives'
+import { buildQs, exportRowsToCsv, exportTablePdf, exportTableXlsx, extractList, reqData } from '../api'
 import { REPORTS_CATALOG } from '../data/reportsCatalog'
 import { DetailDrawer, DetailFieldGrid, Flash, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 function detectRptPicker(name = '') {
   const n = name.toLowerCase()
@@ -84,20 +84,32 @@ export default function ReportsHubPage() {
   }
 
   const handleExportTablePdf = () => {
-    exportTablePdf({
+    return exportTablePdf({
       title: active?.title || 'Báo cáo hệ thống',
       subtitle: `${active?.code || ''} · Tổng ${rows.length} dòng`,
       fileName: active?.code || 'Report',
       columns: cols.map(c => ({ key: c, label: c })),
       rows,
-    }).catch(e => setErr(e.message))
+    })
   }
+
+  useVinaPageExport({
+    title: active?.title || 'Trung tâm Báo cáo SLA & BI',
+    onExcel: () => exportTableXlsx({
+      title: active?.title || 'Báo cáo hệ thống',
+      subtitle: `${active?.code || ''} · Tổng ${rows.length} dòng`,
+      fileName: active?.code || 'Report',
+      columns: cols.map(c => ({ key: c, label: c })),
+      rows,
+    }),
+    onPdf: () => handleExportTablePdf(),
+  }, [active?.id, active?.code, active?.title, cols, rows])
 
   const pagedRows = useMemo(() => rows.slice(page * pageSize, (page + 1) * pageSize), [rows, page, pageSize])
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
-      <div className="card" style={{ padding: 12, position: 'sticky', top: 68, maxHeight: 'calc(100vh - 90px)', display: 'flex', flexDirection: 'column' }}>
+    <div className="mc-split-grid">
+      <div className="card mc-split-aside">
         <h3 className="card-title" style={{ marginBottom: 8 }}>Trung tâm Báo cáo ({filteredList.length})</h3>
         <input
           placeholder="Tìm tên hoặc mã báo cáo..."
@@ -135,16 +147,6 @@ export default function ReportsHubPage() {
               </div>
               <div className="row">
                 <button type="button" className="btn sm" onClick={() => { setPage(0); runReport(active, filters) }}>Chạy báo cáo</button>
-                <button type="button" className="btn ghost sm" onClick={handleExportTableXlsx}>
-                  <Icon name="excel" size={14} />
-                  <span>Xuất Excel (.xlsx)</span>
-                </button>
-                <button type="button" className="btn ghost sm" onClick={handleExportTablePdf}>
-                  <Icon name="printer" size={14} />
-                  <span>In / Tải PDF</span>
-                </button>
-                <a className="btn ghost sm" href={exportContractsXlsxUrl()} download title="Xuất toàn bộ dữ liệu HĐ ra Excel">HĐ Excel</a>
-                <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer" title="Xuất báo cáo tổng hợp HĐ ra PDF">HĐ PDF</a>
                 <button type="button" className="btn ghost sm" onClick={handleExportCsv}>Xuất CSV</button>
               </div>
             </div>

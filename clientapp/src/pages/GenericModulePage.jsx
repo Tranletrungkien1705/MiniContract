@@ -4,6 +4,7 @@ import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
 import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 function detectPickerType(fieldName = '') {
   const n = fieldName.toLowerCase()
@@ -129,6 +130,12 @@ export default function GenericModulePage() {
     finally { setExporting(false) }
   }
 
+  useVinaPageExport({
+    title: mod ? `${mod.title} (${mod.code})` : 'Danh mục Master',
+    onExcel: () => buildExportPayload().then(exportTableXlsx),
+    onPdf: () => buildExportPayload().then(exportTablePdf),
+  }, [mod?.id, rows, filters, cols])
+
   return (
     <div className="card">
       <div className="card-header">
@@ -139,18 +146,6 @@ export default function GenericModulePage() {
           <div className="muted">Danh mục Master QContract · {mod.group} · Tổng {total} bản ghi</div>
         </div>
         <div className="row">
-          {mod.hasExport && (
-            <>
-              <button type="button" className="btn ghost sm" disabled={exporting} onClick={doExportXlsx}>
-                <Icon name="excel" size={14} />
-                <span>Xuất Excel (.xlsx)</span>
-              </button>
-              <button type="button" className="btn ghost sm" disabled={exporting} onClick={doExportPdf}>
-                <Icon name="printer" size={14} />
-                <span>In / Tải PDF</span>
-              </button>
-            </>
-          )}
           {mod.canCreate && (
             <button type="button" className="btn sm" onClick={() => {
               const init = {}

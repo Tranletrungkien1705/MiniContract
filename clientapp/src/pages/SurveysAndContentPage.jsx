@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const DEALERS = [
   { code: 'DONGANH', label: 'Idealer Đông Anh' },
@@ -33,6 +34,25 @@ export default function SurveysAndContentPage() {
     loadEmail(tplType)
     api.homeAbout().then(setAbout).catch(() => {})
   }, [])
+
+  const buildSurveyPayload = () => ({
+    title: `Nhật ký Khảo sát Đại lý Idealer (${survey?.config?.dealerName || dealer})`,
+    subtitle: `Tổng ${(survey?.dispatchLogs || []).length} lượt khảo sát`,
+    fileName: `KhaoSatDaiLy_${dealer}`,
+    columns: [
+      { key: 'surveyId', label: 'Survey ID' },
+      { key: 'contractCode', label: 'Mã HĐ' },
+      { key: 'customerName', label: 'Khách hàng' },
+      { key: 'surveyStatus', label: 'Trạng thái' },
+    ],
+    rows: survey?.dispatchLogs || [],
+  })
+
+  useVinaPageExport({
+    title: 'Khảo sát đại lý & Mẫu Email',
+    onExcel: () => exportTableXlsx(buildSurveyPayload()),
+    onPdf: () => exportTablePdf(buildSurveyPayload()),
+  }, [dealer, survey])
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 16 }}>

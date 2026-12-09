@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { api, exportRowsToCsv, fmtMoney } from '../api'
+import { api, exportRowsToCsv, exportTablePdf, exportTableXlsx, fmtMoney } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function ProductsPage() {
   const [rows, setRows] = useState([])
@@ -27,6 +28,29 @@ export default function ProductsPage() {
     api.productLookups().then(setLookups).catch(() => {})
     load(page, kw, pageSize)
   }, [page, pageSize])
+
+  const buildProductsPayload = () => ({
+    title: 'Danh mục Hàng hóa & Định mức Thành phần',
+    subtitle: `Từ khóa: ${kw || 'Tất cả'} · Tổng ${total} mặt hàng`,
+    fileName: 'HangHoaDinhMuc',
+    columns: [
+      { key: 'productCodeUser', label: 'Mã HH' },
+      { key: 'productName', label: 'Tên hàng hóa' },
+      { key: 'productTypeName', label: 'Loại' },
+      { key: 'productGrpName', label: 'Nhóm' },
+      { key: 'unitCode', label: 'ĐVT' },
+      { key: 'upSell', label: 'Giá bán' },
+      { key: 'vatRateCode', label: 'VAT %' },
+      { key: 'flagActive', label: 'Trạng thái' },
+    ],
+    rows: rows.map(p => ({ ...p, productCodeUser: p.productCodeUser || p.productCode })),
+  })
+
+  useVinaPageExport({
+    title: 'Hàng hóa & Định mức',
+    onExcel: () => exportTableXlsx(buildProductsPayload()),
+    onPdf: () => exportTablePdf(buildProductsPayload()),
+  }, [rows, total, kw])
 
   const save = async (e) => {
     e.preventDefault()

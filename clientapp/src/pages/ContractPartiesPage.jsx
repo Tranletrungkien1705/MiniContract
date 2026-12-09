@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { api, fmtMoney, partyImportTemplateXlsxUrl } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtMoney, partyImportTemplateXlsxUrl } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function ContractPartiesPage() {
   const nav = useNavigate()
@@ -26,6 +27,29 @@ export default function ContractPartiesPage() {
   }
 
   useEffect(() => { load() }, [])
+
+  const buildPartyExportPayload = () => ({
+    title: 'Danh sách Các bên tham gia & Người ký Hợp đồng',
+    subtitle: `Tổng ${items.length} bên tham gia`,
+    fileName: 'CacBenKyKet',
+    columns: [
+      { key: 'contractCode', label: 'Mã HĐ' },
+      { key: 'partyCode', label: 'Mã Bên' },
+      { key: 'partyName', label: 'Tên bên' },
+      { key: 'mst', label: 'MST' },
+      { key: 'customerEmail', label: 'Email' },
+      { key: 'role', label: 'Vai trò' },
+      { key: 'valContract', label: 'Giá trị' },
+      { key: 'contractPartyStatus', label: 'Trạng thái' },
+    ],
+    rows: items.map(it => ({ ...it, partyName: it.partyName || it.customerName || '' })),
+  })
+
+  useVinaPageExport({
+    title: 'Các bên ký kết Hợp đồng',
+    onExcel: () => exportTableXlsx(buildPartyExportPayload()),
+    onPdf: () => exportTablePdf(buildPartyExportPayload()),
+  }, [items])
 
   const saveParty = async (e) => {
     e.preventDefault()

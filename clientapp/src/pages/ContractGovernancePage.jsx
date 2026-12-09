@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, useSearchParams } from 'react-router-dom'
-import { api, exportGovernancePdfUrl, exportGovernanceXlsxUrl, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const STAGES = ['Draft', 'LegalReview', 'WaitingPartyA', 'WaitingPartyB', 'FullyExecuted', 'Amended', 'Terminated', 'Expired']
 const CATEGORIES = ['PAYMENT', 'CONFIDENTIALITY', 'SLA', 'FORCE_MAJEURE', 'DISPUTE', 'GENERAL']
@@ -158,6 +159,79 @@ export default function ContractGovernancePage() {
   }
 
   const alerts = renewalDash?.alerts || []
+
+  const buildGovernancePayload = () => {
+    if (tab === 'renewals') {
+      return {
+        title: `Cảnh báo Gia hạn Hợp đồng (${horizonDays} ngày)`,
+        subtitle: `Quá hạn: ${renewalDash?.expiredCount || 0} · Tổng danh sách: ${alerts.length}`,
+        fileName: 'CanhBaoGiaHanHopDong',
+        columns: [
+          { key: 'code', label: 'Mã HĐ' },
+          { key: 'contractNo', label: 'Số HĐ' },
+          { key: 'title', label: 'Tiêu đề' },
+          { key: 'workflowStage', label: 'Quy trình' },
+          { key: 'daysRemaining', label: 'Còn lại (ngày)' },
+          { key: 'bucket', label: 'Mức cảnh báo' },
+          { key: 'value', label: 'Giá trị' },
+        ],
+        rows: alerts,
+      }
+    }
+    if (tab === 'bulk') {
+      return {
+        title: 'Nhật ký Kiểm toán Ký số Hàng loạt',
+        subtitle: `Tổng ${bulkAudits.length} đợt ký lô`,
+        fileName: 'NhatKyKiemToanKyLo',
+        columns: [
+          { key: 'batchGuid', label: 'Mã lô' },
+          { key: 'signMode', label: 'Chế độ ký' },
+          { key: 'actor', label: 'Người thực hiện' },
+          { key: 'totalContracts', label: 'Tổng HĐ' },
+          { key: 'successCount', label: 'Thành công' },
+          { key: 'certSerial', label: 'Serial CA' },
+          { key: 'executedAtUtc', label: 'Thời điểm' },
+        ],
+        rows: bulkAudits,
+      }
+    }
+    if (tab === 'clauses') {
+      return {
+        title: 'Thư viện Phiên bản Điều khoản Hợp đồng',
+        subtitle: `Tổng ${clauses.length} phiên bản điều khoản`,
+        fileName: 'PhienBanDieuKhoan',
+        columns: [
+          { key: 'clauseCode', label: 'Mã điều khoản' },
+          { key: 'versionTag', label: 'Phiên bản' },
+          { key: 'category', label: 'Nhóm' },
+          { key: 'title', label: 'Tiêu đề' },
+          { key: 'author', label: 'Tác giả' },
+          { key: 'isCurrent', label: 'Hiện hành' },
+        ],
+        rows: clauses,
+      }
+    }
+    return {
+      title: 'Ma trận Quy trình Ký Đa bên',
+      subtitle: `Tổng ${wfItems.length} hồ sơ đang điều phối`,
+      fileName: 'QuyTrinhKyDaBen',
+      columns: [
+        { key: 'code', label: 'Mã HĐ' },
+        { key: 'contractNo', label: 'Số HĐ' },
+        { key: 'title', label: 'Tiêu đề' },
+        { key: 'workflowStage', label: 'Bước quy trình' },
+        { key: 'signingMode', label: 'Chế độ ký' },
+        { key: 'value', label: 'Giá trị' },
+      ],
+      rows: wfItems,
+    }
+  }
+
+  useVinaPageExport({
+    title: tab === 'renewals' ? 'Cảnh báo Gia hạn 30/60/90 ngày' : tab === 'bulk' ? 'Nhật ký Kiểm toán Ký lô' : tab === 'clauses' ? 'Phiên bản Điều khoản' : 'Quy trình Ký Đa bên',
+    onExcel: () => exportTableXlsx(buildGovernancePayload()),
+    onPdf: () => exportTablePdf(buildGovernancePayload()),
+  }, [tab, horizonDays, renewalDash, alerts, bulkAudits, clauses, wfItems])
   const pagedWf = useMemo(() => wfItems.slice(wfPage * wfPageSize, (wfPage + 1) * wfPageSize), [wfItems, wfPage, wfPageSize])
   const pagedRen = useMemo(() => alerts.slice(renPage * renPageSize, (renPage + 1) * renPageSize), [alerts, renPage, renPageSize])
   const pagedBulk = useMemo(() => bulkAudits.slice(bulkPage * bulkPageSize, (bulkPage + 1) * bulkPageSize), [bulkAudits, bulkPage, bulkPageSize])
@@ -172,16 +246,6 @@ export default function ContractGovernancePage() {
             <div className="muted">
               Điều phối luồng ký Tuần tự (SEQUENTIAL) / Song song (PARALLEL), thẩm định Pháp chế, cảnh báo hết hạn &amp; kiểm toán ký lô.
             </div>
-          </div>
-          <div className="row">
-            <a className="btn ghost sm" href={exportGovernanceXlsxUrl()} download>
-              <Icon name="excel" size={14} />
-              <span>Xuất BI Excel (.xlsx)</span>
-            </a>
-            <a className="btn ghost sm" href={exportGovernancePdfUrl()} target="_blank" rel="noreferrer">
-              <Icon name="printer" size={14} />
-              <span>In BI PDF (.pdf)</span>
-            </a>
           </div>
         </div>
 

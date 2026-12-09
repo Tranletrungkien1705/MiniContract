@@ -1,11 +1,17 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using MiniContract.Data;
 using MiniContract.Models;
 using MiniContract.Services;
 using Serilog;
 using VinaCore.Core;
+using VinaCore.Core.Auth;
 
+JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
 // Npgsql: DateTime Kind Local/Unspecified → timestamp without time zone
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minicontract");
@@ -46,6 +52,33 @@ builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService
 builder.Services.AddScoped<IContractTemplateService, ContractTemplateService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
 builder.Services.AddMiniContractVinaPlatform(conn);
+builder.Services.AddHttpClient();
+var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.Authority = ssoAuthority;
+    o.RequireHttpsMetadata = ssoAuthority.StartsWith("https");
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidIssuer = ssoAuthority,
+        ValidateAudience = false,
+        ValidateLifetime = true,
+        NameClaimType = "name",
+        RoleClaimType = "role"
+    };
+    o.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = ctx =>
+        {
+            if (string.IsNullOrEmpty(ctx.Token) && ctx.Request.Cookies.TryGetValue("vc_access_token", out var cookieToken))
+                ctx.Token = cookieToken;
+            return Task.CompletedTask;
+        }
+    };
+});
+builder.Services.AddAuthorization();
 builder.Services.AddFleetObs();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -96,7 +129,26 @@ else
 }
 
 app.UseFleetObs();
-FleetObs.ReportLicense(Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com", "minicontract");
+var activeSsoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+FleetObs.ReportLicense(activeSsoAuthority, "minicontract");
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
+{
+    app = "minicontract",
+    sub = u.FindFirst("sub")?.Value,
+    name = u.Identity?.Name ?? u.FindFirst("name")?.Value,
+    email = u.FindFirst("email")?.Value,
+    tenant = u.FindFirst("tenant")?.Value,
+    roles = u.FindAll("role").Select(c => c.Value)
+})).RequireAuthorization();
+
+app.MapVinaSsoAuthEndpoints(o =>
+{
+    o.Authority = activeSsoAuthority;
+    o.LegacyPasswordClientSecret = ssoClientSecret;
+});
 
 // Multi-tenant: org = cookie org_key (UI) hoặc header X-Api-Key (API). Đặt TRƯỚC khi dựng AppDbContext.
 app.Use(async (ctx, next) =>

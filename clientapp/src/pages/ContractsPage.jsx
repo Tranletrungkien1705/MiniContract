@@ -4,9 +4,10 @@
  */
 import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS, templateEnterpriseUrl, templateStandardUrl } from '../api'
+import { api, contractPdfUrl, downloadUrlFile, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS, templateEnterpriseUrl, templateStandardUrl } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const emptyParty = (role = 1) => ({
   name: '',
@@ -63,6 +64,22 @@ export default function ContractsPage() {
 
   useEffect(() => { load(page, filters, pageSize) }, [page, pageSize])
 
+  const exportParams = {
+    q: filters.q,
+    contractNo: filters.contractNo,
+    status: filters.status,
+    typeId: filters.typeId,
+    needToSign: filters.needToSign || undefined,
+  }
+
+  useVinaPageExport({
+    title: 'Quản lý Hợp đồng Điện tử',
+    excelLabel: 'Danh sách Hợp đồng theo bộ lọc',
+    pdfLabel: 'Báo cáo Hợp đồng theo bộ lọc',
+    onExcel: () => downloadUrlFile(exportContractsXlsxUrl(exportParams), 'DanhSachHopDong.xlsx'),
+    onPdf: () => downloadUrlFile(exportContractsPdfUrl(exportParams), 'BaoCaoHopDong.pdf'),
+  }, [filters.q, filters.contractNo, filters.status, filters.typeId, filters.needToSign])
+
   useEffect(() => {
     if (sp.get('new') === '1') {
       setFormState({ mode: 'create', contract: null })
@@ -92,35 +109,6 @@ export default function ContractsPage() {
           <div className="muted">Lập hợp đồng từ mẫu chuẩn · Chọn đối tác · Gửi ký &amp; Ký số CKS / OTP / Remote.</div>
         </div>
         <div className="row">
-          <a
-            className="btn ghost sm"
-            href={exportContractsXlsxUrl({
-              q: filters.q,
-              contractNo: filters.contractNo,
-              status: filters.status,
-              typeId: filters.typeId,
-              needToSign: filters.needToSign || undefined,
-            })}
-            download
-          >
-            <Icon name="excel" size={14} />
-            <span>Xuất Excel (.xlsx)</span>
-          </a>
-          <a
-            className="btn ghost sm"
-            href={exportContractsPdfUrl({
-              q: filters.q,
-              contractNo: filters.contractNo,
-              status: filters.status,
-              typeId: filters.typeId,
-              needToSign: filters.needToSign || undefined,
-            })}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Icon name="printer" size={14} />
-            <span>In / Tải PDF</span>
-          </a>
           <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('DanhSachHopDong', rows)}>
             Xuất CSV
           </button>

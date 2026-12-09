@@ -4,8 +4,9 @@
  */
 import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { api, exportRowsToCsv, fmtDate } from '../api'
+import { api, exportRowsToCsv, exportTablePdf, exportTableXlsx, fmtDate } from '../api'
 import { DetailDrawer, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang Quản lý Mẫu hợp đồng chuẩn.
@@ -33,6 +34,26 @@ export default function TempContractsPage() {
   }
 
   useEffect(() => { load(page, q, pageSize) }, [page, pageSize])
+
+  const buildTempExportPayload = () => ({
+    title: 'Danh sách Mẫu Hợp đồng Chuẩn',
+    subtitle: `Từ khóa: ${q || 'Tất cả'} · Tổng ${total} mẫu`,
+    fileName: 'MauHopDongChuan',
+    columns: [
+      { key: 'tContractCode', label: 'Mã mẫu' },
+      { key: 'tContracName', label: 'Tên mẫu hợp đồng' },
+      { key: 'contractName', label: 'Tên HĐ mặc định' },
+      { key: 'flagCheckOrderSign', label: 'Ký tuần tự' },
+      { key: 'flagActive', label: 'Trạng thái' },
+    ],
+    rows,
+  })
+
+  useVinaPageExport({
+    title: 'Mẫu hợp đồng chuẩn (Temp)',
+    onExcel: () => exportTableXlsx(buildTempExportPayload()),
+    onPdf: () => exportTablePdf(buildTempExportPayload()),
+  }, [rows, total, q])
 
   const openDetail = async (id) => {
     try {

@@ -5,10 +5,10 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtMoney, fmtNum } from '../api'
+import { api, contractPdfUrl, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, StatusBadge } from '../components/UiKit'
-import { VinaWorkflowMap } from '../vinacore-ui/index.js'
+import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang Tổng quan điều hành hợp đồng điện tử.
@@ -66,6 +66,40 @@ export default function DashboardPage() {
   const donutSlices = analytics?.byStatus || []
   const pendingInbox = analytics?.pendingInbox || []
   const renewalPendingCount = (renewalDash?.within30DaysCount ?? 0) + (renewalDash?.expiredCount ?? 0)
+
+  const buildDashboardPayload = () => {
+    const kpiRows = [
+      { nhom: 'KPI', chiTieu: 'Tổng hợp đồng điện tử', giaTri: dash?.total ?? 0, ghiChu: 'Tổng số hợp đồng' },
+      { nhom: 'KPI', chiTieu: 'Đang chờ ký (Inbox)', giaTri: dash?.awaitingSign ?? 0, ghiChu: 'Cần xử lý ký số' },
+      { nhom: 'KPI', chiTieu: 'Đã ký hoàn tất', giaTri: dash?.completed ?? 0, ghiChu: 'Đủ chữ ký các bên' },
+      { nhom: 'KPI', chiTieu: 'Tổng giá trị hợp đồng', giaTri: dash?.totalValue ?? 0, ghiChu: 'VND' },
+      { nhom: 'KPI', chiTieu: 'Cảnh báo gia hạn <=30 ngày & quá hạn', giaTri: renewalPendingCount, ghiChu: 'Cần tái ký' },
+    ]
+    const recentRows = recent.map(c => ({
+      nhom: 'Hợp đồng gần nhất',
+      chiTieu: `${c.code || ''} · ${c.contractNo || ''}`,
+      giaTri: c.value ?? 0,
+      ghiChu: `${c.title || ''} (${c.statusName || c.status || ''})`,
+    }))
+    return {
+      title: 'Tổng quan Điều hành Hợp đồng Điện tử',
+      subtitle: `Chỉ số KPI & Hợp đồng gần nhất · Cập nhật ${new Date().toLocaleString('vi-VN')}`,
+      fileName: 'TongQuanHopDong',
+      columns: [
+        { key: 'nhom', label: 'Nhóm' },
+        { key: 'chiTieu', label: 'Chỉ tiêu / Mã HĐ' },
+        { key: 'giaTri', label: 'Giá trị' },
+        { key: 'ghiChu', label: 'Diễn giải' },
+      ],
+      rows: [...kpiRows, ...recentRows],
+    }
+  }
+
+  useVinaPageExport({
+    title: 'Tổng quan Điều hành Hợp đồng Điện tử',
+    onExcel: () => exportTableXlsx(buildDashboardPayload()),
+    onPdf: () => exportTablePdf(buildDashboardPayload()),
+  }, [dash, recent, renewalPendingCount])
 
   const workflowSteps = useMemo(() => ([
     {
@@ -186,14 +220,6 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="row">
-            <a className="btn ghost sm" href={exportContractsXlsxUrl()} download>
-              <Icon name="excel" size={14} />
-              <span>Xuất Excel (.xlsx)</span>
-            </a>
-            <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer">
-              <Icon name="printer" size={14} />
-              <span>In / Tải PDF</span>
-            </a>
             <button type="button" className="btn sm" onClick={() => nav('/contracts?new=1')}>+ Lập Hợp đồng mới</button>
             <button type="button" className="btn ghost sm" onClick={() => nav('/governance')}>
               Quy trình &amp; Gia hạn ({(renewalDash?.within30DaysCount || 0) + (renewalDash?.expiredCount || 0)})

@@ -1,17 +1,23 @@
 /**
- * App.jsx — Khung ứng dụng QContract eSign Pro (Giao diện Doanh nghiệp 2 cấp).
- * - Top Navbar cố định màu Indigo (#4338ca) gồm các phân hệ chính + Danh mục Master + Tất cả Màn hình 1:1 + Ctrl+K.
- * - Left Sub-Sidebar trắng sáng thu gọn được, hiển thị chức năng thuộc module đang chọn.
- * - Giữ nguyên toàn bộ route nghiệp vụ, Command Palette (Ctrl+K) và Modal chuyển đổi Sys_User.
+ * App.jsx — Khung ứng dụng QContract eSign Pro (Single Clean Left Sidebar + Mobile Drawer + Top Context Bar).
+ * - Một menu điều hướng trái thống nhất 4 tầng quy trình & Danh mục Master (không lặp menu ngang trên Topbar).
+ * - Nút Xuất Excel (.xlsx) & In / Tải PDF động theo từng màn hình qua VinaPageExportContext.
+ * - Tích hợp Đăng nhập tập trung MiniSSO (OAuth2/OIDC); NĐ 13/2023 tách riêng khỏi màn hình Đăng nhập.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { api, exportContractsPdfUrl, exportContractsXlsxUrl } from './api'
+import { api } from './api'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Flash, Modal } from './components/UiKit'
-import { VinaConsentCheckbox, VinaCopilotDrawer, submitVinaConsent } from './vinacore-ui/index.js'
+import {
+  VinaConsentCheckbox,
+  VinaCopilotDrawer,
+  VinaPageExportProvider,
+  submitVinaConsent,
+  useVinaPageExportContext,
+} from './vinacore-ui/index.js'
 import DashboardPage from './pages/DashboardPage'
 import ContractsPage from './pages/ContractsPage'
 import CreateMultiPage from './pages/CreateMultiPage'
@@ -68,13 +74,6 @@ function buildProcessTiers() {
   }))
 
   return {
-    topTabs: [
-      { key: 'overview', label: 'Tổng quan', icon: 'dashboard', defaultTo: '/' },
-      { key: 'tier1', label: '1. Soạn & Mẫu HĐ', icon: 'layers', defaultTo: '/service-templates' },
-      { key: 'tier2', label: '2. Duyệt & eKYC/OTP', icon: 'signature', defaultTo: '/governance?tab=workflow' },
-      { key: 'tier3', label: '3. Ký số & Gia hạn', icon: 'shield', defaultTo: '/contracts/sign-multi' },
-      { key: 'tier4', label: `4. Lưu trữ & Master (${SCREENS_110.length})`, icon: 'chart', defaultTo: '/document-vault' },
-    ],
     tiers: [
       {
         key: 'tier1',
@@ -154,14 +153,16 @@ function resolveCanonicalTabKey(pathname, search, tiers) {
  * @returns {JSX.Element}
  */
 function Shell() {
-  const { topTabs, tiers } = useMemo(() => buildProcessTiers(), [])
+  const { tiers } = useMemo(() => buildProcessTiers(), [])
   const loc = useLocation()
   const nav = useNavigate()
+  const { exportConfig } = useVinaPageExportContext()
 
   const [activeTabKey, setActiveTabKey] = useState(() => resolveCanonicalTabKey(loc.pathname, loc.search, tiers))
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
+  const [openTiers, setOpenTiers] = useState({ tier1: true, tier2: true, tier3: true, tier4: true })
   const [masterOpen, setMasterOpen] = useState(() => loc.pathname.startsWith('/catalog/'))
   const [cmdOpen, setCmdOpen] = useState(false)
   const [operator, setOperator] = useState(() => {
@@ -171,16 +172,18 @@ function Shell() {
     } catch {}
     return { userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false }
   })
+  const [ssoSession, setSsoSession] = useState({ authenticated: false, loading: true, ssoLoginUrl: '/api/auth/sso/login', authority: 'https://minisso.onrender.com' })
+  const [ssoBanner, setSsoBanner] = useState(null)
   const [loginModal, setLoginModal] = useState(false)
+  const [sessionModal, setSessionModal] = useState(false)
   const [consentModal, setConsentModal] = useState(false)
   const [sysUsers, setSysUsers] = useState([])
   const [loginCode, setLoginCode] = useState('kinhdoanh@htc.vn')
   const [loginPwd, setLoginPwd] = useState('User@123')
-  const [loginTier1, setLoginTier1] = useState(true)
-  const [loginTier2, setLoginTier2] = useState(true)
-  const [loginConsentErr, setLoginConsentErr] = useState(false)
   const [loginBusy, setLoginBusy] = useState(false)
   const [loginMsg, setLoginMsg] = useState(null)
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportErr, setExportErr] = useState(null)
   const [consentEmail, setConsentEmail] = useState('')
   const [consentName, setConsentName] = useState('')
   const [consentTier1, setConsentTier1] = useState(true)
@@ -188,7 +191,40 @@ function Shell() {
   const [consentBusy, setConsentBusy] = useState(false)
   const [consentMsg, setConsentMsg] = useState(null)
 
+  const returnTarget = `#${loc.pathname}${loc.search}`
+  const ssoLoginHref = `${ssoSession?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(returnTarget)}`
+  const ssoAuthority = (ssoSession?.authority || 'https://minisso.onrender.com').replace(/\/$/, '')
+
   useEffect(() => {
+    const sp = new URLSearchParams(window.location.search)
+    const ssoErr = sp.get('sso_error')
+    if (ssoErr) {
+      setSsoBanner({ ok: false, text: `Đăng nhập MiniSSO không hoàn tất: ${ssoErr}` })
+      sp.delete('sso_error')
+      const qs = sp.toString()
+      window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`)
+    }
+    fetch('/api/auth/session', { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(s => {
+        if (!s) return
+        setSsoSession({ ...s, loading: false })
+        if (s.authenticated) {
+          const next = {
+            userCode: s.email || s.sub || s.name || 'SSO_USER',
+            userName: s.name || s.email || 'Người dùng MiniSSO',
+            eMail: s.email || '',
+            tenant: s.tenant || '',
+            roles: Array.isArray(s.roles) && s.roles.length > 0 ? s.roles : ['Kinh doanh B2B'],
+            authenticated: true,
+            viaSso: true,
+          }
+          setOperator(next)
+          localStorage.setItem('mc_operator', JSON.stringify(next))
+        }
+      })
+      .catch(() => {})
+
     fetch('/api/v1/auth/me', { credentials: 'include' })
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
@@ -201,10 +237,8 @@ function Shell() {
             roles: d.roles || [],
             authenticated: true
           }
-          setOperator(next)
+          setOperator(prev => (prev?.viaSso ? prev : next))
           localStorage.setItem('mc_operator', JSON.stringify(next))
-        } else {
-          setOperator({ userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false })
         }
       })
       .catch(() => {})
@@ -245,11 +279,6 @@ function Shell() {
     }
   }, [consentModal, operator])
 
-  const activeModule = useMemo(
-    () => topTabs.find(m => m.key === activeTabKey) || topTabs[0],
-    [topTabs, activeTabKey]
-  )
-
   const commandItems = useMemo(() => {
     const list = []
     const seen = new Set()
@@ -277,8 +306,9 @@ function Shell() {
         if (loc.pathname === it.to) return { group: 'Danh mục Master', page: it.label }
       }
     }
-    return { group: activeModule.label, page: 'Chi tiết phân hệ' }
-  }, [activeModule, tiers, loc])
+    const foundTier = tiers.find(t => t.key === activeTabKey)
+    return { group: foundTier?.title || 'Tổng quan điều hành', page: 'Chi tiết phân hệ' }
+  }, [tiers, activeTabKey, loc])
 
   const q = navQuery.trim().toLowerCase()
   const filterItems = (items) => {
@@ -290,12 +320,22 @@ function Shell() {
     )
   }
 
-  const handleSelectTopTab = (mod) => {
-    setActiveTabKey(mod.key)
-    if (mod.key === 'tier4') setMasterOpen(true)
-    setNavQuery('')
-    setMobileNavOpen(false)
-    nav(mod.defaultTo)
+  const toggleTier = (tierKey) => {
+    setOpenTiers(prev => ({ ...prev, [tierKey]: !prev[tierKey] }))
+  }
+
+  const triggerExport = async (kind) => {
+    const fn = kind === 'pdf' ? exportConfig?.onPdf : exportConfig?.onExcel
+    if (!fn) return
+    setExportBusy(true)
+    setExportErr(null)
+    try {
+      await fn()
+    } catch (e) {
+      setExportErr(e?.message || 'Lỗi xuất tệp báo cáo.')
+    } finally {
+      setExportBusy(false)
+    }
   }
 
   const doSignIn = async (u, customPwd) => {
@@ -305,12 +345,6 @@ function Shell() {
       setLoginMsg({ ok: false, text: 'Vui lòng nhập tài khoản và mật khẩu.' })
       return
     }
-    if (!loginTier1) {
-      setLoginConsentErr(true)
-      setLoginMsg({ ok: false, text: 'Vui lòng tích đồng ý Mức 1 (NĐ 13/2023/NĐ-CP) trước khi đăng nhập.' })
-      return
-    }
-    setLoginConsentErr(false)
     setLoginBusy(true)
     setLoginMsg(null)
     try {
@@ -331,15 +365,6 @@ function Shell() {
         roles: data.roles || ['Kinh doanh B2B'],
         authenticated: true
       }
-      await submitVinaConsent('', {
-        userId: next.userCode,
-        email: next.eMail || (next.userCode.includes('@') ? next.userCode : `${next.userCode}@minicontract.local`),
-        fullName: next.userName,
-        role: next.roles[0] || 'Kinh doanh B2B',
-        systemCode: 'MiniContract',
-        consentProfileAndLogin: loginTier1,
-        consentPreferencesAndAiHistory: loginTier2
-      }).catch(() => {})
       setOperator(next)
       localStorage.setItem('mc_operator', JSON.stringify(next))
       setLoginModal(false)
@@ -352,9 +377,17 @@ function Shell() {
 
   const doSignOut = async () => {
     await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
+    const ssoRes = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .catch(() => null)
     localStorage.removeItem('mc_operator')
     setOperator({ userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false })
+    setSsoSession(s => ({ ...s, authenticated: false }))
     setLoginModal(false)
+    setSessionModal(false)
+    if (ssoRes?.ssoLogoutUrl) {
+      window.location.href = ssoRes.ssoLogoutUrl
+    }
   }
 
   const saveStandaloneConsent = async (e) => {
@@ -399,19 +432,10 @@ function Shell() {
           </div>
         </NavLink>
 
-        <nav className="mc-top-tabs" aria-label="Phân hệ chính">
-          {topTabs.map(mod => (
-            <button
-              key={mod.key}
-              type="button"
-              className={`mc-top-tab ${activeModule.key === mod.key ? 'active' : ''}`}
-              onClick={() => handleSelectTopTab(mod)}
-            >
-              <Icon name={mod.icon} size={14} />
-              <span>{mod.label}</span>
-            </button>
-          ))}
-        </nav>
+        <div className="mc-top-context" aria-label="Ngữ cảnh màn hình hiện tại">
+          <span className="mc-top-crumb-group">{activeBreadcrumb.group.replace(/^Tầng \d+ · /, '')}</span>
+          <span className="mc-top-crumb-page">{activeBreadcrumb.page}</span>
+        </div>
 
         <div className="mc-top-right">
           <button type="button" className="mc-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
@@ -429,15 +453,38 @@ function Shell() {
             <Icon name="qr" size={14} />
             <span>Cổng KH</span>
           </a>
-          <button
-            type="button"
-            className="mc-top-btn"
-            onClick={() => setLoginModal(true)}
-            title="Chuyển đổi tài khoản vận hành"
-          >
-            <Icon name="users" size={14} />
-            <span>{operator.userCode}</span>
-          </button>
+          {ssoSession?.authenticated ? (
+            <>
+              <button
+                type="button"
+                className="mc-top-btn"
+                onClick={() => setSessionModal(true)}
+                title="Thông tin phiên MiniSSO"
+              >
+                <Icon name="users" size={14} />
+                <span>{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
+              </button>
+              <button type="button" className="mc-top-btn" onClick={doSignOut} title="Đăng xuất MiniSSO">
+                Đăng xuất
+              </button>
+            </>
+          ) : (
+            <>
+              <a className="mc-top-btn" href={ssoLoginHref} title="Đăng nhập một lần qua MiniSSO (OAuth2/OIDC)">
+                <Icon name="shield" size={14} />
+                <span>Đăng nhập MiniSSO</span>
+              </a>
+              <button
+                type="button"
+                className="mc-top-btn"
+                onClick={() => setLoginModal(true)}
+                title="Đăng nhập / Chuyển đổi tài khoản vận hành"
+              >
+                <Icon name="users" size={14} />
+                <span>{operator.authenticated ? operator.userCode : 'Demo'}</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -489,13 +536,21 @@ function Shell() {
               const showMaster = tier.key === 'tier4' && (masterOpen || Boolean(q) || loc.pathname.startsWith('/catalog/'))
               if (visible.length === 0 && mVis.length === 0) return null
               const isTierActive = activeTabKey === tier.key
+              const isTierOpen = Boolean(q) || openTiers[tier.key] !== false
               return (
                 <div key={tier.key} className={`mc-tier-block ${isTierActive ? 'tier-active' : ''}`}>
-                  <div className={`mc-tier-head tier-phase-${tier.phase}`} title={tier.title}>
+                  <button
+                    type="button"
+                    className={`mc-tier-head tier-phase-${tier.phase}`}
+                    title={tier.title}
+                    onClick={() => toggleTier(tier.key)}
+                    aria-expanded={isTierOpen}
+                  >
                     <span className="mc-tier-no">{tier.tierNo}</span>
-                    <span className="mc-tier-name">{tier.title.replace(/^Tầng \d+ · /, '')}</span>
-                  </div>
-                  {visible.map(it => {
+                    <span className="mc-tier-name" style={{ flex: 1 }}>{tier.title.replace(/^Tầng \d+ · /, '')}</span>
+                    {!sidebarCollapsed && <span style={{ fontSize: 10 }}>{isTierOpen ? '▾' : '▸'}</span>}
+                  </button>
+                  {isTierOpen && visible.map(it => {
                     const active = isLinkMatched(it.to, loc)
                     return (
                       <NavLink
@@ -512,7 +567,7 @@ function Shell() {
                       </NavLink>
                     )
                   })}
-                  {tier.key === 'tier4' && (tier.masterItems?.length || 0) > 0 && (
+                  {isTierOpen && tier.key === 'tier4' && (tier.masterItems?.length || 0) > 0 && (
                     <>
                       <button
                         type="button"
@@ -553,17 +608,29 @@ function Shell() {
             <div className="breadcrumb">
               <span>{activeBreadcrumb.group}</span>
               <span>/</span>
-              <strong>{activeBreadcrumb.page}</strong>
+              <strong>{exportConfig?.title || activeBreadcrumb.page}</strong>
             </div>
             <div className="row">
-              <a className="btn ghost sm" href={exportContractsXlsxUrl()} download>
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={exportBusy || !exportConfig?.onExcel}
+                onClick={() => triggerExport('excel')}
+                title={exportConfig?.excelLabel ? `Xuất Excel: ${exportConfig.excelLabel}` : 'Xuất Excel màn hình hiện tại'}
+              >
                 <Icon name="excel" size={14} />
-                <span>Xuất Excel (.xlsx)</span>
-              </a>
-              <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer">
+                <span>{exportBusy ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={exportBusy || !exportConfig?.onPdf}
+                onClick={() => triggerExport('pdf')}
+                title={exportConfig?.pdfLabel ? `In / Tải PDF: ${exportConfig.pdfLabel}` : 'In / Tải PDF màn hình hiện tại'}
+              >
                 <Icon name="printer" size={14} />
-                <span>In / Tải PDF</span>
-              </a>
+                <span>{exportBusy ? 'Đang tải...' : 'In / Tải PDF'}</span>
+              </button>
               <NavLink to="/contracts?new=1" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
               <NavLink to="/contracts/sign-multi" className="btn sm">
                 <Icon name="signature" size={14} />
@@ -573,6 +640,8 @@ function Shell() {
           </div>
 
           <main className="content-body">
+            {ssoBanner && <Flash msg={ssoBanner} onClose={() => setSsoBanner(null)} />}
+            {exportErr && <Flash msg={{ ok: false, text: exportErr }} onClose={() => setExportErr(null)} />}
             <Outlet />
           </main>
         </div>
@@ -585,8 +654,56 @@ function Shell() {
         onNavigate={(path) => nav(path)}
       />
 
+      {sessionModal && ssoSession?.authenticated && (
+        <Modal
+          title="Phiên đăng nhập tập trung MiniSSO"
+          onClose={() => setSessionModal(false)}
+          footer={
+            <>
+              <a
+                className="btn ghost sm"
+                href={`${ssoAuthority}/privacy-consent`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Quản trị tài khoản &amp; NĐ 13
+              </a>
+              <button type="button" className="btn danger sm" onClick={doSignOut}>Đăng xuất MiniSSO</button>
+            </>
+          }
+        >
+          <div className="dl">
+            <div className="dl-item"><span className="k">Họ tên</span><span className="v">{ssoSession.name || '—'}</span></div>
+            <div className="dl-item"><span className="k">Email</span><span className="v">{ssoSession.email || '—'}</span></div>
+            <div className="dl-item"><span className="k">Tenant</span><span className="v mono">{ssoSession.tenant || 'default'}</span></div>
+            <div className="dl-item"><span className="k">Vai trò</span><span className="v">{(ssoSession.roles || []).join(', ') || 'User'}</span></div>
+          </div>
+        </Modal>
+      )}
+
       {loginModal && (
-        <Modal title="Đăng nhập & Phân quyền ContractCopilot" onClose={() => setLoginModal(false)}>
+        <Modal title="Đăng nhập Hệ thống QContract Pro" onClose={() => setLoginModal(false)}>
+          <div className="card" style={{ background: '#eef2ff', borderColor: '#c7d2fe', marginBottom: 14, padding: 14 }}>
+            <div style={{ fontWeight: 700, color: '#312e81', marginBottom: 6 }}>Đăng nhập tập trung qua MiniSSO (OAuth2 / OIDC)</div>
+            <div className="muted" style={{ marginBottom: 10 }}>
+              Một tài khoản dùng chung toàn bộ hệ sinh thái VinaCore. Nếu chưa có tài khoản, bạn có thể đăng ký mới và xác nhận NĐ 13/2023 tại cổng MiniSSO.
+            </div>
+            <div className="row">
+              <a className="btn sm" href={ssoLoginHref}>
+                <Icon name="shield" size={14} />
+                <span>Đăng nhập tập trung qua MiniSSO</span>
+              </a>
+              <a
+                className="btn ghost sm"
+                href="https://minisso.onrender.com/register"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Đăng ký tài khoản mới
+              </a>
+            </div>
+          </div>
+
           {loginMsg && <Flash msg={loginMsg} onClose={() => setLoginMsg(null)} />}
           {operator.authenticated && (
             <div className="flash ok" style={{ marginBottom: 12 }}>
@@ -596,7 +713,7 @@ function Shell() {
           )}
           <div className="form-grid" style={{ marginBottom: 10 }}>
             <div>
-              <label>Tài khoản (UserCode / Email)</label>
+              <label>Tài khoản nội bộ (UserCode / Email)</label>
               <input placeholder="VD: kinhdoanh@htc.vn" value={loginCode} onChange={e => setLoginCode(e.target.value)} />
             </div>
             <div>
@@ -604,23 +721,14 @@ function Shell() {
               <input type="password" placeholder="Nhập mật khẩu..." value={loginPwd} onChange={e => setLoginPwd(e.target.value)} />
             </div>
           </div>
-          <div style={{ marginBottom: 12 }}>
-            <VinaConsentCheckbox
-              consentProfileAndLogin={loginTier1}
-              consentPreferencesAndAiHistory={loginTier2}
-              onChangeTier1={setLoginTier1}
-              onChangeTier2={setLoginTier2}
-              showError={loginConsentErr}
-            />
-          </div>
           <div className="toolbar" style={{ justifyContent: 'space-between' }}>
             <div className="row">
               <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('admin@htc.vn'); setLoginPwd('Admin@123') }}>Admin</button>
               <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('phapche@htc.vn'); setLoginPwd('User@123') }}>Pháp chế</button>
               <button type="button" className="btn xs ghost" onClick={() => { setLoginCode('kinhdoanh@htc.vn'); setLoginPwd('User@123') }}>Kinh doanh B2B</button>
             </div>
-            <button type="button" className="btn sm" disabled={loginBusy || !loginTier1} onClick={() => doSignIn(null)}>
-              {loginBusy ? 'Đang xác thực...' : 'Đăng nhập'}
+            <button type="button" className="btn sm" disabled={loginBusy} onClick={() => doSignIn(null)}>
+              {loginBusy ? 'Đang xác thực...' : 'Đăng nhập cục bộ'}
             </button>
           </div>
           <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
@@ -703,35 +811,37 @@ function Shell() {
  */
 export default function App() {
   return (
-    <Routes>
-      <Route path="/ESign/CustomerSign" element={<CustomerSignPublicPage />} />
-      <Route path="/esign/customersign" element={<CustomerSignPublicPage />} />
-      <Route path="/ESign/Success" element={<ESignSuccessPublicPage />} />
-      <Route path="/esign/success" element={<ESignSuccessPublicPage />} />
-      <Route element={<Shell />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/contracts" element={<ContractsPage />} />
-        <Route path="/governance" element={<ContractGovernancePage />} />
-        <Route path="/contracts/create-multi" element={<CreateMultiPage />} />
-        <Route path="/contracts/sign-multi" element={<SignMultiPage />} />
-        <Route path="/contract-parties" element={<ContractPartiesPage />} />
-        <Route path="/temp-contracts" element={<TempContractsPage />} />
-        <Route path="/service-templates" element={<ContractTemplatesLibraryPage />} />
-        <Route path="/pdf-templates" element={<PdfTemplatesPage />} />
-        <Route path="/esign-portal" element={<ESignPortalPage />} />
-        <Route path="/document-vault" element={<DocumentVaultPage />} />
-        <Route path="/esign-workbench" element={<ESignWorkbenchPage />} />
-        <Route path="/customers" element={<CustomersPage />} />
-        <Route path="/products" element={<ProductsPage />} />
-        <Route path="/org-branches" element={<OrgAndUsersPage />} />
-        <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
-        <Route path="/system-ops" element={<SystemAccessPage />} />
-        <Route path="/surveys" element={<SurveysAndContentPage />} />
-        <Route path="/reports" element={<ReportsHubPage />} />
-        <Route path="/screens-1-1" element={<ScreensLauncherPage />} />
-        <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
-        <Route path="*" element={<DashboardPage />} />
-      </Route>
-    </Routes>
+    <VinaPageExportProvider>
+      <Routes>
+        <Route path="/ESign/CustomerSign" element={<CustomerSignPublicPage />} />
+        <Route path="/esign/customersign" element={<CustomerSignPublicPage />} />
+        <Route path="/ESign/Success" element={<ESignSuccessPublicPage />} />
+        <Route path="/esign/success" element={<ESignSuccessPublicPage />} />
+        <Route element={<Shell />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/contracts" element={<ContractsPage />} />
+          <Route path="/governance" element={<ContractGovernancePage />} />
+          <Route path="/contracts/create-multi" element={<CreateMultiPage />} />
+          <Route path="/contracts/sign-multi" element={<SignMultiPage />} />
+          <Route path="/contract-parties" element={<ContractPartiesPage />} />
+          <Route path="/temp-contracts" element={<TempContractsPage />} />
+          <Route path="/service-templates" element={<ContractTemplatesLibraryPage />} />
+          <Route path="/pdf-templates" element={<PdfTemplatesPage />} />
+          <Route path="/esign-portal" element={<ESignPortalPage />} />
+          <Route path="/document-vault" element={<DocumentVaultPage />} />
+          <Route path="/esign-workbench" element={<ESignWorkbenchPage />} />
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/products" element={<ProductsPage />} />
+          <Route path="/org-branches" element={<OrgAndUsersPage />} />
+          <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
+          <Route path="/system-ops" element={<SystemAccessPage />} />
+          <Route path="/surveys" element={<SurveysAndContentPage />} />
+          <Route path="/reports" element={<ReportsHubPage />} />
+          <Route path="/screens-1-1" element={<ScreensLauncherPage />} />
+          <Route path="/catalog/:moduleId" element={<GenericModulePage />} />
+          <Route path="*" element={<DashboardPage />} />
+        </Route>
+      </Routes>
+    </VinaPageExportProvider>
   )
 }

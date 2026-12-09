@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { NavLink, useSearchParams } from 'react-router-dom'
-import { api, fmtDateTime } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDateTime } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function ESignPortalPage() {
   const [sp] = useSearchParams()
@@ -58,6 +59,58 @@ export default function ESignPortalPage() {
   }, [sp])
 
   const isCompleted = signVm?.status === 'Signed' || signVm?.status === 'Finished'
+
+  const buildPortalPayload = () => {
+    if (tab === 'otp') {
+      return {
+        title: 'Danh sách Phiên Xác thực OTP / QR Hợp đồng',
+        subtitle: `Tổng ${otps.length} phiên OTP`,
+        fileName: 'PhienOtpESign',
+        columns: [
+          { key: 'contractCode', label: 'Mã HĐ' },
+          { key: 'partyCode', label: 'Bên ký' },
+          { key: 'channelType', label: 'Kênh' },
+          { key: 'recipient', label: 'Người nhận' },
+          { key: 'flagVerified', label: 'Đã xác thực' },
+        ],
+        rows: otps,
+      }
+    }
+    if (tab === 'notif') {
+      return {
+        title: 'Thông báo Phiên Ký Điện tử',
+        subtitle: `Tổng ${notifs.length} thông báo`,
+        fileName: 'ThongBaoPhienKy',
+        columns: [
+          { key: 'contractCode', label: 'Mã HĐ' },
+          { key: 'partyCode', label: 'Bên' },
+          { key: 'messageText', label: 'Nội dung' },
+          { key: 'createdAt', label: 'Thời gian' },
+          { key: 'isResolved', label: 'Đã xử lý' },
+        ],
+        rows: notifs.map(n => ({ ...n, messageText: n.messageText || n.message || '' })),
+      }
+    }
+    return {
+      title: `Hồ sơ Cổng Ký Đối tác${signVm?.contractCode ? ` — ${signVm.contractCode}` : ''}`,
+      subtitle: `${signVm?.contractTitle || 'Chữ ký đối tác'} · Người ký: ${signVm?.userNameSign || '—'}`,
+      fileName: 'CongKyDoiTac',
+      columns: [
+        { key: 'elementId', label: 'Vị trí ký' },
+        { key: 'elementType', label: 'Loại ký' },
+        { key: 'pageIdx', label: 'Trang' },
+        { key: 'elementSignStatus', label: 'Trạng thái' },
+        { key: 'timeOfSigning', label: 'Thời gian ký' },
+      ],
+      rows: signVm?.elements || [],
+    }
+  }
+
+  useVinaPageExport({
+    title: 'Cổng Ký Đối tác & Xác thực OTP / QR',
+    onExcel: () => exportTableXlsx(buildPortalPayload()),
+    onPdf: () => exportTablePdf(buildPortalPayload()),
+  }, [tab, signVm, otps, notifs])
 
   return (
     <div className="card">

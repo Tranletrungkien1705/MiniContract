@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import {
   api,
+  downloadUrlFile,
+  exportTablePdf,
+  exportTableXlsx,
   fmtDateTime,
   fmtNum,
   networkProvisioningPdfUrl,
@@ -8,6 +11,7 @@ import {
 } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang Quản trị Cấp phát Tenant Network, Hạn mức HĐ, Phân phối Gói mẫu & Bootstrap Luồng ký
@@ -123,6 +127,36 @@ export default function NetworkProvisioningPage() {
   const bundles = overview?.templateBundles || []
   const pillars = overview?.controllerPillars || []
 
+  useVinaPageExport({
+    title: tab === 'pillars' ? '4 Trụ cột Provisioning (ToolGenNetWork)' : 'Cấp phát Tenant Network & Hạn mức',
+    onExcel: () => tab === 'pillars'
+      ? exportTableXlsx({
+          title: '4 Trụ cột Cấp phát Tenant Network',
+          subtitle: `${pillars.length} trụ cột`,
+          fileName: 'TruCotProvisioning',
+          columns: [
+            { key: 'code', label: 'Mã trụ cột' },
+            { key: 'title', label: 'Tên trụ cột' },
+            { key: 'description', label: 'Mô tả' },
+          ],
+          rows: pillars,
+        })
+      : downloadUrlFile(networkProvisioningXlsxUrl(filters), 'CapPhatTenantNetwork.xlsx'),
+    onPdf: () => tab === 'pillars'
+      ? exportTablePdf({
+          title: '4 Trụ cột Cấp phát Tenant Network',
+          subtitle: `${pillars.length} trụ cột`,
+          fileName: 'TruCotProvisioning',
+          columns: [
+            { key: 'code', label: 'Mã trụ cột' },
+            { key: 'title', label: 'Tên trụ cột' },
+            { key: 'description', label: 'Mô tả' },
+          ],
+          rows: pillars,
+        })
+      : downloadUrlFile(networkProvisioningPdfUrl(filters), 'CapPhatTenantNetwork.pdf'),
+  }, [tab, filters.q, filters.status, filters.packageCode, pillars])
+
   return (
     <div>
       <div className="card">
@@ -132,14 +166,6 @@ export default function NetworkProvisioningPage() {
             <div className="muted">Khởi tạo không gian Tenant đa tổ chức, cấp phát hạn mức hợp đồng, phân phối gói mẫu và bootstrap luồng ký số tự động.</div>
           </div>
           <div className="row">
-            <a className="btn ghost sm" href={networkProvisioningXlsxUrl(filters)} download>
-              <Icon name="excel" size={14} />
-              <span>Xuất Excel (.xlsx)</span>
-            </a>
-            <a className="btn ghost sm" href={networkProvisioningPdfUrl(filters)} target="_blank" rel="noreferrer">
-              <Icon name="printer" size={14} />
-              <span>In / Tải PDF</span>
-            </a>
             <button
               type="button"
               className="btn sm"

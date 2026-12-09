@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { exportTablePdf, exportTableXlsx } from '../api'
 import { SCREENS_110 } from '../data/screens110'
-import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Pager } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function ScreensLauncherPage() {
   const [q, setQ] = useState('')
@@ -53,22 +53,18 @@ export default function ScreensLauncherPage() {
     rows: filtered,
   })
 
+  useVinaPageExport({
+    title: `Danh mục ${SCREENS_110.length} Màn hình Nghiệp vụ SPA`,
+    onExcel: () => exportTableXlsx(exportPayload()),
+    onPdf: () => exportTablePdf(exportPayload()),
+  }, [filtered])
+
   return (
     <div className="card">
       <div className="card-header">
         <div>
           <h1 className="card-title">Danh mục {SCREENS_110.length} Màn hình Nghiệp vụ SPA ({folders.length} Phân hệ)</h1>
           <div className="muted">100% chuyển đổi sang React SPA thuần kết nối API thực của MiniContract và hỗ trợ xuất Excel (.xlsx) / PDF.</div>
-        </div>
-        <div className="row">
-          <button type="button" className="btn ghost sm" onClick={() => exportTableXlsx(exportPayload())}>
-            <Icon name="excel" size={14} />
-            <span>Xuất Excel (.xlsx)</span>
-          </button>
-          <button type="button" className="btn ghost sm" onClick={() => exportTablePdf(exportPayload())}>
-            <Icon name="printer" size={14} />
-            <span>In / Tải PDF</span>
-          </button>
         </div>
       </div>
 

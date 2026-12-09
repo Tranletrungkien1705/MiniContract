@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { api, exportRowsToCsv } from '../api'
+import { api, exportRowsToCsv, exportTablePdf, exportTableXlsx } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function OrgAndUsersPage() {
   const [rows, setRows] = useState([])
@@ -24,6 +25,27 @@ export default function OrgAndUsersPage() {
   }
 
   useEffect(() => { load(page, kw, pageSize) }, [page, pageSize])
+
+  const buildOrgPayload = () => ({
+    title: 'Danh sách Chi nhánh, Tổ chức & Cấu hình Chữ ký số',
+    subtitle: `Tổng ${total} chi nhánh / đơn vị`,
+    fileName: 'ChiNhanhChungThuSo',
+    columns: [
+      { key: 'mst', label: 'MST' },
+      { key: 'nntFullName', label: 'Tên đơn vị / Chi nhánh' },
+      { key: 'contactName', label: 'Người đại diện' },
+      { key: 'contactEmail', label: 'Email' },
+      { key: 'signType', label: 'Kiểu CKS' },
+      { key: 'flagActive', label: 'Hoạt động' },
+    ],
+    rows: rows.map(b => ({ ...b, contactName: b.presentBy || b.contactName || '' })),
+  })
+
+  useVinaPageExport({
+    title: 'Đơn vị & Chứng thư số',
+    onExcel: () => exportTableXlsx(buildOrgPayload()),
+    onPdf: () => exportTablePdf(buildOrgPayload()),
+  }, [rows, total])
 
   const saveBranch = async (e) => {
     e.preventDefault()

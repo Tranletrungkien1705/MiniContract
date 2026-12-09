@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { lookups } from '../api'
 
 export function Flash({ msg, onClose }) {
@@ -61,9 +61,17 @@ export function StatusBadge({ value }) {
 }
 
 export function Modal({ title, onClose, size = '', top = false, footer, children }) {
+  const downOnBackdrop = useRef(false)
   return (
-    <div className={`modal-bg ${top ? 'top' : ''}`} onClick={onClose}>
-      <div className={`modal ${size}`} onClick={e => e.stopPropagation()}>
+    <div
+      className={`modal-bg ${top ? 'top' : ''}`}
+      onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose?.()
+        downOnBackdrop.current = false
+      }}
+    >
+      <div className={`modal ${size}`} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
         <div className="modal-head">
           <h2>{title}</h2>
           <button type="button" className="btn gray sm" onClick={onClose}>Đóng</button>
@@ -420,6 +428,7 @@ export function PickerField({ label, type, value, onChange, onPickRow, placehold
 }
 
 export function DetailDrawer({ title, subtitle, onClose, wide = false, footer, children }) {
+  const downOnBackdrop = useRef(false)
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose?.() }
     window.addEventListener('keydown', onKey)
@@ -427,8 +436,18 @@ export function DetailDrawer({ title, subtitle, onClose, wide = false, footer, c
   }, [onClose])
 
   return (
-    <div className="drawer-bg" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`drawer ${wide ? 'wide' : ''}`} onClick={e => e.stopPropagation()}>
+    <div
+      className="drawer-bg"
+      onMouseDown={e => { downOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose?.()
+        downOnBackdrop.current = false
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div className={`drawer ${wide ? 'wide' : ''}`} onMouseDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
         <div className="drawer-head">
           <div>
             <h2 className="drawer-title">{title}</h2>

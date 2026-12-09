@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, downloadCsv, fmtMoney } from '../api'
+import { api, downloadCsv, exportTablePdf, exportTableXlsx, fmtMoney } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const emptyRow = () => ({
   contractNo: '',
@@ -47,6 +48,28 @@ export default function CreateMultiPage() {
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 5000) }
   const up = (k, v) => setF(p => ({ ...p, [k]: v }))
   const upRow = (idx, patch) => setRows(prev => prev.map((r, i) => i === idx ? { ...r, ...patch } : r))
+
+  const buildCreateMultiPayload = () => ({
+    title: 'Bảng Kê Tạo Hợp đồng Hàng loạt theo Lô',
+    subtitle: `Mẫu: ${f.tContractCode || 'Tự do'} · ${rows.length} dòng nhập liệu`,
+    fileName: 'TaoHopDongHangLoat',
+    columns: [
+      { key: 'contractNo', label: 'Số HĐ' },
+      { key: 'customerCode', label: 'Mã KH' },
+      { key: 'customerName', label: 'Tên đối tác / Khách hàng' },
+      { key: 'taxCode', label: 'MST' },
+      { key: 'email', label: 'Email' },
+      { key: 'phone', label: 'SĐT' },
+      { key: 'valContract', label: 'Giá trị' },
+    ],
+    rows,
+  })
+
+  useVinaPageExport({
+    title: 'Tạo Hợp đồng hàng loạt',
+    onExcel: () => exportTableXlsx(buildCreateMultiPayload()),
+    onPdf: () => exportTablePdf(buildCreateMultiPayload()),
+  }, [rows, f.tContractCode])
 
   const buildPayload = (actionMode = 'save') => ({
     ...f,

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { api, exportRowsToCsv } from '../api'
+import { api, exportRowsToCsv, exportTablePdf, exportTableXlsx } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 const emptyCust = {
   customerCode: '',
@@ -42,6 +43,29 @@ export default function CustomersPage() {
   }
 
   useEffect(() => { load(page, kw, pageSize) }, [page, pageSize])
+
+  const buildCustomersPayload = () => ({
+    title: 'Danh sách Đối tác & Khách hàng',
+    subtitle: `Từ khóa: ${kw || 'Tất cả'} · Tổng ${total} đối tác`,
+    fileName: 'DoiTacKhachHang',
+    columns: [
+      { key: 'customerCode', label: 'Mã KH' },
+      { key: 'customerName', label: 'Tên đối tác / Khách hàng' },
+      { key: 'customerType', label: 'Loại' },
+      { key: 'mst', label: 'MST / CCCD' },
+      { key: 'customerEmail', label: 'Email' },
+      { key: 'customerPhoneNo', label: 'SĐT' },
+      { key: 'representName', label: 'Người đại diện' },
+      { key: 'flagActive', label: 'Hoạt động' },
+    ],
+    rows: rows.map(c => ({ ...c, mst: c.mst || c.taxCode || '' })),
+  })
+
+  useVinaPageExport({
+    title: 'Đối tác & Khách hàng',
+    onExcel: () => exportTableXlsx(buildCustomersPayload()),
+    onPdf: () => exportTablePdf(buildCustomersPayload()),
+  }, [rows, total, kw])
 
   const save = async (e) => {
     e.preventDefault()

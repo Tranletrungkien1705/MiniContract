@@ -4,9 +4,10 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { api, fmtDateTime } from '../api'
+import { api, exportTablePdf, exportTableXlsx, fmtDateTime } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Trang Bàn kiểm thử chứng thư số, Giám sát hàng đợi ký số và Chẩn đoán hệ thống.
@@ -52,6 +53,59 @@ export default function ESignWorkbenchPage() {
   }
 
   useEffect(() => { load() }, [])
+
+  const buildWorkbenchPayload = () => {
+    if (tab === 'processing') {
+      return {
+        title: 'Danh sách Tiến trình Ký số Hàng đợi',
+        subtitle: `Tổng ${jobs.length} tiến trình`,
+        fileName: 'TienTrinhKySo',
+        columns: [
+          { key: 'jobCode', label: 'Mã Job' },
+          { key: 'contractCode', label: 'Mã HĐ' },
+          { key: 'fileName', label: 'Tệp PDF' },
+          { key: 'signType', label: 'Phương thức' },
+          { key: 'progressPercent', label: 'Tiến độ (%)' },
+          { key: 'status', label: 'Trạng thái' },
+        ],
+        rows: jobs,
+      }
+    }
+    if (tab === 'health') {
+      return {
+        title: 'Ảnh chụp Sức khỏe Hệ thống Ký số',
+        subtitle: `Trạng thái: ${health?.status || 'OK'}`,
+        fileName: 'SucKhoeHeThongESign',
+        columns: [
+          { key: 'metric', label: 'Thành phần' },
+          { key: 'value', label: 'Giá trị' },
+        ],
+        rows: Object.entries(health || {}).filter(([, v]) => typeof v !== 'object').map(([k, v]) => ({ metric: k, value: String(v) })),
+      }
+    }
+    return {
+      title: 'Nhật ký Kiểm thử Chứng thư & Ký số',
+      subtitle: `Tổng ${logs.length} phiên kiểm thử`,
+      fileName: 'KiemThuChungThuSo',
+      columns: [
+        { key: 'testCode', label: 'Mã phiên' },
+        { key: 'testMode', label: 'Chế độ' },
+        { key: 'contractCode', label: 'Mã HĐ' },
+        { key: 'certSubjectCN', label: 'Chủ thể CA' },
+        { key: 'serialNumber', label: 'Serial CA' },
+        { key: 'issuerCN', label: 'Nhà cung cấp' },
+        { key: 'latencyMs', label: 'Độ trễ (ms)' },
+        { key: 'success', label: 'Kết quả' },
+      ],
+      rows: logs,
+    }
+  }
+
+  useVinaPageExport({
+    title: 'Kiểm thử Ký số & Tiến trình Hàng đợi',
+    onExcel: () => exportTableXlsx(buildWorkbenchPayload()),
+    onPdf: () => exportTablePdf(buildWorkbenchPayload()),
+  }, [tab, logs, jobs, health])
 
   /**
    * Thực thi một phiên kiểm thử chứng thư số / ký số giả lập.

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { api, contractPdfUrl, exportContractsPdfUrl, exportContractsXlsxUrl, fmtDate, fmtMoney } from '../api'
-import { Icon } from '../components/EnterprisePrimitives'
+import { api, contractPdfUrl, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney } from '../api'
 import { DetailDrawer, Flash, Pager, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function SignMultiPage() {
   const nav = useNavigate()
@@ -28,6 +28,27 @@ export default function SignMultiPage() {
   }
 
   useEffect(() => { load(page, pageSize) }, [page, pageSize])
+
+  const buildBatchExportPayload = () => ({
+    title: 'Danh sách Hợp đồng Ký số & Gửi ký theo lô',
+    subtitle: `Trang ${page + 1} · Hiển thị ${rows.length}/${total} hợp đồng · Đã chọn ${Object.keys(sel).filter(k => sel[k]).length}`,
+    fileName: 'KySoHopDongTheoLo',
+    columns: [
+      { key: 'code', label: 'Mã HĐ' },
+      { key: 'contractNo', label: 'Số HĐ' },
+      { key: 'title', label: 'Tiêu đề hợp đồng' },
+      { key: 'value', label: 'Giá trị' },
+      { key: 'currencyCode', label: 'Tiền tệ' },
+      { key: 'status', label: 'Trạng thái' },
+    ],
+    rows,
+  })
+
+  useVinaPageExport({
+    title: 'Ký số & Gửi ký nhiều Hợp đồng theo lô',
+    onExcel: () => exportTableXlsx(buildBatchExportPayload()),
+    onPdf: () => exportTablePdf(buildBatchExportPayload()),
+  }, [rows, total, page, sel])
 
   const selectedIds = Object.keys(sel).filter(k => sel[k]).map(Number)
   const toggleAll = (checked) => {
@@ -61,14 +82,6 @@ export default function SignMultiPage() {
             <div className="muted">Chọn nhiều hợp đồng để gửi ký, ký số USB Token, Server HSM hoặc Remote CA cùng lúc.</div>
           </div>
           <div className="row">
-            <a className="btn ghost sm" href={exportContractsXlsxUrl()} download>
-              <Icon name="excel" size={14} />
-              <span>Xuất Excel (.xlsx)</span>
-            </a>
-            <a className="btn ghost sm" href={exportContractsPdfUrl()} target="_blank" rel="noreferrer">
-              <Icon name="printer" size={14} />
-              <span>In / Tải PDF</span>
-            </a>
             <NavLink className="btn ghost sm" to="/governance">Nhật ký Ký lô Audit</NavLink>
             <button type="button" className="btn ghost sm" onClick={() => load(page, pageSize)}>Làm mới</button>
           </div>

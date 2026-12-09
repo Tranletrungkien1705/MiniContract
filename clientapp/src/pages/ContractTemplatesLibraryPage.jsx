@@ -11,6 +11,7 @@ import {
 } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { Flash, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
  * Thư viện Mẫu Hợp đồng Dịch vụ Điện tử (.pdf / .docx) & Import Các bên ký từ Excel (.xlsx).
@@ -105,8 +106,14 @@ export default function ContractTemplatesLibraryPage() {
       ],
       rows: columns,
     }
-    return (isPdf ? exportTablePdf(payload) : exportTableXlsx(payload)).catch(e => flash(false, e.message))
+    return isPdf ? exportTablePdf(payload) : exportTableXlsx(payload)
   }
+
+  useVinaPageExport({
+    title: 'Thư viện Mẫu HĐ Dịch vụ & Import Các bên',
+    onExcel: () => exportSchemaTable(false),
+    onPdf: () => exportSchemaTable(true),
+  }, [columns])
 
   return (
     <div>
@@ -123,14 +130,6 @@ export default function ContractTemplatesLibraryPage() {
               <Icon name="excel" size={14} />
               <span>Tải Mẫu Import Các bên (.xlsx)</span>
             </a>
-            <button type="button" className="btn ghost sm" onClick={() => exportSchemaTable(false)}>
-              <Icon name="excel" size={14} />
-              <span>Xuất Excel (.xlsx)</span>
-            </button>
-            <button type="button" className="btn ghost sm" onClick={() => exportSchemaTable(true)}>
-              <Icon name="printer" size={14} />
-              <span>In / Tải PDF</span>
-            </button>
           </div>
         </div>
 

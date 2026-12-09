@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, PickerField, StatusBadge } from '../components/UiKit'
+import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 export default function PdfTemplatesPage() {
   const [tab, setTab] = useState('sig')
@@ -25,6 +26,59 @@ export default function PdfTemplatesPage() {
   }
 
   useEffect(() => { load() }, [])
+
+  const buildPdfTplPayload = () => {
+    if (tab === 'param') {
+      return {
+        title: 'Danh mục Tham số Động Hợp đồng',
+        subtitle: `${data.paramElements?.length || 0} tham số`,
+        fileName: 'ThamSoHopDong',
+        columns: [
+          { key: 'paramContractCode', label: 'Mã tham số' },
+          { key: 'paramContractName', label: 'Tên tham số' },
+          { key: 'paramContractType', label: 'Kiểu dữ liệu' },
+          { key: 'paramContractDes', label: 'Mô tả' },
+          { key: 'flagActive', label: 'Trạng thái' },
+        ],
+        rows: data.paramElements || [],
+      }
+    }
+    if (tab === 'pdf') {
+      return {
+        title: 'Cấu hình Tọa độ Ô ký PDF Multi',
+        subtitle: `${pdfData?.pdfElements?.length || 0} ô ký`,
+        fileName: 'CauHinhOKyPdf',
+        columns: [
+          { key: 'contractCode', label: 'Mã HĐ' },
+          { key: 'elementID', label: 'ElementID' },
+          { key: 'elementType', label: 'Loại ô' },
+          { key: 'partyCode', label: 'Bên ký' },
+          { key: 'flagActive', label: 'Trạng thái' },
+        ],
+        rows: pdfData?.pdfElements || [],
+      }
+    }
+    return {
+      title: 'Danh sách Mẫu Chữ ký Điện tử',
+      subtitle: `${data.signatureTemplates?.length || 0} mẫu`,
+      fileName: 'MauChuKyPdf',
+      columns: [
+        { key: 'templateCode', label: 'Mã mẫu' },
+        { key: 'fullName', label: 'Họ tên' },
+        { key: 'position', label: 'Chức vụ' },
+        { key: 'workUnit', label: 'Đơn vị' },
+        { key: 'elementType', label: 'Loại ô' },
+        { key: 'flagActive', label: 'Trạng thái' },
+      ],
+      rows: data.signatureTemplates || [],
+    }
+  }
+
+  useVinaPageExport({
+    title: 'Mẫu PDF & Ô ký',
+    onExcel: () => exportTableXlsx(buildPdfTplPayload()),
+    onPdf: () => exportTablePdf(buildPdfTplPayload()),
+  }, [tab, data, pdfData])
 
   const saveSig = async (e) => {
     e.preventDefault()
