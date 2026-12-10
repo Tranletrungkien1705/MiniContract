@@ -12,6 +12,7 @@ import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Flash, Modal } from './components/UiKit'
 import {
   VinaConsentCheckbox,
+  VinaAppRail,
   VinaCopilotDrawer,
   VinaPageExportProvider,
   submitVinaConsent,
@@ -408,7 +409,9 @@ function Shell() {
   }
 
   return (
-    <div className="mc-shell">
+    <div style={{ display: 'flex', width: '100%', minHeight: '100vh' }}>
+    <VinaAppRail activeKey="CONTRACT" />
+    <div className="mc-shell" style={{ flex: 1, minWidth: 0 }}>
       <header className="mc-topbar">
         <button
           type="button"
@@ -424,7 +427,6 @@ function Shell() {
           className="vc-hamburger-btn"
           onClick={() => setMobileNavOpen(v => !v)}
           aria-label="Mở menu điều hướng"
-          style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}
         >
           ☰
         </button>
@@ -704,6 +706,7 @@ function Shell() {
           'Tạo hợp đồng dịch vụ nháp trị giá 50.000.000 đ'
         ]}
       />
+    </div>
     </div>
   )
 }
