@@ -53,7 +53,13 @@ builder.Services.AddScoped<IContractTemplateService, ContractTemplateService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
 builder.Services.AddMiniContractVinaPlatform(conn);
 builder.Services.AddHttpClient();
-var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY");
+if (string.IsNullOrWhiteSpace(ssoAuthority))
+{
+    if (builder.Environment.IsProduction())
+        throw new InvalidOperationException("SSO_AUTHORITY is required in Production (no default MiniSSO host).");
+    ssoAuthority = "http://localhost:5099";
+}
 var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
 builder.Services.AddMiniContractAuthentication(ssoAuthority);
 builder.Services.AddAuthorization();
@@ -108,7 +114,7 @@ else
 }
 
 app.UseFleetObs();
-var activeSsoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY") ?? "https://minisso.onrender.com";
+var activeSsoAuthority = ssoAuthority;
 FleetObs.ReportLicense(activeSsoAuthority, "minicontract");
 app.UseAuthentication();
 app.UseAuthorization();

@@ -89,7 +89,7 @@ export default function OrgAndUsersPage() {
           </div>
           <button type="button" className="btn sm" onClick={() => { setPage(0); load(0, kw) }}>Tìm kiếm</button>
           <div className="f-item" style={{ minWidth: 220 }}>
-            <label>Đăng ký Tenant Org mới</label>
+            <label>Đăng ký đơn vị mới</label>
             <div className="picker-box">
               <input value={newOrgName} placeholder="Tên tổ chức mới..." onChange={e => setNewOrgName(e.target.value)} />
               <button type="button" className="btn ghost sm" onClick={async () => {

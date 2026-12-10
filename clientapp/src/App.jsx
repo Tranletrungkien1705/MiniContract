@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { CATALOG_REGISTRY } from './data/catalogRegistry'
+import { getSsoAuthority, setSsoAuthority } from './vinacore-ui/config/ssoAuthority'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Flash, Modal } from './components/UiKit'
@@ -15,6 +16,8 @@ import {
   VinaAppRail,
   VinaCopilotDrawer,
   VinaPageExportProvider,
+  VinaI18nProvider,
+  VinaLanguageSwitcher,
   submitVinaConsent,
   useVinaPageExportContext,
 } from './vinacore-ui/index.js'
@@ -172,7 +175,7 @@ function Shell() {
     } catch {}
     return { userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false }
   })
-  const [ssoSession, setSsoSession] = useState({ authenticated: false, loading: true, checked: false, ssoLoginUrl: '/api/auth/sso/login', authority: 'https://minisso.onrender.com' })
+  const [ssoSession, setSsoSession] = useState({ authenticated: false, loading: true, checked: false, ssoLoginUrl: '/api/auth/sso/login', authority: getSsoAuthority() })
   const [ssoError, setSsoError] = useState(() => new URLSearchParams(window.location.search).get('sso_error') || '')
   const [ssoBanner, setSsoBanner] = useState(null)
   const [sessionModal, setSessionModal] = useState(false)
@@ -189,7 +192,7 @@ function Shell() {
   const startSsoLogin = () => {
     window.location.assign(`${ssoSession?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
   }
-  const ssoAuthority = (ssoSession?.authority || 'https://minisso.onrender.com').replace(/\/$/, '')
+  const ssoAuthority = (ssoSession?.authority || getSsoAuthority() || '').replace(/\/$/, '')
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search)
@@ -207,7 +210,9 @@ function Shell() {
           setSsoSession(p => ({ ...p, loading: false, checked: true }))
           return
         }
-        setSsoSession(p => ({ ...p, ...s, loading: false, checked: true }))
+        const auth = s.authority || s.ssoAuthority
+        if (auth) setSsoAuthority(auth)
+        setSsoSession(p => ({ ...p, ...s, authority: auth || p.authority, loading: false, checked: true }))
         if (s.authenticated) {
           const next = {
             userCode: s.email || s.sub || s.name || 'SSO_USER',
@@ -396,7 +401,7 @@ function Shell() {
           <div className="muted" style={{ marginBottom: 16 }}>Vui lòng đăng nhập tập trung để tiếp tục.</div>
           <div className="row" style={{ justifyContent: 'center' }}>
             <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
-            <a className="btn ghost" href="https://minisso.onrender.com/register" target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
+            <a className="btn ghost" href={`${ssoAuthority}/register`} target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
           </div>
         </div>
       </div>
@@ -439,6 +444,7 @@ function Shell() {
         </div>
 
         <div className="mc-top-right">
+          <VinaLanguageSwitcher />
           <button type="button" className="mc-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
@@ -446,7 +452,7 @@ function Shell() {
           </button>
           <a
             className="mc-top-btn"
-            href="https://minisso.onrender.com/customer"
+            href={`${ssoAuthority}/customer`}
             target="_blank"
             rel="noreferrer"
             title="Mở Cổng khách hàng"
@@ -651,7 +657,7 @@ function Shell() {
           <div className="dl">
             <div className="dl-item"><span className="k">Họ tên</span><span className="v">{ssoSession.name || '—'}</span></div>
             <div className="dl-item"><span className="k">Email</span><span className="v">{ssoSession.email || '—'}</span></div>
-            <div className="dl-item"><span className="k">Tenant</span><span className="v mono">{ssoSession.tenant || 'default'}</span></div>
+            <div className="dl-item"><span className="k">Tổ chức</span><span className="v mono">{ssoSession.tenant || '—'}</span></div>
             <div className="dl-item"><span className="k">Vai trò</span><span className="v">{(ssoSession.roles || []).join(', ') || 'User'}</span></div>
           </div>
         </Modal>
@@ -712,6 +718,7 @@ function Shell() {
  */
 export default function App() {
   return (
+    <VinaI18nProvider>
     <VinaPageExportProvider>
       <Routes>
         <Route path="/ESign/CustomerSign" element={<CustomerSignPublicPage />} />
@@ -744,5 +751,6 @@ export default function App() {
         </Route>
       </Routes>
     </VinaPageExportProvider>
+    </VinaI18nProvider>
   )
 }

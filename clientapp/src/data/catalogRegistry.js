@@ -680,7 +680,7 @@ export const CATALOG_REGISTRY = [
     fields: [
       { name: 'userCode', label: 'Mã người dùng', type: 'text', required: true, lockOnEdit: true },
       { name: 'userName', label: 'Họ tên', type: 'text', required: true },
-      { name: 'password', label: 'Mật khẩu (khi tạo mới)', type: 'text' },
+      { name: 'password', label: 'Mật khẩu (khi tạo mới)', type: 'password' },
       { name: 'eMail', label: 'Email', type: 'text', required: true },
       { name: 'phoneNo', label: 'Số điện thoại', type: 'text' },
       { name: 'mst', label: 'MST đơn vị', type: 'text' },

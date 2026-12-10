@@ -311,7 +311,7 @@ export default function ESignWorkbenchPage() {
         {tab === 'health' && health && (
           <div className="kpi-grid">
             <div className="kpi"><div className="kpi-label">Trạng thái Dịch vụ</div><div className="kpi-val" style={{ color: 'var(--ok)' }}>{health.status}</div><div className="kpi-sub">Hệ thống vận hành ổn định</div></div>
-            <div className="kpi"><div className="kpi-label">Hệ quản trị CSDL</div><div className="kpi-val" style={{ fontSize: 19 }}>{health.databaseEngine}</div><div className="kpi-sub">Tenant: {String(health.tenantOrgId).slice(0, 8)}...</div></div>
+            <div className="kpi"><div className="kpi-label">Hệ quản trị CSDL</div><div className="kpi-val" style={{ fontSize: 19 }}>{health.databaseEngine}</div><div className="kpi-sub">Đơn vị: {String(health.tenantOrgId).slice(0, 8)}...</div></div>
             <div className="kpi"><div className="kpi-label">Tổng Hợp đồng</div><div className="kpi-val">{health.contractsCount}</div><div className="kpi-sub">Đối tác: {health.customersCount} · Mẫu: {health.templatesCount}</div></div>
             <div className="kpi"><div className="kpi-label">Kho tài liệu &amp; Job ký</div><div className="kpi-val">{health.documentsCount} / {health.processingJobsCount}</div><div className="kpi-sub">Cập nhật: {fmtDateTime(health.serverTimeUtc)}</div></div>
           </div>

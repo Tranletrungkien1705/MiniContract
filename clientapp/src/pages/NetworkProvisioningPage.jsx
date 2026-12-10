@@ -99,10 +99,10 @@ export default function NetworkProvisioningPage() {
       }
       if (formModal.id) {
         await api.netUpdate(formModal.id, payload)
-        flash(true, `Đã cập nhật Tenant ${formModal.networkID}!`)
+        flash(true, `Đã cập nhật đơn vị ${formModal.networkID}!`)
       } else {
         await api.netCreate(payload)
-        flash(true, 'Đã cấp phát Tenant Network mới!')
+        flash(true, 'Đã cấp phát đơn vị / mạng lưới mới!')
       }
       setFormModal(null)
       await Promise.all([loadOverview(), loadList(page, filters, pageSize)])
@@ -128,10 +128,10 @@ export default function NetworkProvisioningPage() {
   const pillars = overview?.controllerPillars || []
 
   useVinaPageExport({
-    title: tab === 'pillars' ? '4 Trụ cột Provisioning (ToolGenNetWork)' : 'Cấp phát Tenant Network & Hạn mức',
+    title: tab === 'pillars' ? '4 Trụ cột cấp phát đơn vị' : 'Cấp phát đơn vị / mạng lưới & Hạn mức',
     onExcel: () => tab === 'pillars'
       ? exportTableXlsx({
-          title: '4 Trụ cột Cấp phát Tenant Network',
+          title: '4 Trụ cột cấp phát đơn vị / mạng lưới',
           subtitle: `${pillars.length} trụ cột`,
           fileName: 'TruCotProvisioning',
           columns: [
@@ -141,10 +141,10 @@ export default function NetworkProvisioningPage() {
           ],
           rows: pillars,
         })
-      : downloadUrlFile(networkProvisioningXlsxUrl(filters), 'CapPhatTenantNetwork.xlsx'),
+      : downloadUrlFile(networkProvisioningXlsxUrl(filters), 'CapPhatDonViMangLuoi.xlsx'),
     onPdf: () => tab === 'pillars'
       ? exportTablePdf({
-          title: '4 Trụ cột Cấp phát Tenant Network',
+          title: '4 Trụ cột cấp phát đơn vị / mạng lưới',
           subtitle: `${pillars.length} trụ cột`,
           fileName: 'TruCotProvisioning',
           columns: [
@@ -154,7 +154,7 @@ export default function NetworkProvisioningPage() {
           ],
           rows: pillars,
         })
-      : downloadUrlFile(networkProvisioningPdfUrl(filters), 'CapPhatTenantNetwork.pdf'),
+      : downloadUrlFile(networkProvisioningPdfUrl(filters), 'CapPhatDonViMangLuoi.pdf'),
   }, [tab, filters.q, filters.status, filters.packageCode, pillars])
 
   return (
@@ -233,7 +233,7 @@ export default function NetworkProvisioningPage() {
           <>
             <div className="filter-bar">
               <div className="f-item" style={{ flex: 2 }}>
-                <label>Tìm kiếm NetworkID / MST / Tên Tenant / Đại lý</label>
+                <label>Tìm kiếm NetworkID / MST / Tên đơn vị / Đại lý</label>
                 <input
                   value={filters.q}
                   placeholder="VD: NET-VC-001, 0107604212, Đông Đô..."
@@ -348,7 +348,7 @@ export default function NetworkProvisioningPage() {
           <form id="net-form" onSubmit={saveForm} className="form-grid">
             <div><label>Mã NetworkID (trống để tự sinh)</label><input value={formModal.networkID || ''} readOnly={Boolean(formModal.id)} onChange={e => setFormModal(p => ({ ...p, networkID: e.target.value }))} placeholder="VD: NET-VC-099" /></div>
             <div><label>Mã số thuế (MST) *</label><input required value={formModal.mst || ''} onChange={e => setFormModal(p => ({ ...p, mst: e.target.value }))} /></div>
-            <div style={{ gridColumn: '1 / -1' }}><label>Tên đơn vị Tenant *</label><input required value={formModal.tenantName || ''} onChange={e => setFormModal(p => ({ ...p, tenantName: e.target.value }))} /></div>
+            <div style={{ gridColumn: '1 / -1' }}><label>Tên đơn vị *</label><input required value={formModal.tenantName || ''} onChange={e => setFormModal(p => ({ ...p, tenantName: e.target.value }))} /></div>
             <div><label>Mã Đại lý (Dealer)</label><input value={formModal.dealerCode || ''} onChange={e => setFormModal(p => ({ ...p, dealerCode: e.target.value }))} /></div>
             <div><label>Mã Tỉnh/TP</label><input value={formModal.provinceCode || ''} onChange={e => setFormModal(p => ({ ...p, provinceCode: e.target.value }))} /></div>
             <div><label>Tài khoản Quản trị</label><input value={formModal.adminUserCode || ''} onChange={e => setFormModal(p => ({ ...p, adminUserCode: e.target.value }))} /></div>
@@ -410,7 +410,7 @@ export default function NetworkProvisioningPage() {
               <button
                 type="button"
                 className="btn warning sm"
-                onClick={() => runAction(() => api.netToggleStatus(detailData.network.id, detailData.network.provisionStatus === 'SUSPENDED'), 'Đã đổi trạng thái Tenant', detailData.network.id)}
+                onClick={() => runAction(() => api.netToggleStatus(detailData.network.id, detailData.network.provisionStatus === 'SUSPENDED'), 'Đã đổi trạng thái đơn vị', detailData.network.id)}
               >
                 {detailData.network.provisionStatus === 'SUSPENDED' ? 'Kích hoạt lại' : 'Tạm ngưng'}
               </button>
@@ -427,7 +427,7 @@ export default function NetworkProvisioningPage() {
                 onClick={async () => {
                   const id = detailData.network.id
                   setDetailData(null)
-                  await runAction(() => api.netDelete(id), 'Đã xóa hồ sơ Tenant')
+                  await runAction(() => api.netDelete(id), 'Đã xóa hồ sơ đơn vị')
                 }}
               >
                 Xóa
@@ -437,7 +437,7 @@ export default function NetworkProvisioningPage() {
         >
           <div className="dl">
             <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={detailData.network.provisionStatus} /></span></div>
-            <div className="dl-item"><span className="k">Endpoint Tenant</span><span className="v mono">{detailData.network.wsUrlAddr}</span></div>
+            <div className="dl-item"><span className="k">Địa chỉ kết nối đơn vị</span><span className="v mono">{detailData.network.wsUrlAddr}</span></div>
             <div className="dl-item"><span className="k">Hạn mức Còn lại</span><span className="v"><b>{fmtNum(detailData.network.quotaRemain)}</b> / {fmtNum(detailData.network.quotaTotal)} HĐ</span></div>
             <div className="dl-item"><span className="k">Gói mẫu &amp; Tiền tố</span><span className="v">{detailData.network.templateBundleCode} ({detailData.network.seqPrefix})</span></div>
             <div className="dl-item"><span className="k">Luồng ký &amp; CKS</span><span className="v">{detailData.network.signingMode} · {detailData.network.defaultSignType}</span></div>
