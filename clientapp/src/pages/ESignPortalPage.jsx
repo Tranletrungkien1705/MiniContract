@@ -34,17 +34,21 @@ export default function ESignPortalPage() {
     } catch (e) { flash(false, e.message) }
   }
 
+  const toArr = (r) => Array.isArray(r)
+    ? r
+    : (Array.isArray(r?.items) ? r.items : (Array.isArray(r?.data) ? r.data : (Array.isArray(r?.sessions) ? r.sessions : (Array.isArray(r?.notifications) ? r.notifications : []))))
+
   const loadOtps = async () => {
     try {
       const r = await api.listPartyOtps(contractCode || undefined)
-      setOtps(r.items || r || [])
+      setOtps(toArr(r))
     } catch (e) { flash(false, e.message) }
   }
 
   const loadNotifs = async () => {
     try {
       const r = await api.esignNotifications({ contractCode: contractCode || undefined })
-      setNotifs(r.items || r || [])
+      setNotifs(toArr(r))
     } catch (e) { flash(false, e.message) }
   }
 
