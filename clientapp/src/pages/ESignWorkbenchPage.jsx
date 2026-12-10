@@ -212,7 +212,7 @@ export default function ESignWorkbenchPage() {
                 </thead>
                 <tbody>
                   {logs.map(l => (
-                    <tr key={l.id} className="clickable" onClick={() => setDetailRow({ title: `Phiên kiểm thử — ${l.testCode}`, row: l })}>
+                    <tr key={l.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Phiên kiểm thử — ${l.testCode}`, row: l })}>
                       <td className="mono">{l.testCode}</td>
                       <td><span className="pill">{l.testMode}</span></td>
                       <td className="mono">{l.contractCode || '—'}</td>
@@ -272,7 +272,7 @@ export default function ESignWorkbenchPage() {
                 </thead>
                 <tbody>
                   {jobs.map(j => (
-                    <tr key={j.id} className="clickable" onClick={() => setDetailRow({ title: `Tiến trình ký — ${j.jobCode}`, row: j })}>
+                    <tr key={j.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Tiến trình ký — ${j.jobCode}`, row: j })}>
                       <td className="mono">{j.jobCode}</td>
                       <td className="mono">{j.contractCode}</td>
                       <td><b>{j.fileName}</b><div className="muted" style={{ fontSize: 11 }}>{j.resultMessage}</div></td>

@@ -202,7 +202,7 @@ export default function CreateMultiPage() {
               <thead><tr><th>STT</th><th>Số HĐ</th><th>Mã HĐ</th><th>Khách hàng</th><th>Kết quả</th><th>Ghi chú</th></tr></thead>
               <tbody>
                 {(batchRes.items || []).map((it, idx) => (
-                  <tr key={idx} className="clickable" onClick={() => setDetailRow(it)}>
+                  <tr key={idx} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow(it)}>
                     <td>{idx + 1}</td>
                     <td className="mono">{it.contractNo || '—'}</td>
                     <td className="mono">{it.contractCode || '—'}</td>

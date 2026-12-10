@@ -120,7 +120,7 @@ export default function ProductsPage() {
           <thead><tr><th>Mã HH</th><th>Tên hàng hóa</th><th>Loại</th><th>Nhóm</th><th>ĐVT</th><th className="right">Giá bán</th><th>VAT</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {rows.map(p => (
-              <tr key={p.id} className="clickable" onClick={() => setDetail(p)}>
+              <tr key={p.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetail(p)}>
                 <td className="mono">{p.productCodeUser || p.productCode}</td>
                 <td><b>{p.productName}</b></td>
                 <td>{p.productTypeName || p.productType}</td>

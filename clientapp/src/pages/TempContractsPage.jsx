@@ -141,7 +141,7 @@ export default function TempContractsPage() {
           <thead><tr><th>Mã mẫu</th><th>Tên mẫu hợp đồng</th><th>Loại HĐ</th><th>Số bên</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {rows.map(t => (
-              <tr key={t.id} className="clickable" onClick={() => openDetail(t.id)}>
+              <tr key={t.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => openDetail(t.id)}>
                 <td className="mono">{t.tContractCode}</td>
                 <td><b>{t.tContracName}</b></td>
                 <td>{t.contractType || '—'}</td>

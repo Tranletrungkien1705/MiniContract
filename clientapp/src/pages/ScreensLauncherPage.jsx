@@ -111,7 +111,7 @@ export default function ScreensLauncherPage() {
           </thead>
           <tbody>
             {paged.map(s => (
-              <tr key={s.index} className="clickable" onClick={() => setDetailRow(s)}>
+              <tr key={s.index} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow(s)}>
                 <td className="mono">{s.index}</td>
                 <td><span className="nav-badge" style={{ background: '#eef2ff', color: '#3730a3' }}>{s.folder}</span></td>
                 <td>

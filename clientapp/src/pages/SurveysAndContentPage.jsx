@@ -83,7 +83,7 @@ export default function SurveysAndContentPage() {
                 <thead><tr><th>Survey ID</th><th>Mã HĐ</th><th>Khách hàng</th><th>Trạng thái</th></tr></thead>
                 <tbody>
                   {(survey.dispatchLogs || []).map((l, i) => (
-                    <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Nhật ký khảo sát — ${l.surveyId}`, row: l })}><td className="mono">{l.surveyId}</td><td className="mono">{l.contractCode || '—'}</td><td>{l.customerName || '—'}</td><td><StatusBadge value={l.surveyStatus || 'SENT'} /></td></tr>
+                    <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Nhật ký khảo sát — ${l.surveyId}`, row: l })}><td className="mono">{l.surveyId}</td><td className="mono">{l.contractCode || '—'}</td><td>{l.customerName || '—'}</td><td><StatusBadge value={l.surveyStatus || 'SENT'} /></td></tr>
                   ))}
                   {(!survey.dispatchLogs || survey.dispatchLogs.length === 0) && <tr><td colSpan={4} className="center muted">Chưa có nhật ký gửi survey.</td></tr>}
                 </tbody>

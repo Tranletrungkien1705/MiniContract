@@ -208,7 +208,7 @@ export default function ReportsHubPage() {
                     </td></tr>
                   )}
                   {pagedRows.map((r, i) => (
-                    <tr key={i} className="clickable" onClick={() => setDetailRow(r)}>
+                    <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow(r)}>
                       {cols.map(c => {
                         const v = r[c]
                         if (typeof v === 'boolean' || c.toLowerCase().includes('status') || c.toLowerCase() === 'flagactive') {

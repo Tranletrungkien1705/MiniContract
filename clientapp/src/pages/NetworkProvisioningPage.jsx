@@ -282,7 +282,7 @@ export default function NetworkProvisioningPage() {
                   {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu mạng đơn vị...</td></tr>}
                   {!loading && rows.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Không có mạng đơn vị phù hợp.</td></tr>}
                   {!loading && rows.map(n => (
-                    <tr key={n.id} className="clickable" onClick={() => openDetail(n.id)}>
+                    <tr key={n.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => openDetail(n.id)}>
                       <td className="mono"><b>{n.networkID}</b></td>
                       <td className="mono">{n.orgIDSln}</td>
                       <td className="mono">{n.mst}</td>

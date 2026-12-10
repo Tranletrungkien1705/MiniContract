@@ -177,7 +177,7 @@ export default function ContractsPage() {
             {loading && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Đang tải danh sách hợp đồng...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={10} className="center muted" style={{ padding: 20 }}>Chưa có hợp đồng phù hợp.</td></tr>}
             {!loading && rows.map(c => (
-              <tr key={c.id} className="clickable" onClick={() => setOpenId(c.id)}>
+              <tr key={c.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setOpenId(c.id)}>
                 <td className="mono">{c.code}</td>
                 <td className="mono">{c.contractNo || '—'}</td>
                 <td><b>{c.title}</b></td>
@@ -621,7 +621,7 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
               <thead><tr><th>Mã</th><th>Thư mục</th><th>Tên tệp</th><th>Mô tả</th><th></th></tr></thead>
               <tbody>
                 {vaultDocs.map(d => (
-                  <tr key={d.id} className="clickable" onClick={() => {
+                  <tr key={d.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => {
                     setFiles(prev => [...prev, { contractFileName: d.fileName, contractFilePath: d.fileUrl, contractFileDesc: d.description || '', flagPublic: true }])
                     setVaultOpen(false)
                   }}>

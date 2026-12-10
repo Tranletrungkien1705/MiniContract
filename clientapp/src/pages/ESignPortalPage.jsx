@@ -224,7 +224,7 @@ export default function ESignPortalPage() {
                     <thead><tr><th>Vị trí ký</th><th>Loại ký</th><th>Trang</th><th>Trạng thái</th><th>Thời gian ký</th></tr></thead>
                     <tbody>
                       {signVm.elements.map((el, i) => (
-                        <tr key={i} className="clickable" onClick={() => setDetailRow({ title: 'Chi tiết vị trí ký', row: el })}>
+                        <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: 'Chi tiết vị trí ký', row: el })}>
                           <td className="mono">{el.elementId}</td>
                           <td>{el.elementType}</td>
                           <td>Trang {el.pageIdx}</td>
@@ -264,7 +264,7 @@ export default function ESignPortalPage() {
               <thead><tr><th>Mã HĐ</th><th>Bên ký</th><th>Kênh</th><th>Người nhận</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {otps.map((o, i) => (
-                  <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Chi tiết phiên OTP — ${o.contractCode}`, row: o })}>
+                  <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Chi tiết phiên OTP — ${o.contractCode}`, row: o })}>
                     <td className="mono">{o.contractCode}</td>
                     <td className="mono">{o.partyCode}</td>
                     <td>{o.channelType}</td>
@@ -305,7 +305,7 @@ export default function ESignPortalPage() {
               <thead><tr><th>Mã HĐ</th><th>Bên</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {notifs.map(n => (
-                  <tr key={n.id} className="clickable" onClick={() => setDetailRow({ title: `Thông báo phiên ký — ${n.contractCode}`, row: n })}>
+                  <tr key={n.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Thông báo phiên ký — ${n.contractCode}`, row: n })}>
                     <td className="mono">{n.contractCode}</td>
                     <td>{n.partyCode || '—'}</td>
                     <td>{n.messageText || n.message}</td>

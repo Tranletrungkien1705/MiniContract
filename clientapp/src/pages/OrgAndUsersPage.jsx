@@ -109,7 +109,7 @@ export default function OrgAndUsersPage() {
             <thead><tr><th>MST</th><th>Tên đơn vị / Chi nhánh</th><th>Người đại diện</th><th>Email</th><th>Kiểu CKS</th><th>Số cấu hình CKS</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
             <tbody>
               {rows.map(b => (
-                <tr key={b.id} className="clickable" onClick={() => setDetail(b)}>
+                <tr key={b.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetail(b)}>
                   <td className="mono">{b.mst}</td>
                   <td><b>{b.nntFullName}</b></td>
                   <td>{b.presentBy || b.contactName || '—'}</td>

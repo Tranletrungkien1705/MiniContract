@@ -207,7 +207,7 @@ export default function GenericModulePage() {
             {loading && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Đang tải dữ liệu...</td></tr>}
             {!loading && rows.length === 0 && <tr><td colSpan={cols.length + 1} className="center muted" style={{ padding: 20 }}>Chưa có dữ liệu.</td></tr>}
             {!loading && rows.map((row, idx) => (
-              <tr key={getRowKey(row) + '_' + idx} className="clickable" onClick={() => setDetailRow(row)}>
+              <tr key={getRowKey(row) + '_' + idx} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow(row)}>
                 {cols.map(c => {
                   const val = getPropCI(row, c.key)
                   if (typeof val === 'boolean' || c.key.toLowerCase().includes('status') || c.key.toLowerCase().startsWith('flag')) {

@@ -133,7 +133,7 @@ export default function PdfTemplatesPage() {
               <thead><tr><th>Mã mẫu</th><th>Họ tên</th><th>Chức vụ</th><th>Đơn vị</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {(data.signatureTemplates || []).map(s => (
-                  <tr key={s.templateCode} className="clickable" onClick={() => setDetailRow({ type: 'sig', title: `Mẫu chữ ký — ${s.fullName}`, row: s })}>
+                  <tr key={s.templateCode} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ type: 'sig', title: `Mẫu chữ ký — ${s.fullName}`, row: s })}>
                     <td className="mono">{s.templateCode}</td>
                     <td><b>{s.fullName}</b></td>
                     <td>{s.position || '—'}</td>
@@ -164,7 +164,7 @@ export default function PdfTemplatesPage() {
               <thead><tr><th>Mã tham số</th><th>Tên tham số</th><th>Kiểu dữ liệu</th><th>Mô tả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {(data.paramElements || []).map(p => (
-                  <tr key={p.paramContractCode} className="clickable" onClick={() => setDetailRow({ type: 'param', title: `Tham số — ${p.paramContractName}`, row: p })}>
+                  <tr key={p.paramContractCode} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ type: 'param', title: `Tham số — ${p.paramContractName}`, row: p })}>
                     <td className="mono">{p.paramContractCode}</td>
                     <td><b>{p.paramContractName}</b></td>
                     <td>{p.paramContractType}</td>
@@ -185,7 +185,7 @@ export default function PdfTemplatesPage() {
             <thead><tr><th>Mã HĐ</th><th>ElementID</th><th>Loại ô</th><th>Bên ký</th><th>Kích thước trang</th><th>Trạng thái</th></tr></thead>
             <tbody>
               {(pdfData?.pdfElements || []).map((e, i) => (
-                <tr key={i} className="clickable" onClick={() => setDetailRow({ type: 'pdf', title: `Vị trí ô ký PDF — ${e.elementID}`, row: e })}>
+                <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ type: 'pdf', title: `Vị trí ô ký PDF — ${e.elementID}`, row: e })}>
                   <td className="mono">{e.contractCode}</td>
                   <td className="mono">{e.elementID}</td>
                   <td>{e.elementType}</td>

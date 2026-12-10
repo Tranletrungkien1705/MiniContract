@@ -107,7 +107,7 @@ export default function CustomersPage() {
           <thead><tr><th>Mã KH</th><th>Tên đối tác / Khách hàng</th><th>Loại</th><th>MST / CCCD</th><th>Email</th><th>SĐT</th><th>Người đại diện</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
             {rows.map(c => (
-              <tr key={c.id} className="clickable" onClick={() => setDetail(c)}>
+              <tr key={c.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetail(c)}>
                 <td className="mono">{c.customerCode}</td>
                 <td><b>{c.customerName}</b></td>
                 <td>{c.customerType}</td>

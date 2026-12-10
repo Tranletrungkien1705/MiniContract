@@ -333,7 +333,7 @@ export default function ContractGovernancePage() {
                 </thead>
                 <tbody>
                   {pagedWf.map(c => (
-                    <tr key={c.id} className="clickable" onClick={() => openWorkflowDetail(c)}>
+                    <tr key={c.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => openWorkflowDetail(c)}>
                       <td className="mono">
                         <b>{c.code}</b>
                         {c.amendmentNo > 0 && <div className="muted">Phụ lục #{c.amendmentNo}</div>}
@@ -432,7 +432,7 @@ export default function ContractGovernancePage() {
                 </thead>
                 <tbody>
                   {pagedRen.map(a => (
-                    <tr key={a.contractId} className="clickable" onClick={() => setDetailRow({ title: `Hợp đồng sắp hết hạn — ${a.code}`, row: a })}>
+                    <tr key={a.contractId} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Hợp đồng sắp hết hạn — ${a.code}`, row: a })}>
                       <td className="mono">{a.code}</td>
                       <td>
                         <b>{a.title}</b>
@@ -489,7 +489,7 @@ export default function ContractGovernancePage() {
                 </thead>
                 <tbody>
                   {pagedBulk.map(b => (
-                    <tr key={b.id} className="clickable" onClick={() => setDetailRow({ title: `Nhật ký lô ký ${b.batchGuid}`, row: b })}>
+                    <tr key={b.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Nhật ký lô ký ${b.batchGuid}`, row: b })}>
                       <td className="mono">{b.batchGuid}</td>
                       <td><span className="pill">{b.signMode}</span></td>
                       <td><span className="badge success">{b.successCount}/{b.totalContracts} thành công</span></td>
@@ -548,7 +548,7 @@ export default function ContractGovernancePage() {
                 </thead>
                 <tbody>
                   {pagedClauses.map(cl => (
-                    <tr key={cl.id} className="clickable" onClick={() => setDetailRow({ title: `${cl.clauseCode} (${cl.versionTag})`, row: cl })}>
+                    <tr key={cl.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `${cl.clauseCode} (${cl.versionTag})`, row: cl })}>
                       <td className="mono"><b>{cl.clauseCode}</b></td>
                       <td><span className="pill">{cl.versionTag}</span></td>
                       <td>{cl.category}</td>

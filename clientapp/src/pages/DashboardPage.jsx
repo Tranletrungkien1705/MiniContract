@@ -300,7 +300,7 @@ export default function DashboardPage() {
               </thead>
               <tbody>
                 {pendingInbox.map(item => (
-                  <tr key={item.contractId} className="clickable" onClick={() => nav(`/contracts?open=${item.contractId}`)}>
+                  <tr key={item.contractId} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => nav(`/contracts?open=${item.contractId}`)}>
                     <td className="mono">{item.code}</td>
                     <td><b>{item.title}</b><div className="muted" style={{ fontSize: 11 }}>{item.contractNo || 'Chưa cấp số'} · {fmtMoney(item.value, item.currencyCode)}</div></td>
                     <td><span className="pill">{item.signType}</span></td>
@@ -330,7 +330,7 @@ export default function DashboardPage() {
               <thead><tr><th>MST</th><th>Gói dịch vụ</th><th className="right">Cấp</th><th className="right">Đã dùng</th><th className="right">Còn lại</th></tr></thead>
               <tbody>
                 {licenses.map((l, i) => (
-                  <tr key={i} className="clickable" onClick={() => setLicenseDetail(l)}>
+                  <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setLicenseDetail(l)}>
                     <td className="mono">{l.mst}</td>
                     <td>{l.licensePackage || 'Enterprise'}</td>
                     <td className="right tnum">{fmtNum(l.totalQty)}</td>
@@ -357,7 +357,7 @@ export default function DashboardPage() {
             </thead>
             <tbody>
               {recent.map(c => (
-                <tr key={c.id} className="clickable" onClick={() => nav(`/contracts?open=${c.id}`)}>
+                <tr key={c.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => nav(`/contracts?open=${c.id}`)}>
                   <td className="mono">{c.code}</td>
                   <td className="mono">{c.contractNo || '—'}</td>
                   <td><b>{c.title}</b></td>

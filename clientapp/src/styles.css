@@ -396,3 +396,5 @@ tbody tr.clickable { cursor: pointer; }
   .modal { box-shadow: none !important; border: none !important; max-height: none !important; width: 100% !important; }
   .card { border: none !important; box-shadow: none !important; }
 }
+
+.mc-tier-head, .mc-master-toggle { min-height: 38px; }

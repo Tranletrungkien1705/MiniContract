@@ -84,7 +84,7 @@ function buildProcessTiers() {
           { to: '/', label: 'Tổng quan điều hành', icon: 'dashboard', end: true },
           { to: '/service-templates', label: 'Mẫu HĐ Dịch vụ & Nhập khẩu', icon: 'layers' },
           { to: '/temp-contracts', label: 'Mẫu hợp đồng chuẩn', icon: 'fileCheck' },
-          { to: '/pdf-templates', label: 'Mẫu PDF & Ô ký', icon: 'wrench' },
+          { to: '/pdf-templates', label: 'Mẫu PDF & vị trí ký', icon: 'wrench' },
           { to: '/contracts', label: 'Quản lý Hợp đồng', icon: 'order', end: true },
           { to: '/contracts/create-multi', label: 'Tạo HĐ hàng loạt', icon: 'layers' },
         ],
@@ -95,9 +95,9 @@ function buildProcessTiers() {
         phase: 'approve',
         title: 'Tầng 2 · Trình duyệt & Xác thực định danh',
         items: [
-          { to: '/governance?tab=workflow', label: 'Ma trận Duyệt & Ký đa bên', icon: 'shield' },
+          { to: '/governance?tab=workflow', label: 'Duyệt & ký nhiều bên', icon: 'shield' },
           { to: '/contract-parties', label: 'Các bên ký kết', icon: 'users' },
-          { to: '/esign-portal?tab=otp', label: 'Xác thực OTP & Mã QR', icon: 'qr' },
+          { to: '/esign-portal?tab=otp', label: 'Xác thực người ký', icon: 'qr' },
           { to: '/customers', label: 'Đối tác & Khách hàng', icon: 'users' },
           { to: '/products', label: 'Hàng hóa & Định mức', icon: 'warehouse' },
         ],
@@ -109,9 +109,9 @@ function buildProcessTiers() {
         title: 'Tầng 3 · Ký số điện tử & Gia hạn',
         items: [
           { to: '/contracts/sign-multi', label: 'Ký số & Gửi nhiều HĐ', icon: 'signature' },
-          { to: '/esign-portal?tab=portal', label: 'Cổng ký đối tác trực tuyến', icon: 'qr' },
-          { to: '/esign-workbench?tab=processing', label: 'Kiểm thử & Tiến trình ký số', icon: 'activity' },
-          { to: '/governance?tab=renewals', label: 'Thanh toán & Gia hạn 30/60/90 ngày', icon: 'finance' },
+          { to: '/esign-portal?tab=portal', label: 'Cổng ký trực tuyến', icon: 'qr' },
+          { to: '/esign-workbench?tab=processing', label: 'Theo dõi tiến trình ký', icon: 'activity' },
+          { to: '/governance?tab=renewals', label: 'Gia hạn hợp đồng sắp hết hạn', icon: 'finance' },
         ],
       },
       {
@@ -125,7 +125,7 @@ function buildProcessTiers() {
           { to: '/screens-1-1', label: `Tất cả màn hình nghiệp vụ (${SCREENS_110.length})`, icon: 'activity', count: SCREENS_110.length },
           { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
           { to: '/network-provisioning', label: 'Cấp phát mạng đơn vị', icon: 'layers' },
-          { to: '/system-ops', label: 'Phân quyền · Kênh gửi · Hạn mức', icon: 'settings' },
+          { to: '/system-ops', label: 'Phân quyền & hạn mức', icon: 'settings' },
           { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
         ],
         masterItems,
@@ -162,10 +162,7 @@ function Shell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [navQuery, setNavQuery] = useState('')
-  const [openGroups, setOpenGroups] = useState(() => {
-    const k = resolveCanonicalTabKey(loc.pathname, loc.search, tiers)
-    return { [k === 'overview' ? 'tier1' : k]: true }
-  })
+  const [openGroups, setOpenGroups] = useState({}) // mặc định đóng tất cả nhóm
   const [masterOpen, setMasterOpen] = useState(() => loc.pathname.startsWith('/catalog/'))
   const [cmdOpen, setCmdOpen] = useState(false)
   const [operator, setOperator] = useState(() => {
@@ -251,8 +248,6 @@ function Shell() {
     setExportErr(null)
     const key = resolveCanonicalTabKey(loc.pathname, loc.search, tiers)
     setActiveTabKey(key)
-    const gk = key === 'overview' ? 'tier1' : key
-    setOpenGroups(prev => (prev[gk] ? prev : { ...prev, [gk]: true }))
     if (loc.pathname.startsWith('/catalog/')) setMasterOpen(true)
   }, [loc.pathname, loc.search, tiers])
 
@@ -434,7 +429,7 @@ function Shell() {
           <div className="mc-brand-mark">HD</div>
           <div>
             <div className="mc-brand-name">Hợp đồng Điện tử</div>
-            <div className="mc-brand-sub">VinaCore</div>
+            <div className="mc-brand-sub">Hệ thống quản lý</div>
           </div>
         </NavLink>
 
@@ -454,21 +449,21 @@ function Shell() {
             href="https://minisso.onrender.com/customer"
             target="_blank"
             rel="noreferrer"
-            title="Mở Cổng Khách hàng MiniSSO"
+            title="Mở Cổng khách hàng"
           >
             <Icon name="qr" size={14} />
-            <span>Cổng KH</span>
+            <span>Cổng khách hàng</span>
           </a>
           <button
             type="button"
             className="mc-top-btn"
             onClick={() => setSessionModal(true)}
-            title="Thông tin phiên MiniSSO"
+            title="Thông tin phiên đăng nhập"
           >
             <Icon name="users" size={14} />
             <span>{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
           </button>
-          <button type="button" className="mc-top-btn" onClick={doSignOut} title="Đăng xuất MiniSSO">
+          <button type="button" className="mc-top-btn" onClick={doSignOut} title="Đăng xuất">
             Đăng xuất
           </button>
         </div>
@@ -649,7 +644,7 @@ function Shell() {
               >
                 Quản trị tài khoản &amp; NĐ 13
               </a>
-              <button type="button" className="btn danger sm" onClick={doSignOut}>Đăng xuất MiniSSO</button>
+              <button type="button" className="btn danger sm" onClick={doSignOut}>Đăng xuất</button>
             </>
           }
         >

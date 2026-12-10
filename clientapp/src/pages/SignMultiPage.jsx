@@ -143,7 +143,7 @@ export default function SignMultiPage() {
             </thead>
             <tbody>
               {rows.map(c => (
-                <tr key={c.id} className="clickable" onClick={() => setDetailRow(c)}>
+                <tr key={c.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow(c)}>
                   <td className="center" onClick={e => e.stopPropagation()}>
                     <input type="checkbox" checked={Boolean(sel[c.id])} onChange={e => setSel(p => ({ ...p, [c.id]: e.target.checked }))} />
                   </td>
@@ -200,7 +200,7 @@ export default function SignMultiPage() {
                     const isOk = Boolean(it.ok ?? it.success ?? it.message === 'OK')
                     const cid = it.contractId ?? it.id
                     return (
-                      <tr key={idx} className="clickable" onClick={() => cid && nav(`/contracts?open=${cid}`)}>
+                      <tr key={idx} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => cid && nav(`/contracts?open=${cid}`)}>
                         <td>{idx + 1}</td>
                         <td className="mono">{it.contractCode || it.code || (cid ? `#${cid}` : '—')}</td>
                         <td className="mono">{it.contractNo || '—'}</td>

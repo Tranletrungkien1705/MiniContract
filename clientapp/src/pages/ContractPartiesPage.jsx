@@ -101,7 +101,7 @@ export default function ContractPartiesPage() {
             </thead>
             <tbody>
               {items.slice(page * pageSize, (page + 1) * pageSize).map(it => (
-                <tr key={it.id} className="clickable" onClick={() => setDetailRow({ type: 'party', title: `Bên tham gia — ${it.partyName || it.customerName}`, row: it })}>
+                <tr key={it.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ type: 'party', title: `Bên tham gia — ${it.partyName || it.customerName}`, row: it })}>
                   <td className="mono">{it.contractCode}</td>
                   <td className="mono">{it.partyCode}</td>
                   <td><b>{it.partyName || it.customerName}</b></td>
@@ -133,7 +133,7 @@ export default function ContractPartiesPage() {
               <thead><tr><th>Mã HĐ</th><th>Mã Bên</th><th>Mã Người ký</th><th>Họ tên</th><th>Email</th><th>SĐT</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {users.map(u => (
-                  <tr key={u.id} className="clickable" onClick={() => setDetailRow({ type: 'signer', title: `Người ký — ${u.userNameSign}`, row: u })}>
+                  <tr key={u.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ type: 'signer', title: `Người ký — ${u.userNameSign}`, row: u })}>
                     <td className="mono">{u.contractCode}</td>
                     <td className="mono">{u.partyCode}</td>
                     <td className="mono">{u.userCodeSign}</td>

@@ -196,7 +196,7 @@ export default function SystemAccessPage() {
                 <thead><tr><th>Mã Object</th><th>Tên chức năng</th><th>Loại</th></tr></thead>
                 <tbody>
                   {(groupObjData?.assignedAccesses || groupObjData?.allObjects || []).slice(0, 30).map((o, i) => (
-                    <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Chức năng — ${o.objectName || o.so_ObjectName || o.objectCode}`, row: o })}><td className="mono">{o.objectCode || o.so_ObjectCode}</td><td>{o.objectName || o.so_ObjectName}</td><td>{o.objectType || o.so_ObjectType}</td></tr>
+                    <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Chức năng — ${o.objectName || o.so_ObjectName || o.objectCode}`, row: o })}><td className="mono">{o.objectCode || o.so_ObjectCode}</td><td>{o.objectName || o.so_ObjectName}</td><td>{o.objectType || o.so_ObjectType}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -207,7 +207,7 @@ export default function SystemAccessPage() {
                 <thead><tr><th>Mã User</th><th>Họ tên</th><th>Email</th></tr></thead>
                 <tbody>
                   {(groupUserData?.usersInGroup || []).map((u, i) => (
-                    <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Tài khoản — ${u.userName || u.userCode}`, row: u })}><td className="mono">{u.userCode}</td><td>{u.userName || '—'}</td><td>{u.eMail || '—'}</td></tr>
+                    <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Tài khoản — ${u.userName || u.userCode}`, row: u })}><td className="mono">{u.userCode}</td><td>{u.userName || '—'}</td><td>{u.eMail || '—'}</td></tr>
                   ))}
                   {(!groupUserData?.usersInGroup || groupUserData.usersInGroup.length === 0) && <tr><td colSpan={3} className="center muted">Chưa có user trong nhóm.</td></tr>}
                 </tbody>
@@ -228,7 +228,7 @@ export default function SystemAccessPage() {
             </thead>
             <tbody>
               {(notifyMatrix.users || []).map(u => (
-                <tr key={u.userCode} className="clickable" onClick={() => setDetailRow({ title: `Phân quyền thông báo — ${u.userName}`, row: u })}>
+                <tr key={u.userCode} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Phân quyền thông báo — ${u.userName}`, row: u })}>
                   <td><b>{u.userName}</b> <span className="mono muted">({u.userCode})</span></td>
                   {(notifyMatrix.notifyTypes || []).map(t => {
                     const m = (notifyMatrix.mappings || []).find(x => x.userCode === u.userCode && x.notifyType === t.notifyType)
@@ -256,7 +256,7 @@ export default function SystemAccessPage() {
               <thead><tr><th>MST</th><th>Gói</th><th>Tổng cấp</th><th>Đã dùng</th><th>Còn lại</th><th>Trạng thái</th></tr></thead>
               <tbody>
                 {licenses.map((l, i) => (
-                  <tr key={i} className="clickable" onClick={() => setDetailRow({ title: `Hạn mức License — ${l.mst}`, row: l })}><td className="mono">{l.mst}</td><td>{l.licensePackage}</td><td>{l.totalQty}</td><td>{l.totalQtyUsed}</td><td><b>{l.qtyRemain}</b></td><td><StatusBadge value={l.flagActive} /></td></tr>
+                  <tr key={i} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Hạn mức License — ${l.mst}`, row: l })}><td className="mono">{l.mst}</td><td>{l.licensePackage}</td><td>{l.totalQty}</td><td>{l.totalQtyUsed}</td><td><b>{l.qtyRemain}</b></td><td><StatusBadge value={l.flagActive} /></td></tr>
                 ))}
               </tbody>
             </table>

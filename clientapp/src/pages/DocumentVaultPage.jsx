@@ -206,7 +206,7 @@ export default function DocumentVaultPage() {
                 <tr><td colSpan={10} className="center muted" style={{ padding: 24 }}>Không có tài liệu nào trong thư mục này.</td></tr>
               )}
               {!loading && rows.map(r => (
-                <tr key={r.id} className="clickable" onClick={() => setDetail(r)}>
+                <tr key={r.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetail(r)}>
                   <td className="center" onClick={e => e.stopPropagation()}>
                     <input type="checkbox" checked={selectedIds.includes(r.id)} onChange={() => togglePick(r.id)} />
                   </td>
