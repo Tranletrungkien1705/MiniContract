@@ -155,7 +155,7 @@ public class EnterpriseClosureTests
             builder.Services.AddScoped<IEnterpriseClosureService>(_ => closureSvc);
             builder.Services.AddScoped<IContractService>(_ => cSvc);
             builder.Services.AddScoped<ITempContractService>(_ => tplSvc);
-            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddMiniContractAuthentication("https://minisso-pw2f.onrender.com");
             builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1EnterpriseClosureController).Assembly);
 

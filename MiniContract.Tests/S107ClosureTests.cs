@@ -63,7 +63,7 @@ public class S107ClosureTests
             builder.Services.AddSingleton(db);
             builder.Services.AddScoped<IContractTemplateService>(sp =>
                 new ContractTemplateService(db, sp.GetRequiredService<ITenantContext>()));
-            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddMiniContractAuthentication("https://minisso-pw2f.onrender.com");
             builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1ContractTemplatesController).Assembly);
 
@@ -162,7 +162,7 @@ public class S107ClosureTests
             builder.Services.AddSingleton<ITenantContext>(new TenantContext { OrgId = TenantContext.DefaultOrgId });
             builder.Services.AddSingleton(db);
             builder.Services.AddScoped<INetworkProvisioningService>(_ => new NetworkProvisioningService(db));
-            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddMiniContractAuthentication("https://minisso-pw2f.onrender.com");
             builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1NetworkProvisioningController).Assembly);
 

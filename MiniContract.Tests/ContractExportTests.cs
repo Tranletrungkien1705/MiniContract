@@ -165,7 +165,7 @@ public class ContractExportTests
             builder.Services.AddScoped<IContractExportService>(_ => exportSvc);
             builder.Services.AddScoped<ICustomerService>(_ => customerSvc);
             builder.Services.AddScoped<ITempContractService>(_ => tempSvc);
-            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddMiniContractAuthentication("https://minisso-pw2f.onrender.com");
             builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1ExportController).Assembly);
 

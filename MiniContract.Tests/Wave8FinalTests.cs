@@ -152,7 +152,7 @@ public class Wave8FinalTests
             builder.Services.AddScoped<IContractExportService, ContractExportService>();
             builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
             builder.Services.AddFleetObs();
-            builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            builder.Services.AddMiniContractAuthentication("https://minisso-pw2f.onrender.com");
             builder.Services.AddAuthorization();
             builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1Controller).Assembly);
 

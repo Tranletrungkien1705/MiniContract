@@ -174,7 +174,7 @@ public class Wave7Tests
             testBuilder.Services.AddScoped<IContractExportService, ContractExportService>();
             testBuilder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
             testBuilder.Services.AddFleetObs();
-            testBuilder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+            testBuilder.Services.AddMiniContractAuthentication("https://minisso-pw2f.onrender.com");
             testBuilder.Services.AddAuthorization();
             testBuilder.Services.AddControllers().AddApplicationPart(typeof(ApiV1Controller).Assembly);
             await using var testApp = testBuilder.Build();

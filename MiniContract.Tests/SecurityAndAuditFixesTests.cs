@@ -247,7 +247,7 @@ public class SecurityAndAuditFixesTests
                 builder.Services.AddScoped<IUserService, UserService>();
                 builder.Services.AddScoped<ITempContractService, TempContractService>();
                 builder.Services.AddFleetObs();
-                builder.Services.AddMiniContractAuthentication("https://minisso.onrender.com");
+                builder.Services.AddMiniContractAuthentication("https://minisso-pw2f.onrender.com");
                 builder.Services.AddAuthorization();
                 builder.Services.AddControllers().AddApplicationPart(typeof(ApiV1Controller).Assembly);
 
