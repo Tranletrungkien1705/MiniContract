@@ -10,6 +10,7 @@ import {
   templateStandardUrl,
 } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
+import { openPdfPreview } from '../components/PdfPreviewModal'
 import { Flash, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
@@ -185,10 +186,18 @@ export default function ContractTemplatesLibraryPage() {
                   {(tpl.highlights || []).map((h, i) => <li key={i}>{h}</li>)}
                 </ul>
                 <div className="row" style={{ justifyContent: 'flex-start' }}>
-                  <a className="btn sm" href={pdfUrl} target="_blank" rel="noreferrer">
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => openPdfPreview({
+                      url: pdfUrl,
+                      title: `${tpl.name} — ${selectedContract?.code || 'Mẫu chuẩn'}`,
+                      fileName: `${tpl.code}-${selectedContractId || 'sample'}.pdf`,
+                    })}
+                  >
                     <Icon name="printer" size={14} />
-                    <span>In / Tải PDF (.pdf)</span>
-                  </a>
+                    <span>Xem &amp; In PDF (.pdf)</span>
+                  </button>
                   <a className="btn ghost sm" href={docxUrl} download>
                     <Icon name="download" size={14} />
                     <span>Tải Word (.docx)</span>

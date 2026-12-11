@@ -4,8 +4,10 @@
  */
 import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { api, exportTablePdf, exportTableXlsx, fmtDateTime } from '../api'
+import { api, contractPdfUrl, exportTablePdf, exportTableXlsx, fmtDateTime } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
+import ESignModal from '../components/ESignModal'
+import { openPdfPreview } from '../components/PdfPreviewModal'
 import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
@@ -25,6 +27,9 @@ export default function ESignWorkbenchPage() {
   const [logs, setLogs] = useState([])
   const [jobs, setJobs] = useState([])
   const [health, setHealth] = useState(null)
+  const [contractsList, setContractsList] = useState([])
+  const [selectedSignContractId, setSelectedSignContractId] = useState('')
+  const [esignModalContractId, setEsignModalContractId] = useState(null)
   const [detailRow, setDetailRow] = useState(null)
   const [msg, setMsg] = useState(null)
   const [testForm, setTestForm] = useState({ testMode: 'DIGITAL', contractCode: 'HD2605-0005', serialNumber: '', certTaxCode: '0100112233' })
@@ -39,14 +44,21 @@ export default function ESignWorkbenchPage() {
   /** Tải toàn bộ nhật ký kiểm thử, phiên xử lý ký số và trạng thái hệ thống */
   const load = async () => {
     try {
-      const [dRes, jRes, hRes] = await Promise.all([
+      const [dRes, jRes, hRes, cRes] = await Promise.all([
         api.diagnosticLogs(30),
         api.processingJobs(),
         api.systemHealth(),
+        api.contracts({ page: 0, pageSize: 20 }),
       ])
       setLogs(dRes.items || [])
       setJobs(jRes.items || [])
       setHealth(hRes)
+      const cItems = cRes.items || []
+      setContractsList(cItems)
+      if (!selectedSignContractId && cItems.length > 0) {
+        const firstOpen = cItems.find(x => x.status !== 3 && x.status !== 4) || cItems[0]
+        setSelectedSignContractId(String(firstOpen.id))
+      }
     } catch (e) {
       flash(false, e.message)
     }
@@ -148,7 +160,46 @@ export default function ESignWorkbenchPage() {
             <h1 className="card-title">Kiểm thử Ký số &amp; Giám sát Tiến trình</h1>
             <div className="muted">Kiểm tra chứng thư USB Token / Server HSM / Remote CA, theo dõi tiến trình ký số và sức khỏe dịch vụ.</div>
           </div>
-          <button type="button" className="btn ghost sm" onClick={load}>Làm mới dữ liệu</button>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {contractsList.length > 0 && (
+              <select
+                value={selectedSignContractId}
+                onChange={e => setSelectedSignContractId(e.target.value)}
+                style={{ width: 'auto', maxWidth: 260, fontSize: 12.5 }}
+                aria-label="Chọn hợp đồng để ký điện tử"
+              >
+                {contractsList.map(c => (
+                  <option key={c.id} value={c.id}>{c.contractNo || c.code} — {c.title}</option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              className="btn success sm"
+              disabled={!selectedSignContractId}
+              onClick={() => setEsignModalContractId(Number(selectedSignContractId))}
+            >
+              <Icon name="signature" size={14} />
+              <span>Ký điện tử (E-Sign)</span>
+            </button>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={!selectedSignContractId}
+              onClick={() => {
+                const found = contractsList.find(c => String(c.id) === String(selectedSignContractId))
+                openPdfPreview({
+                  url: contractPdfUrl(selectedSignContractId, true),
+                  title: `Hợp đồng ${found?.contractNo || found?.code || selectedSignContractId}`,
+                  fileName: `HopDong-${found?.code || selectedSignContractId}.pdf`,
+                })
+              }}
+            >
+              <Icon name="printer" size={14} />
+              <span>Xem &amp; In PDF</span>
+            </button>
+            <button type="button" className="btn ghost sm" onClick={load}>Làm mới dữ liệu</button>
+          </div>
         </div>
 
         <Flash msg={msg} onClose={() => setMsg(null)} />
@@ -326,6 +377,14 @@ export default function ESignWorkbenchPage() {
         >
           <DetailFieldGrid record={detailRow.row} />
         </DetailDrawer>
+      )}
+
+      {esignModalContractId && (
+        <ESignModal
+          contractId={esignModalContractId}
+          onClose={() => setEsignModalContractId(null)}
+          onSigned={() => load()}
+        />
       )}
     </div>
   )

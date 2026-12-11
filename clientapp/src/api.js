@@ -164,8 +164,8 @@ export function exportTablePdf(payload) {
   return downloadExportBlob('/export/table.pdf', payload, 'pdf')
 }
 
-export function contractPdfUrl(id) {
-  return `/Contract/Pdf/${id}`
+export function contractPdfUrl(id, inline = false) {
+  return inline ? `/Contract/Pdf/${id}?inline=true` : `/Contract/Pdf/${id}`
 }
 
 export const api = {
@@ -430,6 +430,12 @@ export const api = {
   netDistributeTemplates: (id, b) => reqData(`/network-provisioning/networks/${id}/templates`, { method: 'POST', body: b }),
   netBootstrapWorkflow: (id, b) => reqData(`/network-provisioning/networks/${id}/workflow-bootstrap`, { method: 'POST', body: b }),
   netToggleStatus: (id, active) => reqData(`/network-provisioning/networks/${id}/toggle-status`, { method: 'POST', body: { active } }),
+
+  // Brevo REST API v3 Email Gateway
+  emailConfig: () => reqData('/email/config'),
+  saveEmailConfig: (b) => reqData('/email/config', { method: 'POST', body: b }),
+  testEmail: (b) => reqData('/email/test', { method: 'POST', body: b }),
+  sendContractEmail: (contractId, b = {}) => reqData(`/email/send-contract/${contractId}`, { method: 'POST', body: b }),
 }
 
 export const lookups = {

@@ -53,14 +53,12 @@ public sealed class ApiV1ExportController(IContractExportService exportSvc) : Co
         [FromQuery] string? sendStatus,
         [FromQuery] DateTime? fromDate,
         [FromQuery] DateTime? toDate,
-        [FromQuery] bool needToSign = false)
+        [FromQuery] bool needToSign = false,
+        [FromQuery] string? inline = null)
     {
         var bytes = await exportSvc.ExportContractsPdfAsync(BuildFilter(
             status, q, contractNo, contractCode, signBy, typeId, sendStatus, fromDate, toDate, needToSign));
-        return File(
-            bytes,
-            "application/pdf",
-            $"BaoCaoHopDong-{DateTime.Now:yyyyMMdd-HHmm}.pdf");
+        return PdfResult(bytes, $"BaoCaoHopDong-{DateTime.Now:yyyyMMdd-HHmm}.pdf", IsInlineParam(inline));
     }
 
     /// <summary>
@@ -99,11 +97,24 @@ public sealed class ApiV1ExportController(IContractExportService exportSvc) : Co
     [HttpGet("contracts/{id:int}/pdf")]
     [HttpGet("/Contract/Pdf/{id:int}")]
     [Produces("application/pdf")]
-    public async Task<IActionResult> ExportSingleContractPdf(int id)
+    public async Task<IActionResult> ExportSingleContractPdf(int id, [FromQuery] string? inline = null)
     {
         var bytes = await exportSvc.ExportSingleContractPdfAsync(id);
         if (bytes == null) return NotFound(new { error = "Không tìm thấy hợp đồng." });
-        return File(bytes, "application/pdf", $"HopDong-{id}-{DateTime.Now:yyyyMMdd}.pdf");
+        return PdfResult(bytes, $"HopDong-{id}-{DateTime.Now:yyyyMMdd}.pdf", IsInlineParam(inline));
+    }
+
+    private static bool IsInlineParam(string? v) =>
+        string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "1", StringComparison.Ordinal);
+
+    private IActionResult PdfResult(byte[] bytes, string fileName, bool inline)
+    {
+        if (inline)
+        {
+            Response.Headers["Content-Disposition"] = $"inline; filename=\"{fileName}\"";
+            return File(bytes, "application/pdf");
+        }
+        return File(bytes, "application/pdf", fileName);
     }
 
     /// <summary>

@@ -70,7 +70,8 @@ public sealed class ContractTemplateService(AppDbContext db, ITenantContext tena
         int Quantity,
         decimal UnitPrice,
         string ContractTitle,
-        string CustomBody);
+        string CustomBody,
+        IReadOnlyList<ElectronicSignatureStampInfo> SignatureStamps);
 
     public async Task<object> GetCatalogAsync()
     {
@@ -502,6 +503,8 @@ public sealed class ContractTemplateService(AppDbContext db, ITenantContext tena
         {
             contract = await db.Contracts
                 .Include(c => c.Parties)
+                .Include(c => c.Signatures)
+                .Include(c => c.Elements)
                 .Include(c => c.Type)
                 .AsNoTracking()
                 .OrderBy(c => c.Id)
@@ -511,6 +514,8 @@ public sealed class ContractTemplateService(AppDbContext db, ITenantContext tena
         {
             contract = await db.Contracts
                 .Include(c => c.Parties)
+                .Include(c => c.Signatures)
+                .Include(c => c.Elements)
                 .Include(c => c.Type)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == contractId);
@@ -589,6 +594,39 @@ public sealed class ContractTemplateService(AppDbContext db, ITenantContext tena
             unitPrice = totalVal;
         }
 
+        var sigs = contract?.Signatures ?? [];
+        var sigByParty = sigs.GroupBy(s => s.PartyId).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.SignedAt).First());
+        var providerParty = parties.FirstOrDefault(p => p.Role == PartyRole.PartyA);
+
+        ElectronicSignatureStampInfo BuildStamp(string roleHeader, string companyName, string defaultRep, string defaultPos, ContractParty? p)
+        {
+            ContractSignature? sig = null;
+            if (p != null) sigByParty.TryGetValue(p.Id, out sig);
+            var img = p != null ? ContractExportService.ResolvePartySignatureImage(p, sig, null, contract?.Elements) : null;
+            var rep = !string.IsNullOrWhiteSpace(sig?.SignerName) ? sig.SignerName : defaultRep;
+            var hash = contract != null && p != null
+                ? ContractExportService.ComputeSignatureFingerprint(contract.Id, contract.Code, p.Id, rep, sig?.SignatureValue, sig?.SignedAt ?? p.SignedAt)
+                : null;
+            return new ElectronicSignatureStampInfo(
+                RoleHeader: roleHeader,
+                CompanyName: companyName,
+                SignerName: rep,
+                SignerPosition: defaultPos,
+                HasSigned: (p?.HasSigned ?? false) || sig != null,
+                SignedAt: sig?.SignedAt ?? p?.SignedAt,
+                CertSubject: sig?.CertSubject,
+                SerialNumber: sig?.SerialNumberCA,
+                Sha256Hash: hash,
+                SignMethodLabel: sig != null ? $"{Ui.Method(sig.Method)} · {sig.SignMode ?? sig.SignType ?? "X.509 RSA-SHA256"}" : "X.509 RSA-SHA256",
+                SignatureImageBase64: img);
+        }
+
+        var signatureStamps = new List<ElectronicSignatureStampInfo>
+        {
+            BuildStamp("ĐẠI DIỆN BÊN A", clientName, clientRep, clientPos, clientParty),
+            BuildStamp("ĐẠI DIỆN BÊN B", providerName, providerRep, providerPos, providerParty)
+        };
+
         return new LegalTemplateModel(
             Kind: kind,
             Title: kind == "hddv-enterprise"
@@ -619,7 +657,8 @@ public sealed class ContractTemplateService(AppDbContext db, ITenantContext tena
             Quantity: qty,
             UnitPrice: unitPrice,
             ContractTitle: SanitizeBrand(contract?.Title ?? "Cung cấp dịch vụ Hợp đồng điện tử QContract"),
-            CustomBody: SanitizeBrand(contract?.Body));
+            CustomBody: SanitizeBrand(contract?.Body),
+            SignatureStamps: signatureStamps);
     }
 
     private static List<string> BuildLegalClauses(LegalTemplateModel m)
@@ -754,13 +793,7 @@ public sealed class ContractTemplateService(AppDbContext db, ITenantContext tena
             pdf.AddParagraphs(m.CustomBody.Split('\n'), highlightArticles: false);
         }
 
-        pdf.AddTwoColumnSignatures(
-            "ĐẠI DIỆN BÊN A",
-            "(Ký, ghi rõ họ tên / Ký số)",
-            m.ClientRep,
-            "ĐẠI DIỆN BÊN B",
-            "(Ký, ghi rõ họ tên / Ký số)",
-            m.ProviderRep);
+        pdf.AddElectronicSignatureBlock(m.SignatureStamps);
 
         pdf.AddSpacer(8);
         pdf.AddCenteredTitle(

@@ -10,6 +10,7 @@ import { CATALOG_REGISTRY } from './data/catalogRegistry'
 import { getSsoAuthority, setSsoAuthority } from './vinacore-ui/config/ssoAuthority'
 import { REPORTS_CATALOG } from './data/reportsCatalog'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
+import { PdfPreviewHost } from './components/PdfPreviewModal'
 import { Flash, Modal } from './components/UiKit'
 import {
   VinaAppSwitcherButton,
@@ -729,6 +730,7 @@ export default function App() {
   return (
     <VinaI18nProvider>
     <VinaPageExportProvider>
+      <PdfPreviewHost />
       <Routes>
         <Route path="/ESign/CustomerSign" element={<CustomerSignPublicPage />} />
         <Route path="/esign/customersign" element={<CustomerSignPublicPage />} />

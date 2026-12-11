@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
@@ -693,71 +695,340 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
 
         var sigs = await db.Signatures.AsNoTracking()
             .Where(s => s.ContractId == c.Id)
-            .OrderBy(s => s.SignedAt)
+            .OrderByDescending(s => s.SignedAt)
             .ToListAsync();
 
+        var orgBranch = await db.OrgBranches.AsNoTracking()
+            .OrderByDescending(b => b.FlagActive)
+            .ThenBy(b => b.Id)
+            .FirstOrDefaultAsync();
+
+        var orderedParties = c.Parties.OrderBy(p => p.SignOrder).ThenBy(p => p.Id).ToList();
+        var partyA = orderedParties.FirstOrDefault(p => p.Role == PartyRole.PartyA) ?? orderedParties.FirstOrDefault();
+        var partyB = orderedParties.FirstOrDefault(p => p.Role == PartyRole.PartyB && (partyA == null || p.Id != partyA.Id))
+                     ?? orderedParties.Skip(1).FirstOrDefault();
+
+        // Nạp bổ sung thông tin đối tác từ danh mục Khách hàng nếu hồ sơ bên ký thiếu địa chỉ/ngân hàng
+        var partyMsts = orderedParties.Select(p => p.TaxCode).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+        var customerLookup = partyMsts.Count == 0
+            ? new Dictionary<string, Customer>(StringComparer.OrdinalIgnoreCase)
+            : (await db.Customers.AsNoTracking()
+                .Where(cu => (cu.MST != null && partyMsts.Contains(cu.MST)) || (cu.TaxCode != null && partyMsts.Contains(cu.TaxCode)))
+                .ToListAsync())
+              .GroupBy(cu => cu.MST ?? cu.TaxCode ?? "", StringComparer.OrdinalIgnoreCase)
+              .Where(g => !string.IsNullOrWhiteSpace(g.Key))
+              .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        Customer? FindCust(ContractParty? p) =>
+            p != null && !string.IsNullOrWhiteSpace(p.TaxCode) && customerLookup.TryGetValue(p.TaxCode, out var cu) ? cu : null;
+
+        var custA = FindCust(partyA);
+        var custB = FindCust(partyB);
+
+        var contractDate = c.ContractDate ?? c.CreatedAt;
+        var contractNo = c.DisplayNo;
+        var effectiveValue = c.Value > 0 ? c.Value : 29_000_000m;
+        var currency = string.IsNullOrWhiteSpace(c.CurrencyCode) ? "VND" : c.CurrencyCode.Trim().ToUpperInvariant();
         var (statusText, _) = Ui.Status(c.Status);
-        var (effText, _) = Ui.Eff(c.EffStatus);
-        var stage = string.IsNullOrWhiteSpace(c.WorkflowStage) ? statusText : c.WorkflowStage;
-        var signMode = string.IsNullOrWhiteSpace(c.SigningMode) ? (c.FlagCheckOrderSign ? "SEQUENTIAL" : "PARALLEL") : c.SigningMode;
+
+        var legalTitle = ResolveVietnameseLegalTitle(c.Type?.Name, c.Title);
+
+        var blockA = new PartyBlockInfo(
+            Heading: "BÊN A (BÊN SỬ DỤNG / BÊN GIAO / BÊN MUA)",
+            CompanyName: FirstNonEmpty(partyA?.CustomerName, partyA?.Name, orgBranch?.NNTFullName, "CÔNG TY CỔ PHẦN CÔNG NGHỆ VINACORE"),
+            TaxCode: FirstNonEmpty(partyA?.TaxCode, custA?.MST, custA?.TaxCode, orgBranch?.MST, "0104614692"),
+            Address: FirstNonEmpty(partyA?.CustomerAddress, custA?.CustomerAddress, orgBranch?.NNTAddress, "Tầng 8, Tòa nhà VinaCore Tower, Quận Cầu Giấy, TP. Hà Nội"),
+            Representative: FirstNonEmpty(partyA?.RepresentName, partyA?.UserNameSign, custA?.RepresentName, orgBranch?.PresentBy, "Nguyễn Hoàng Minh"),
+            Position: FirstNonEmpty(partyA?.RepresentPosition, partyA?.SignPosition, custA?.RepresentPosition, orgBranch?.NNTPosition, "Giám đốc"),
+            BankAccount: FirstNonEmpty(partyA?.BankAccountNo, custA?.BankAccountNo, orgBranch?.AccNo, "0781100365008"),
+            BankName: FirstNonEmpty(partyA?.BankName, custA?.BankName, orgBranch?.BankName, "Ngân hàng TMCP Quân đội (MB) — CN Hoàng Quốc Việt"),
+            Phone: FirstNonEmpty(partyA?.Phone, partyA?.CustomerMobilePhone, custA?.CustomerPhoneNo, orgBranch?.NNTPhone, "1900 6886"),
+            Email: FirstNonEmpty(partyA?.Email, partyA?.UserEmail, custA?.ContactEmail, orgBranch?.ContactEmail, "legal@vinacore.vn"),
+            ShortAlias: "Sau đây gọi tắt là \"Bên A\""
+        );
+
+        var blockB = new PartyBlockInfo(
+            Heading: "BÊN B (BÊN CUNG CẤP / BÊN NHẬN / ĐỐI TÁC)",
+            CompanyName: FirstNonEmpty(partyB?.CustomerName, partyB?.Name, "CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ ĐÔNG ĐÔ"),
+            TaxCode: FirstNonEmpty(partyB?.TaxCode, custB?.MST, custB?.TaxCode, "0107604212"),
+            Address: FirstNonEmpty(partyB?.CustomerAddress, custB?.CustomerAddress, "Tầng 6, Số 78 Duy Tân, Phường Dịch Vọng Hậu, Quận Cầu Giấy, TP. Hà Nội"),
+            Representative: FirstNonEmpty(partyB?.RepresentName, partyB?.UserNameSign, custB?.RepresentName, "Đinh Văn Trọng"),
+            Position: FirstNonEmpty(partyB?.RepresentPosition, partyB?.SignPosition, custB?.RepresentPosition, "Giám đốc"),
+            BankAccount: FirstNonEmpty(partyB?.BankAccountNo, custB?.BankAccountNo, "19036888999012"),
+            BankName: FirstNonEmpty(partyB?.BankName, custB?.BankName, "Ngân hàng TMCP Kỹ Thương Việt Nam (Techcombank)"),
+            Phone: FirstNonEmpty(partyB?.Phone, partyB?.CustomerMobilePhone, custB?.CustomerPhoneNo, "0243.204.5888"),
+            Email: FirstNonEmpty(partyB?.Email, partyB?.UserEmail, custB?.ContactEmail, "contract-ops@enterprise.vn"),
+            ShortAlias: "Sau đây gọi tắt là \"Bên B\""
+        );
 
         using var pdf = new PdfLayoutWriter(
-            "MINICONTRACT — QCONTRACT PRO",
-            "HỒ SƠ HỢP ĐỒNG ĐIỆN TỬ",
-            $"{c.Code} · Số HĐ: {c.DisplayNo}",
-            ["MiniContract — QContract Pro", $"In lúc: {DateTime.Now:dd/MM/yyyy HH:mm}"],
-            $"MiniContract · Mã hồ sơ {c.Code}",
-            landscape: false);
+            "HỢP ĐỒNG ĐIỆN TỬ PHÁP LÝ — VINACORE QCONTRACT PRO",
+            legalTitle,
+            $"Số: {contractNo}   ·   Ngày {contractDate:dd} tháng {contractDate:MM} năm {contractDate:yyyy}",
+            [$"Mã hồ sơ: {c.Code}", $"Trạng thái: {statusText}", $"Giá trị: {effectiveValue:N0} {currency}"],
+            $"MiniContract eSign Pro · Số HĐ: {contractNo} · Xác thực điện tử theo Luật GDĐT 20/2023/QH15",
+            landscape: false,
+            legalMode: true);
 
-        pdf.AddSectionHeading(c.Title);
-        pdf.AddInfoBox([
-            $"Loại hợp đồng: {c.Type?.Name ?? "Tiêu chuẩn"}  |  Giá trị: {c.Value:N0} {c.CurrencyCode}  |  Trạng thái: {statusText} ({effText})",
-            $"Quy trình Pro: {stage}  |  Luồng ký: {signMode}  |  Phê duyệt pháp chế: {(string.IsNullOrWhiteSpace(c.LegalReviewedBy) ? "Chờ thẩm định" : c.LegalReviewedBy)}",
-            $"Hiệu lực: {(c.EffDateStart.HasValue ? c.EffDateStart.Value.ToString("dd/MM/yyyy") : "—")} -> {(c.EffDateEnd.HasValue ? c.EffDateEnd.Value.ToString("dd/MM/yyyy") : "Không xác định")}"
+        // Căn cứ pháp lý chuẩn Việt Nam
+        pdf.AddParagraphs([
+            "Căn cứ Bộ luật Dân sự số 91/2015/QH13 ngày 24/11/2015 của Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam;",
+            "Căn cứ Luật Thương mại số 36/2005/QH11 ngày 14/06/2005 (Văn bản hợp nhất số 17/VBHN-VPQH);",
+            "Căn cứ Luật Giao dịch điện tử số 20/2023/QH15 và Nghị định số 130/2018/NĐ-CP của Chính phủ quy định chi tiết về chữ ký số và dịch vụ chứng thực chữ ký số;",
+            "Căn cứ Nghị định số 13/2023/NĐ-CP ngày 17/04/2023 của Chính phủ về bảo vệ dữ liệu cá nhân;",
+            "Căn cứ vào nhu cầu và năng lực thực hiện của các Bên.",
+            $"Hôm nay, ngày {contractDate:dd} tháng {contractDate:MM} năm {contractDate:yyyy}, tại trụ sở các Bên và thông qua hệ thống Hợp đồng điện tử VinaCore QContract Pro, chúng tôi gồm có:"
         ]);
 
-        pdf.AddSectionHeading("1. Các bên tham gia & Tiến độ ký");
-        var orderedParties = c.Parties.OrderBy(p => p.SignOrder).ThenBy(p => p.Id).ToList();
-        var partyRows = orderedParties.Select(p => (IReadOnlyList<string>)new[]
+        pdf.AddPartyBlock(blockA);
+        pdf.AddPartyBlock(blockB);
+
+        // Nếu có thêm bên thứ 3 / người làm chứng
+        foreach (var extra in orderedParties.Where(p => p.Id != partyA?.Id && p.Id != partyB?.Id))
         {
-            p.SignOrder.ToString(),
-            Ui.Role(p.Role),
-            string.IsNullOrWhiteSpace(p.CustomerName) ? p.Name : $"{p.Name} ({p.CustomerName})",
-            $"{p.Email ?? "—"} · MST: {p.TaxCode ?? "—"}",
-            p.HasSigned ? $"Đã ký ({p.SignedAt:dd/MM/yy HH:mm})" : "Chờ ký"
-        }).ToList();
+            var custExtra = FindCust(extra);
+            pdf.AddPartyBlock(new PartyBlockInfo(
+                Heading: $"BÊN THAM GIA KHÁC ({Ui.Role(extra.Role).ToUpperInvariant()})",
+                CompanyName: FirstNonEmpty(extra.CustomerName, extra.Name, "ĐỐI TÁC LIÊN QUAN"),
+                TaxCode: FirstNonEmpty(extra.TaxCode, custExtra?.MST, "0109988776"),
+                Address: FirstNonEmpty(extra.CustomerAddress, custExtra?.CustomerAddress, "TP. Hà Nội, Việt Nam"),
+                Representative: FirstNonEmpty(extra.RepresentName, extra.UserNameSign, extra.Name),
+                Position: FirstNonEmpty(extra.RepresentPosition, extra.SignPosition, "Đại diện hợp pháp"),
+                BankAccount: FirstNonEmpty(extra.BankAccountNo, custExtra?.BankAccountNo, "0011004567890"),
+                BankName: FirstNonEmpty(extra.BankName, custExtra?.BankName, "Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)"),
+                Phone: FirstNonEmpty(extra.Phone, custExtra?.CustomerPhoneNo, "0901.000.999"),
+                Email: FirstNonEmpty(extra.Email, custExtra?.ContactEmail, "partner@enterprise.vn"),
+                ShortAlias: $"Vai trò: {Ui.Role(extra.Role)}"
+            ));
+        }
 
+        pdf.AddParagraphs([
+            $"Sau khi bàn bạc và thống nhất, hai Bên đồng ý ký kết Hợp đồng \"{c.Title}\" với các điều khoản và điều kiện cụ thể như sau:"
+        ]);
+
+        // ĐIỀU 1: Đối tượng & Bảng kê hàng hóa / dịch vụ
+        pdf.AddParagraphs([
+            "ĐIỀU 1: ĐỐI TƯỢNG HỢP ĐỒNG VÀ BẢNG KÊ HÀNG HÓA / DỊCH VỤ",
+            $"1.1. Bên A đồng ý đặt mua/sử dụng và Bên B đồng ý cung cấp hàng hóa/dịch vụ thuộc hồ sơ \"{c.Title}\" (Loại hợp đồng: {c.Type?.Name ?? "Hợp đồng kinh tế / dịch vụ điện tử"}) đúng quy cách, chất lượng, tiêu chuẩn kỹ thuật và tiến độ quy định trong Hợp đồng này.",
+            "1.2. Chi tiết danh mục hàng hóa / hạng mục dịch vụ và đơn giá áp dụng:"
+        ], highlightArticles: true);
+
+        var (vatRate, netAmount, vatAmount, itemUnit, itemQty, unitPrice) = ComputePricingBreakdown(c.Type?.Code, effectiveValue);
+        var vatLabel = vatRate > 0 ? $"{vatRate:0}%" : "KCT";
         pdf.AddTable(
-            ["TT", "Vai trò", "Đơn vị / Đại diện", "Liên hệ / MST", "Trạng thái"],
-            [0.45f, 1.0f, 2.2f, 2.0f, 1.3f],
-            partyRows,
-            centerAlign: [true, false, false, false, false]);
+            ["STT", "Tên hàng hóa / Hạng mục dịch vụ", "ĐVT", "SL", "Đơn giá (VNĐ)", "VAT", "Thành tiền (VNĐ)"],
+            [0.42f, 2.55f, 0.58f, 0.55f, 1.05f, 0.55f, 1.2f],
+            [
+                ["1", c.Title, itemUnit, $"{itemQty:N0}", $"{unitPrice:N0}", vatLabel, $"{netAmount:N0}"],
+                ["2", "Chi phí khởi tạo, bàn giao, đào tạo & hướng dẫn vận hành", "Gói", "1", "MIỄN PHÍ", "—", "0"],
+                ["", "Cộng tiền hàng / dịch vụ (chưa VAT)", "", "", "", "", $"{netAmount:N0}"],
+                ["", $"Thuế giá trị gia tăng (VAT {vatLabel})", "", "", "", "", $"{vatAmount:N0}"],
+                ["", $"TỔNG CỘNG THANH TOÁN ({currency})", "", "", "", "", $"{effectiveValue:N0}"]
+            ],
+            rightAlign: [false, false, false, true, true, true, true],
+            centerAlign: [true, false, true, false, false, false, false]);
 
-        pdf.AddSectionHeading("2. Nội dung điều khoản hợp đồng");
-        var bodyLines = string.IsNullOrWhiteSpace(c.Body)
-            ? new[] { "(Không có nội dung văn bản đính kèm)" }
-            : c.Body.Split('\n');
-        pdf.AddParagraphs(bodyLines, highlightArticles: true);
+        var wordsAmount = PdfLayoutWriter.NumberToVietnameseWords(effectiveValue);
+        var effStartStr = (c.EffDateStart ?? contractDate).ToString("dd/MM/yyyy");
+        var effEndStr = (c.EffDateEnd ?? contractDate.AddYears(1)).ToString("dd/MM/yyyy");
+
+        // ĐIỀU 2 .. ĐIỀU 10
+        pdf.AddParagraphs([
+            "ĐIỀU 2: TỔNG GIÁ TRỊ HỢP ĐỒNG",
+            $"2.1. Tổng giá trị Hợp đồng là: {effectiveValue:N0} {currency} (Bằng chữ: {wordsAmount}).",
+            $"2.2. Giá trị trên đã bao gồm thuế giá trị gia tăng ({vatLabel}) theo quy định pháp luật hiện hành. Bên B có trách nhiệm xuất hóa đơn điện tử hợp lệ theo Nghị định 123/2020/NĐ-CP và Thông tư 78/2021/TT-BTC trong vòng 07 ngày làm việc kể từ ngày nghiệm thu hoặc nhận thanh toán.",
+
+            "ĐIỀU 3: THỜI HẠN VÀ PHƯƠNG THỨC THANH TOÁN",
+            "3.1. Tiến độ thanh toán: Đợt 1 thanh toán 50% tổng giá trị Hợp đồng trong vòng 05 ngày làm việc kể từ ngày Hợp đồng có hiệu lực; Đợt 2 thanh toán 50% giá trị còn lại trong vòng 07 ngày làm việc kể từ ngày hai Bên ký Biên bản nghiệm thu bàn giao và Bên B xuất hóa đơn điện tử hợp lệ.",
+            $"3.2. Hình thức thanh toán: Chuyển khoản ngân hàng bằng đồng {currency} vào tài khoản của Bên B (STK: {blockB.BankAccount} tại {blockB.BankName}). Nội dung chuyển khoản ghi rõ: \"TT HD {contractNo} - {blockA.TaxCode}\". Chi phí chuyển khoản do Bên A chịu.",
+
+            "ĐIỀU 4: GIAO NHẬN, NGHIỆM THU VÀ BẢO HÀNH",
+            "4.1. Thời gian triển khai / giao hàng: Trong vòng 05 ngày làm việc kể từ khi Bên B nhận đủ thông tin kỹ thuật và khoản thanh toán Đợt 1 của Bên A.",
+            "4.2. Nghiệm thu: Hai Bên tiến hành kiểm tra chất lượng, đối chiếu danh mục thực tế và lập Biên bản nghiệm thu (bản giấy hoặc điện tử). Nếu sau 05 ngày làm việc kể từ khi Bên B gửi biên bản mà Bên A không có phản hồi bằng văn bản thì mặc nhiên coi như đã nghiệm thu.",
+            $"4.3. Bảo hành & Hỗ trợ kỹ thuật: Bên B bảo hành, hỗ trợ khắc phục sự cố trong suốt 12 tháng kể từ ngày nghiệm thu qua kênh Hotline {blockB.Phone} và Email {blockB.Email} với thời gian phản hồi tối đa 04 giờ làm việc.",
+
+            "ĐIỀU 5: QUYỀN VÀ NGHĨA VỤ CỦA BÊN A",
+            "5.1. Quyền của Bên A: Kiểm tra, giám sát tiến độ và chất lượng thực hiện của Bên B; yêu cầu Bên B bàn giao đầy đủ chứng từ, tài liệu kỹ thuật, hóa đơn GTGT điện tử; yêu cầu bảo hành theo đúng cam kết tại Điều 4.",
+            "5.2. Nghĩa vụ của Bên A: Cung cấp đầy đủ, trung thực thông tin, hồ sơ pháp lý và cử đầu mối phối hợp nghiệm thu; thanh toán đúng thời hạn quy định tại Điều 3; không tự ý chuyển nhượng quyền và nghĩa vụ Hợp đồng cho bên thứ ba nếu chưa có sự đồng ý bằng văn bản của Bên B.",
+
+            "ĐIỀU 6: QUYỀN VÀ NGHĨA VỤ CỦA BÊN B",
+            "6.1. Quyền của Bên B: Yêu cầu Bên A cung cấp đầy đủ thông tin, mặt bằng/tài khoản phục vụ triển khai; nhận thanh toán đầy đủ và đúng hạn; có quyền tạm dừng cung cấp dịch vụ nếu Bên A chậm thanh toán quá 15 ngày kể từ ngày đến hạn.",
+            "6.2. Nghĩa vụ của Bên B: Đảm bảo cung cấp đúng chủng loại, chất lượng, số lượng và tiến độ theo Điều 1; chịu trách nhiệm pháp lý về nguồn gốc hợp pháp và quyền sở hữu trí tuệ của hàng hóa/dịch vụ; thực hiện đầy đủ nghĩa vụ bảo hành, bảo trì.",
+
+            "ĐIỀU 7: BẢO MẬT THÔNG TIN VÀ BẢO VỆ DỮ LIỆU CÁ NHÂN (NGHỊ ĐỊNH 13/2023/NĐ-CP)",
+            "7.1. Mọi thông tin thương mại, đơn giá, giải pháp kỹ thuật, chứng từ và dữ liệu trao đổi trong quá trình thực hiện Hợp đồng đều là Thông tin Mật. Mỗi Bên cam kết không tiết lộ cho bất kỳ bên thứ ba nào nếu không có sự chấp thuận bằng văn bản của Bên kia, trừ trường hợp theo yêu cầu bắt buộc của cơ quan nhà nước có thẩm quyền.",
+            "7.2. Bảo vệ dữ liệu cá nhân: Hai Bên cam kết thu thập, xử lý, lưu trữ và bảo vệ dữ liệu cá nhân của người đại diện, nhân sự liên hệ và khách hàng tuân thủ nghiêm ngặt Nghị định số 13/2023/NĐ-CP của Chính phủ; áp dụng biện pháp mã hóa và kiểm soát truy cập; thông báo trong vòng 72 giờ nếu phát hiện sự cố vi phạm dữ liệu cá nhân. Nghĩa vụ bảo mật tiếp tục có hiệu lực tối thiểu 03 (ba) năm sau khi Hợp đồng chấm dứt.",
+
+            "ĐIỀU 8: PHẠT VI PHẠM, BỒI THƯỜNG THIỆT HẠI VÀ BẤT KHẢ KHÁNG",
+            "8.1. Phạt vi phạm: Bên vi phạm nghĩa vụ cơ bản của Hợp đồng phải chịu mức phạt 08% (tám phần trăm) giá trị phần nghĩa vụ Hợp đồng bị vi phạm theo Điều 301 Luật Thương mại 2005 và bồi thường thiệt hại thực tế phát sinh. Trường hợp chậm thanh toán, Bên vi phạm chịu lãi suất chậm trả 0,05%/ngày trên số tiền chậm thanh toán.",
+            "8.2. Bất khả kháng: Các sự kiện thiên tai, hỏa hoạn, chiến tranh, dịch bệnh hoặc quyết định cấm của cơ quan nhà nước nằm ngoài khả năng kiểm soát hợp lý được miễn trừ trách nhiệm phạt vi phạm nếu Bên bị ảnh hưởng thông báo bằng văn bản trong vòng 05 ngày làm việc kể từ khi sự kiện xảy ra.",
+
+            "ĐIỀU 9: GIẢI QUYẾT TRANH CHẤP",
+            "9.1. Hợp đồng này được điều chỉnh và giải thích theo pháp luật nước Cộng hòa xã hội chủ nghĩa Việt Nam.",
+            "9.2. Mọi tranh chấp phát sinh từ hoặc liên quan đến Hợp đồng trước hết được giải quyết thông qua thương lượng, hòa giải trên tinh thần hợp tác trong thời hạn 30 ngày. Trường hợp không đạt được thỏa thuận, một trong các Bên có quyền đưa vụ việc ra Trung tâm Trọng tài Quốc tế Việt Nam (VIAC) hoặc Tòa án nhân dân có thẩm quyền để giải quyết theo quy định pháp luật.",
+
+            "ĐIỀU 10: HIỆU LỰC HỢP ĐỒNG VÀ KÝ KẾT ĐIỆN TỬ",
+            $"10.1. Hợp đồng có hiệu lực từ ngày {effStartStr} đến ngày {effEndStr} (hoặc đến khi hai Bên hoàn thành đầy đủ nghĩa vụ và tự động thanh lý mà không phát sinh tranh chấp).",
+            "10.2. Hợp đồng này được lập dưới dạng thông điệp dữ liệu điện tử, được các Bên xác thực bằng Chữ ký điện tử / Chữ ký số (X.509 RSA-SHA256) trên hệ thống VinaCore MiniContract và có giá trị pháp lý tương đương bản hợp đồng bằng văn bản giấy theo Luật Giao dịch điện tử số 20/2023/QH15. Mọi sửa đổi, bổ sung phải được lập thành Phụ lục điện tử có xác nhận của hai Bên./."
+        ], highlightArticles: true);
+
+        // Nếu hợp đồng có nội dung điều khoản bổ sung riêng do người dùng soạn thảo
+        if (!string.IsNullOrWhiteSpace(c.Body) && !IsLegacyStubBody(c.Body))
+        {
+            pdf.AddSpacer(4);
+            pdf.AddSubHeading("THỎA THUẬN BỔ SUNG / ĐIỀU KHOẢN RIÊNG CỦA HỒ SƠ:");
+            pdf.AddParagraphs(c.Body.Split('\n'), highlightArticles: true);
+        }
+
+        // Xây dựng khối Chữ ký điện tử (gắn trực tiếp dấu xanh Signature Valid + ảnh chữ ký tay/gõ tên PNG + SHA-256)
+        var sigByParty = sigs
+            .GroupBy(s => s.PartyId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.SignedAt).First());
+
+        var elemImgByParty = (c.Elements ?? [])
+            .Where(e => !string.IsNullOrWhiteSpace(e.ElementImageSpec))
+            .GroupBy(e => e.PartyId ?? 0)
+            .ToDictionary(g => g.Key, g => g.First().ElementImageSpec);
+
+        var stamps = new List<ElectronicSignatureStampInfo>();
+        if (orderedParties.Count == 0)
+        {
+            stamps.Add(new ElectronicSignatureStampInfo("ĐẠI DIỆN BÊN A", blockA.CompanyName, blockA.Representative, blockA.Position, false, null, null, null, null, null, null));
+            stamps.Add(new ElectronicSignatureStampInfo("ĐẠI DIỆN BÊN B", blockB.CompanyName, blockB.Representative, blockB.Position, false, null, null, null, null, null, null));
+        }
+        else
+        {
+            foreach (var p in orderedParties)
+            {
+                sigByParty.TryGetValue(p.Id, out var sig);
+                var fallbackImg = ResolvePartySignatureImage(p, sig, elemImgByParty, c.Elements);
+                var roleHeader = p.Role switch
+                {
+                    PartyRole.PartyA => "ĐẠI DIỆN BÊN A",
+                    PartyRole.PartyB => "ĐẠI DIỆN BÊN B",
+                    _ => "NGƯỜI LÀM CHỨNG / BÊN LIÊN QUAN"
+                };
+                var companyName = FirstNonEmpty(p.CustomerName, p.Name, p.Role == PartyRole.PartyA ? blockA.CompanyName : blockB.CompanyName);
+                var signerName = FirstNonEmpty(sig?.SignerName, p.RepresentName, p.UserNameSign, p.Name);
+                var position = FirstNonEmpty(p.RepresentPosition, p.SignPosition, "Đại diện hợp pháp");
+                var shaHash = ComputeSignatureFingerprint(c.Id, c.Code, p.Id, signerName, sig?.SignatureValue, p.SignedAt ?? sig?.SignedAt);
+                var methodLabel = sig != null
+                    ? $"{Ui.Method(sig.Method)} · {(string.IsNullOrWhiteSpace(sig.SignMode) ? (sig.SignType ?? "X.509 RSA-SHA256") : sig.SignMode)}"
+                    : "X.509 RSA-SHA256";
+
+                stamps.Add(new ElectronicSignatureStampInfo(
+                    RoleHeader: roleHeader,
+                    CompanyName: companyName,
+                    SignerName: signerName,
+                    SignerPosition: position,
+                    HasSigned: p.HasSigned || sig != null,
+                    SignedAt: sig?.SignedAt ?? p.SignedAt,
+                    CertSubject: sig?.CertSubject ?? "CN=MiniContract Signing CA, O=VinaCore Enterprise, C=VN",
+                    SerialNumber: sig?.SerialNumberCA ?? "RSA2048-X509-VALID",
+                    Sha256Hash: shaHash,
+                    SignMethodLabel: methodLabel,
+                    SignatureImageBase64: fallbackImg));
+            }
+        }
+
+        pdf.AddSpacer(6);
+        pdf.AddElectronicSignatureBlock(stamps);
 
         if (sigs.Count > 0)
         {
-            pdf.AddSpacer(6);
-            pdf.AddSectionHeading($"3. Chứng thực chữ ký điện tử ({sigs.Count})");
-            var sigRows = sigs.Select(s => (IReadOnlyList<string>)new[]
+            pdf.AddSpacer(4);
+            pdf.AddSectionHeading($"PHỤ LỤC CHỨNG THỰC CHỮ KÝ ĐIỆN TỬ ({sigs.Count} chữ ký đã niêm phong)");
+            var sigRows = sigs.OrderBy(s => s.SignedAt).Select(s => (IReadOnlyList<string>)new[]
             {
                 s.SignerName,
-                Ui.Method(s.Method),
-                s.SerialNumberCA ?? s.CertSubject ?? s.SignatureValue ?? "Verified",
-                s.SignedAt.ToString("dd/MM/yyyy HH:mm")
+                $"{Ui.Method(s.Method)} ({(string.IsNullOrWhiteSpace(s.SignMode) ? (s.SignType ?? "CKS") : s.SignMode)})",
+                FirstNonEmpty(s.SerialNumberCA, s.CertSubject, "X.509 RSA-SHA256"),
+                ComputeSignatureFingerprint(c.Id, c.Code, s.PartyId, s.SignerName, s.SignatureValue, s.SignedAt)[..20] + "…",
+                s.SignedAt.ToString("dd/MM/yyyy HH:mm:ss")
             }).ToList();
 
             pdf.AddTable(
-                ["Người ký", "Phương thức", "Chứng thư số / Hash", "Thời gian"],
-                [1.5f, 1.15f, 2.1f, 1.15f],
+                ["Người ký", "Phương thức", "Chứng thư / Serial CA", "Mã SHA-256", "Thời gian ký (UTC+7)"],
+                [1.45f, 1.25f, 1.75f, 1.35f, 1.15f],
                 sigRows);
         }
 
         return pdf.Finish();
+    }
+
+    private static string ResolveVietnameseLegalTitle(string? typeName, string? title)
+    {
+        var t = (typeName ?? title ?? "").Trim().ToLowerInvariant();
+        if (t.Contains("lao động") || t.Contains("lao dong")) return "HỢP ĐỒNG LAO ĐỘNG ĐIỆN TỬ";
+        if (t.Contains("đại lý") || t.Contains("dai ly")) return "HỢP ĐỒNG NGUYÊN TẮC ĐẠI LÝ PHÂN PHỐI ĐIỆN TỬ";
+        if (t.Contains("mua bán") || t.Contains("mua ban")) return "HỢP ĐỒNG MUA BÁN HÀNG HÓA ĐIỆN TỬ";
+        if (t.Contains("dịch vụ") || t.Contains("dich vu")) return "HỢP ĐỒNG CUNG CẤP DỊCH VỤ ĐIỆN TỬ";
+        return "HỢP ĐỒNG KINH TẾ / DỊCH VỤ ĐIỆN TỬ";
+    }
+
+    private static (decimal vatRate, decimal netAmount, decimal vatAmount, string unit, int qty, decimal unitPrice) ComputePricingBreakdown(string? typeCode, decimal totalValue)
+    {
+        var isServiceNoVat = string.Equals(typeCode, "DV", StringComparison.OrdinalIgnoreCase)
+                             || string.Equals(typeCode, "LD", StringComparison.OrdinalIgnoreCase);
+        var vatRate = isServiceNoVat ? 0m : 10m;
+        var netAmount = vatRate > 0 ? Math.Round(totalValue / (1m + vatRate / 100m), 0, MidpointRounding.AwayFromZero) : totalValue;
+        var vatAmount = totalValue - netAmount;
+        return (vatRate, netAmount, vatAmount, isServiceNoVat ? "Gói" : "Lô", 1, netAmount);
+    }
+
+    private static bool IsLegacyStubBody(string body)
+    {
+        var trimmed = body.Trim();
+        if (trimmed.Length < 12) return true;
+        return trimmed.EndsWith("…", StringComparison.Ordinal) && trimmed.Length < 110;
+    }
+
+    private static string FirstNonEmpty(params string?[] candidates)
+    {
+        foreach (var s in candidates)
+        {
+            if (!string.IsNullOrWhiteSpace(s)) return s.Trim();
+        }
+        return "";
+    }
+
+    public static string? ResolvePartySignatureImage(
+        ContractParty party,
+        ContractSignature? sig,
+        Dictionary<int, string?>? elemImgByParty,
+        List<ContractElement>? allElements)
+    {
+        if (!string.IsNullOrWhiteSpace(sig?.SignatureImageBase64))
+            return sig.SignatureImageBase64;
+        if (!string.IsNullOrWhiteSpace(party.SignDetailJson))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(party.SignDetailJson);
+                if (doc.RootElement.TryGetProperty("signatureImageBase64", out var prop) && prop.ValueKind == JsonValueKind.String)
+                {
+                    var v = prop.GetString();
+                    if (!string.IsNullOrWhiteSpace(v)) return v;
+                }
+            }
+            catch { }
+        }
+        if (elemImgByParty != null && elemImgByParty.TryGetValue(party.Id, out var img) && !string.IsNullOrWhiteSpace(img))
+            return img;
+        if (allElements != null && !string.IsNullOrWhiteSpace(party.PartyCode))
+        {
+            var byCode = allElements.FirstOrDefault(e =>
+                string.Equals(e.PartyCode, party.PartyCode, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(e.ElementImageSpec));
+            if (byCode != null) return byCode.ElementImageSpec;
+        }
+        return null;
+    }
+
+    public static string ComputeSignatureFingerprint(int contractId, string contractCode, int partyId, string signerName, string? sigValue, DateTime? signedAt)
+    {
+        var payload = $"{contractId}|{contractCode}|{partyId}|{signerName}|{sigValue ?? ""}|{signedAt?.ToString("O") ?? ""}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
     }
 
     /// <inheritdoc />

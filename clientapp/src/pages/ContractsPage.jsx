@@ -5,7 +5,10 @@
 import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, contractPdfUrl, downloadUrlFile, exportContractsPdfUrl, exportContractsXlsxUrl, exportRowsToCsv, fmtDate, fmtDateTime, fmtMoney, ROLES, STATUS, templateEnterpriseUrl, templateStandardUrl } from '../api'
+import EmailSendAndBrevoModal from '../components/EmailSendAndBrevoModal'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
+import ESignModal, { ElectronicSignatureStampPreview } from '../components/ESignModal'
+import { openPdfPreview } from '../components/PdfPreviewModal'
 import { Flash, Modal, Pager, PickerField, PopupPickerModal, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
@@ -42,6 +45,8 @@ export default function ContractsPage() {
     return o ? Number(o) : null
   })
   const [formState, setFormState] = useState(() => (sp.get('new') === '1' ? { mode: 'create', contract: null } : null))
+  const [esignTarget, setEsignTarget] = useState(null)
+  const [brevoModal, setBrevoModal] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
@@ -77,9 +82,13 @@ export default function ContractsPage() {
   useVinaPageExport({
     title: 'Quản lý Hợp đồng Điện tử',
     excelLabel: 'Danh sách Hợp đồng theo bộ lọc',
-    pdfLabel: 'Báo cáo Hợp đồng theo bộ lọc',
+    pdfLabel: 'Xem & In Báo cáo Hợp đồng theo bộ lọc',
     onExcel: () => downloadUrlFile(exportContractsXlsxUrl(exportParams), 'DanhSachHopDong.xlsx'),
-    onPdf: () => downloadUrlFile(exportContractsPdfUrl(exportParams), 'BaoCaoHopDong.pdf'),
+    onPdf: () => openPdfPreview({
+      url: exportContractsPdfUrl(exportParams),
+      title: 'Báo cáo Tổng hợp Hợp đồng Điện tử',
+      fileName: 'BaoCaoHopDong.pdf',
+    }),
   }, [appliedFilters.q, appliedFilters.contractNo, appliedFilters.status, appliedFilters.typeId, appliedFilters.needToSign])
 
   useEffect(() => {
@@ -97,8 +106,8 @@ export default function ContractsPage() {
   const quickAct = async (e, fn, okText) => {
     e.stopPropagation()
     try {
-      await fn()
-      flash(true, okText)
+      const res = await fn()
+      flash(true, res?.msg || okText)
       load(page, filters)
     } catch (err) { flash(false, err.message) }
   }
@@ -108,9 +117,12 @@ export default function ContractsPage() {
       <div className="card-header">
         <div>
           <h1 className="card-title">Quản lý Hợp đồng Điện tử</h1>
-          <div className="muted">Lập hợp đồng từ mẫu chuẩn · Chọn đối tác · Gửi ký &amp; Ký số CKS / OTP / Remote.</div>
+          <div className="muted">Lập hợp đồng từ mẫu chuẩn · Ký điện tử (Vẽ / Gõ tên / CKS) · Xem trước &amp; In PDF · Gửi Email qua Brevo API v3.</div>
         </div>
         <div className="row">
+          <button type="button" className="btn ghost sm" onClick={() => setBrevoModal({ contract: null, tab: 'config' })}>
+            Cấu hình Brevo Email
+          </button>
           <button type="button" className="btn ghost sm" onClick={() => exportRowsToCsv('DanhSachHopDong', rows)}>
             Xuất CSV
           </button>
@@ -188,11 +200,32 @@ export default function ContractsPage() {
                 <td>{fmtDate(c.createdAt)}</td>
                 <td><StatusBadge value={c.status} /></td>
                 <td onClick={e => e.stopPropagation()}>
-                  <div className="row">
+                  <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                     <button type="button" className="btn ghost xs" onClick={() => setOpenId(c.id)}>Chi tiết</button>
-                    <a className="btn ghost xs" href={contractPdfUrl(c.id)} target="_blank" rel="noreferrer" title="In / Tải PDF hợp đồng">PDF</a>
+                    <button
+                      type="button"
+                      className="btn ghost xs"
+                      title="Xem trước & In PDF hợp đồng"
+                      onClick={() => openPdfPreview({
+                        url: contractPdfUrl(c.id, true),
+                        title: `Hợp đồng ${c.contractNo || c.code} — ${c.title}`,
+                        fileName: `HopDong-${c.code || c.id}.pdf`,
+                      })}
+                    >
+                      Xem &amp; In PDF
+                    </button>
+                    {c.status !== 3 && c.status !== 4 && (
+                      <button
+                        type="button"
+                        className="btn success xs"
+                        title="Ký điện tử (Vẽ chữ ký tay / Gõ tên / CKS RSA-SHA256)"
+                        onClick={() => setEsignTarget({ contractId: c.id })}
+                      >
+                        Ký điện tử
+                      </button>
+                    )}
                     {c.status === 0 && (
-                      <button type="button" className="btn success xs" onClick={e => quickAct(e, () => api.sendContract(c.id), `Đã gửi ký ${c.code}`)}>
+                      <button type="button" className="btn xs" onClick={e => quickAct(e, () => api.sendContract(c.id), `Đã gửi ký ${c.code}`)}>
                         Gửi ký
                       </button>
                     )}
@@ -229,6 +262,23 @@ export default function ContractsPage() {
           onClose={() => setOpenId(null)}
           onEdit={(contract) => { setOpenId(null); setFormState({ mode: 'edit', contract }) }}
           onChanged={() => load(page, filters)}
+        />
+      )}
+
+      {esignTarget && (
+        <ESignModal
+          contractId={esignTarget.contractId}
+          initialPartyId={esignTarget.partyId}
+          onClose={() => setEsignTarget(null)}
+          onSigned={() => load(page, filters)}
+        />
+      )}
+
+      {brevoModal && (
+        <EmailSendAndBrevoModal
+          contract={brevoModal.contract}
+          initialTab={brevoModal.tab}
+          onClose={() => setBrevoModal(null)}
         />
       )}
     </div>
@@ -638,6 +688,29 @@ function ContractFormModal({ mode, initial, onClose, onSaved }) {
           </div>
         </Modal>
       )}
+      {esignModal && (
+        <ESignModal
+          contractId={c.id}
+          initialContract={c}
+          initialPartyId={esignModal.partyId}
+          onClose={() => setEsignModal(null)}
+          onSigned={async () => {
+            await load()
+            onChanged()
+          }}
+        />
+      )}
+
+      {emailModal && (
+        <EmailSendAndBrevoModal
+          contract={c}
+          initialTab="send"
+          onClose={() => setEmailModal(false)}
+          onSent={async () => {
+            await load()
+          }}
+        />
+      )}
     </Modal>
   )
 }
@@ -655,6 +728,8 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
   const [finishDesc, setFinishDesc] = useState('')
   const [newChecker, setNewChecker] = useState({ userCode: '', userName: '', email: '', role: 'checker' })
   const [newEl, setNewEl] = useState({ elementName: 'Chữ ký số', elementType: 'DIGITAL', partyCode: '', pageIdx: 1 })
+  const [esignModal, setEsignModal] = useState(null)
+  const [emailModal, setEmailModal] = useState(false)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
@@ -700,24 +775,50 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn ghost sm" onClick={() => setTab('print')}>
+          {!isCompleted && c.status !== 4 && nextUnsignedParty && (
+            <button
+              type="button"
+              className="btn success sm"
+              onClick={() => setEsignModal({ partyId: nextUnsignedParty.id })}
+            >
+              <Icon name="signature" size={14} />
+              <span>Ký điện tử (E-Sign)</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => openPdfPreview({
+              url: contractPdfUrl(c.id, true),
+              title: `Hợp đồng ${c.contractNo || c.code} — ${c.title}`,
+              fileName: `HopDong-${c.code || c.id}.pdf`,
+            })}
+          >
             <Icon name="printer" size={14} />
-            <span>{isCompleted ? 'Chứng nhận & Bản in' : 'Xem bản in'}</span>
+            <span>Xem &amp; In PDF</span>
           </button>
-          <a className="btn ghost sm" href={contractPdfUrl(c.id)} target="_blank" rel="noreferrer">
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => openPdfPreview({
+              url: templateEnterpriseUrl(c.id, 'pdf'),
+              title: `Mẫu HĐDV Doanh nghiệp — ${c.contractNo || c.code}`,
+              fileName: `HopDongDV-Enterprise-${c.id}.pdf`,
+            })}
+            title="Xem & In PDF HĐ Dịch vụ Doanh nghiệp"
+          >
             <Icon name="printer" size={14} />
-            <span>In / Tải PDF</span>
-          </a>
+            <span>HĐDV DN (.pdf)</span>
+          </button>
           <a className="btn ghost sm" href={templateStandardUrl(c.id, 'docx')} download title="Xuất Word HĐ Dịch vụ Chuẩn">
             <Icon name="download" size={14} />
             <span>HĐDV Chuẩn (.docx)</span>
           </a>
-          <a className="btn ghost sm" href={templateEnterpriseUrl(c.id, 'pdf')} target="_blank" rel="noreferrer" title="Xuất PDF HĐ Dịch vụ Doanh nghiệp">
-            <Icon name="printer" size={14} />
-            <span>HĐDV DN (.pdf)</span>
-          </a>
+          <button type="button" className="btn ghost sm" onClick={() => setEmailModal(true)}>
+            Gửi Email (Brevo)
+          </button>
           {c.status === 0 && <button type="button" className="btn ghost sm" onClick={() => onEdit(c)}>Sửa HĐ</button>}
-          {c.status === 0 && <button type="button" className="btn success sm" onClick={() => act(() => api.sendContract(id), 'Đã gửi hợp đồng đi ký!')}>Gửi ký</button>}
+          {c.status === 0 && <button type="button" className="btn success sm" onClick={() => act(() => api.sendContract(id))}>Gửi ký</button>}
           {(c.status === 1 || c.status === 2) && (
             <button type="button" className="btn warning sm" onClick={() => setFinishBox(v => !v)}>Kết thúc HĐ</button>
           )}
@@ -824,7 +925,7 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
                       <td>{p.role}</td>
                       <td>{p.hasSigned ? <StatusBadge value="SIGNED" /> : <StatusBadge value="PENDING" />} {p.signedAt ? <div className="muted" style={{ fontSize: 11 }}>{fmtDateTime(p.signedAt)}</div> : null}</td>
                       <td>
-                        {!p.hasSigned && (c.status === 1 || c.status === 2) && (
+                        {!p.hasSigned && c.status !== 3 && c.status !== 4 && (
                           lockedByOrder ? (
                             <div className="row" style={{ gap: 4, alignItems: 'center' }}>
                               <button
@@ -833,7 +934,7 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
                                 disabled
                                 title={`Khóa theo thứ tự: Cần bên #${nextUnsignedParty?.signOrder || 1} (${nextUnsignedParty?.name}) ký trước`}
                               >
-                                Ký CKS (Chờ lượt)
+                                Ký điện tử (Chờ lượt)
                               </button>
                               <span className="lock-pill" title={`Cần bên #${nextUnsignedParty?.signOrder || 1} (${nextUnsignedParty?.name}) ký trước`}>
                                 Chờ lượt #{nextUnsignedParty?.signOrder || 1}
@@ -841,10 +942,16 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
                             </div>
                           ) : (
                             <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                              <button type="button" className="btn xs" onClick={() => act(() => api.signCks(id, p.id))}>Ký CKS</button>
-                              <button type="button" className="btn ghost xs" onClick={() => reqOtp(p.id)}>Lấy OTP</button>
-                              <button type="button" className="btn success xs" onClick={() => act(() => api.esign(id, { partyId: p.id, signType: 'USBTOKEN', signingReason: 'Ký qua cổng nội bộ' }))}>ESign</button>
-                              <button type="button" className="btn ghost xs" onClick={() => { onClose(); nav(`/esign-portal?token=${encodeURIComponent(signTok)}`) }}>Mở Cổng Ký</button>
+                              <button type="button" className="btn success xs" onClick={() => setEsignModal({ partyId: p.id })}>
+                                Ký điện tử
+                              </button>
+                              {c.status !== 0 && (
+                                <>
+                                  <button type="button" className="btn xs" onClick={() => act(() => api.signCks(id, p.id))}>Ký CKS</button>
+                                  <button type="button" className="btn ghost xs" onClick={() => reqOtp(p.id)}>Lấy OTP</button>
+                                </>
+                              )}
+                              <button type="button" className="btn ghost xs" onClick={() => { onClose(); nav(`/esign-portal?token=${encodeURIComponent(signTok)}`) }}>Cổng Ký</button>
                             </div>
                           )
                         )}
@@ -872,21 +979,20 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
 
           {c.signatures?.length > 0 && (
             <>
-              <div className="section-h">Nhật ký chữ ký điện tử ({c.signatures.length})</div>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Người ký</th><th>Phương thức</th><th>Chứng thư / Serial</th><th>Thời gian ký</th></tr></thead>
-                  <tbody>
-                    {c.signatures.map((s, i) => (
-                      <tr key={i}>
-                        <td><b>{s.signerName}</b></td>
-                        <td>{s.method} ({s.signType || 'USBTOKEN'})</td>
-                        <td className="mono">{s.certSubject || s.serialNumberCA || '—'}</td>
-                        <td>{fmtDateTime(s.signedAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="section-h">Chứng thực Chữ ký điện tử ({c.signatures.length})</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 12 }}>
+                {c.signatures.map((s, i) => (
+                  <ElectronicSignatureStampPreview
+                    key={s.id || i}
+                    signerName={s.signerName}
+                    position={s.signMode ? `Chế độ ${s.signMode}` : 'Đại diện ký'}
+                    modeLabel={`${s.method} (${s.signType || 'X.509 RSA-SHA256'})`}
+                    imageUrl={s.signatureImageBase64}
+                    signedAt={s.signedAt}
+                    serial={s.serialNumberCA || s.certSubject}
+                    hash={s.sha256Hash}
+                  />
+                ))}
               </div>
             </>
           )}
@@ -999,10 +1105,22 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
 
       {tab === 'print' && (
         <div>
-          <div className="row no-print" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
-            <button type="button" className="btn sm" onClick={() => window.print()}>
+          <div className="row no-print" style={{ justifyContent: 'flex-end', gap: 8, marginBottom: 12 }}>
+            <button
+              type="button"
+              className="btn success sm"
+              onClick={() => openPdfPreview({
+                url: contractPdfUrl(c.id, true),
+                title: `Hợp đồng ${c.contractNo || c.code} — ${c.title}`,
+                fileName: `HopDong-${c.code || c.id}.pdf`,
+              })}
+            >
               <Icon name="printer" size={14} />
-              <span>In / Xuất PDF trình duyệt</span>
+              <span>Mở Bản xem trước PDF A4 đầy đủ</span>
+            </button>
+            <button type="button" className="btn ghost sm" onClick={() => window.print()}>
+              <Icon name="printer" size={14} />
+              <span>In nhanh trình duyệt</span>
             </button>
           </div>
           <div className="legal-print-sheet">
@@ -1096,16 +1214,32 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginTop: 24 }}>
-              {sortedParties.map(p => (
-                <div key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 14, textAlign: 'center' }}>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{p.role?.toUpperCase()} — {p.name}</div>
-                  <div className="muted" style={{ fontSize: 11.5 }}>MST: {p.taxCode || '—'} · Đại diện: {p.representName || '—'}</div>
-                  <div style={{ marginTop: 14, padding: '8px 10px', borderRadius: 6, background: p.hasSigned ? 'var(--ok-bg)' : '#f8fafc', color: p.hasSigned ? 'var(--ok)' : '#64748b', fontWeight: 700, fontSize: 12 }}>
-                    {p.hasSigned ? `ĐÃ KÝ SỐ (${fmtDateTime(p.signedAt)})` : 'CHỜ KÝ XÁC NHẬN'}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginTop: 24 }}>
+              {sortedParties.map(p => {
+                const pSig = (c.signatures || []).find(s => Number(s.partyId) === Number(p.id))
+                return (
+                  <div key={p.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 14 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, textAlign: 'center' }}>{p.role?.toUpperCase()} — {p.name}</div>
+                    <div className="muted" style={{ fontSize: 11.5, textAlign: 'center', marginBottom: 10 }}>MST: {p.taxCode || '—'} · Đại diện: {p.representName || p.name}</div>
+                    {p.hasSigned || pSig ? (
+                      <ElectronicSignatureStampPreview
+                        signerName={pSig?.signerName || p.representName || p.name}
+                        position={p.representPosition || 'Đại diện hợp pháp'}
+                        companyName={p.customerName || p.name}
+                        modeLabel={`${pSig?.method || 'Chữ ký số'} · ${pSig?.signMode || pSig?.signType || 'X.509 RSA-SHA256'}`}
+                        imageUrl={pSig?.signatureImageBase64}
+                        signedAt={pSig?.signedAt || p.signedAt}
+                        serial={pSig?.serialNumberCA || pSig?.certSubject}
+                        hash={pSig?.sha256Hash}
+                      />
+                    ) : (
+                      <div style={{ marginTop: 12, padding: '14px 10px', borderRadius: 6, border: '1px dashed #cbd5e1', background: '#f8fafc', color: '#64748b', fontWeight: 700, fontSize: 12, textAlign: 'center' }}>
+                        CHỜ KÝ XÁC NHẬN ĐIỆN TỬ
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
 
             {isCompleted && (
@@ -1136,6 +1270,29 @@ function ContractDetailModal({ id, onClose, onEdit, onChanged }) {
             )}
           </div>
         </div>
+      )}
+      {esignModal && (
+        <ESignModal
+          contractId={c.id}
+          initialContract={c}
+          initialPartyId={esignModal.partyId}
+          onClose={() => setEsignModal(null)}
+          onSigned={async () => {
+            await load()
+            onChanged()
+          }}
+        />
+      )}
+
+      {emailModal && (
+        <EmailSendAndBrevoModal
+          contract={c}
+          initialTab="send"
+          onClose={() => setEmailModal(false)}
+          onSent={async () => {
+            await load()
+          }}
+        />
       )}
     </Modal>
   )

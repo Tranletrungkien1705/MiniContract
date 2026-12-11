@@ -566,6 +566,9 @@ public class ESignRequestInput
     public string? SupplierCode { get; set; }
     public string? RemoteSignAgreementUUID { get; set; }
     public string? AuthenCode { get; set; }
+    public string? SignatureImageBase64 { get; set; }
+    public string? SignMode { get; set; } // DRAW | TYPE | CKS
+    public string? SignerDisplayName { get; set; }
     public bool FlagElement { get; set; } = true;
     public List<ContractElementUpsertInput>? Elements { get; set; }
 }
@@ -3280,10 +3283,13 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 return (false, msg, "ErridQContract.Contract_Contract_Approved", null);
             }
 
-            // Stamp browser/OS/IP onto newly confirmed elements & signature if provided
+            // Stamp browser/OS/IP + drawn/typed SignatureImageBase64 onto newly confirmed elements, party & signature
             var signedContract = await GetAsync(c.Id);
             if (signedContract != null)
             {
+                var cleanImg = SanitizeSignatureImageBase64(input.SignatureImageBase64);
+                var normMode = NormalizeSignMode(input.SignMode, cleanImg);
+
                 foreach (var el in signedContract.Elements.Where(e => e.ElementSignStatus == "CONFIRMED"))
                 {
                     if (!string.IsNullOrWhiteSpace(input.ElementOpSys)) el.ElementOpSys ??= input.ElementOpSys.Trim();
@@ -3291,16 +3297,44 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                     if (!string.IsNullOrWhiteSpace(input.SignFrom)) el.SignFrom = input.SignFrom.Trim();
                     if (!string.IsNullOrWhiteSpace(input.ElementIP)) el.ElementIP ??= input.ElementIP.Trim();
                     if (!string.IsNullOrWhiteSpace(input.InfoToken)) el.InfoToken ??= input.InfoToken.Trim();
+                    if (cleanImg != null && (el.PartyId == targetParty.Id || string.Equals(el.PartyCode, targetParty.PartyCode, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        el.ElementImageSpec = cleanImg;
+                        el.ElementImageName ??= $"signature-party-{targetParty.Id}.png";
+                    }
                     el.ConfirmDTimeUTC ??= DateTime.Now;
                 }
-                var lastSig = signedContract.Signatures.OrderByDescending(s => s.Id).FirstOrDefault();
+
+                var lastSig = signedContract.Signatures
+                    .Where(s => s.PartyId == targetParty.Id)
+                    .OrderByDescending(s => s.Id)
+                    .FirstOrDefault() ?? signedContract.Signatures.OrderByDescending(s => s.Id).FirstOrDefault();
+
                 if (lastSig != null)
                 {
+                    if (!string.IsNullOrWhiteSpace(input.SignerDisplayName)) lastSig.SignerName = input.SignerDisplayName.Trim();
                     if (!string.IsNullOrWhiteSpace(input.SignFrom)) lastSig.SignFrom = input.SignFrom.Trim();
                     if (!string.IsNullOrWhiteSpace(input.SupplierCode)) lastSig.SupplierCode = input.SupplierCode.Trim();
                     if (!string.IsNullOrWhiteSpace(input.RemoteSignAgreementUUID)) lastSig.RemoteSignAgreementUUID = input.RemoteSignAgreementUUID.Trim();
                     if (!string.IsNullOrWhiteSpace(input.AuthenCode)) lastSig.AuthenCode = input.AuthenCode.Trim();
+                    if (cleanImg != null) lastSig.SignatureImageBase64 = cleanImg;
+                    lastSig.SignMode = normMode;
                 }
+
+                var trackedParty = signedContract.Parties.FirstOrDefault(p => p.Id == targetParty.Id);
+                if (trackedParty != null)
+                {
+                    trackedParty.SignDetailJson = System.Text.Json.JsonSerializer.Serialize(new
+                    {
+                        signMode = normMode,
+                        signerName = lastSig?.SignerName ?? trackedParty.Name,
+                        signedAt = lastSig?.SignedAt ?? trackedParty.SignedAt ?? DateTime.Now,
+                        serialNumberCA = lastSig?.SerialNumberCA,
+                        certSubject = lastSig?.CertSubject,
+                        signatureImageBase64 = cleanImg
+                    });
+                }
+
                 await db.SaveChangesAsync();
             }
 
@@ -3313,6 +3347,26 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             db.ChangeTracker.Clear();
             return (false, ex.Message, "ErridQContract.Contract_Contract_Approved", null);
         }
+    }
+
+    private static string? SanitizeSignatureImageBase64(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var s = raw.Trim();
+        if (s.Length > 750_000) return null; // Giới hạn an toàn ~550 KB PNG
+        if (s.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase) ||
+            s.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase))
+        {
+            return s;
+        }
+        return "data:image/png;base64," + s;
+    }
+
+    private static string NormalizeSignMode(string? mode, string? cleanImg)
+    {
+        var m = (mode ?? "").Trim().ToUpperInvariant();
+        if (m is "DRAW" or "TYPE" or "CKS") return m;
+        return cleanImg != null ? "DRAW" : "CKS";
     }
 
     public async Task<ESignBatchResult> ApprovedSignAndSendMessageBatchAsync(ESignMultiInput input, bool isRemote)

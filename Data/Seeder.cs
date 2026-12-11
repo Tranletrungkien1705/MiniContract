@@ -239,6 +239,8 @@ public static class Seeder
         ("SupplierCode", "TEXT", "text"),
         ("RemoteSignAgreementUUID", "TEXT", "text"),
         ("AuthenCode", "TEXT", "text"),
+        ("SignatureImageBase64", "TEXT", "text"),
+        ("SignMode", "TEXT", "text"),
     ];
 
     public static async Task SeedAsync(AppDbContext db)
@@ -284,7 +286,7 @@ public static class Seeder
                     FormCodeEmailContract = "MAIL_HD_DEFAULT",
                     FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
                     FormCodeSMSOTP = "SMS_OTP_DEFAULT",
-                    BodyTemplate = "Bên A đồng ý bán, Bên B đồng ý mua hàng hóa/dịch vụ theo các điều khoản sau…",
+                    BodyTemplate = "ĐIỀU 1: ĐỐI TƯỢNG HỢP ĐỒNG — Bên bán cam kết cung cấp hàng hóa, thiết bị thương mại đúng chủng loại, xuất xứ, chất lượng và tiêu chuẩn kỹ thuật theo bảng kê đính kèm.\nĐIỀU 2: THANH TOÁN & BẢO HÀNH — Bên mua thanh toán chuyển khoản theo tiến độ nghiệm thu; Bên bán cung cấp hóa đơn GTGT điện tử hợp lệ và bảo hành chính hãng tối thiểu 12 tháng.\nĐIỀU 3: BẢO MẬT & KÝ KẾT ĐIỆN TỬ — Hai bên tuân thủ NĐ 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân và Luật Giao dịch điện tử 20/2023/QH15.",
                     CreateBy = "seed"
                 },
                 new ContractType
@@ -307,7 +309,7 @@ public static class Seeder
                     FormCodeEmailContract = "MAIL_HD_DAILY",
                     FormCodeSMSContract = "SMS_HD_DAILY",
                     FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
-                    BodyTemplate = "Bên A ủy quyền cho Bên B làm đại lý phân phối sản phẩm trong phạm vi…",
+                    BodyTemplate = "ĐIỀU 1: PHẠM VI ỦY QUYỀN ĐẠI LÝ — Bên A bổ nhiệm Bên B làm đại lý phân phối sản phẩm chính hãng theo khu vực địa lý và chỉ tiêu doanh số thỏa thuận.\nĐIỀU 2: CHÍNH SÁCH CHIẾT KHẤU & THANH TOÁN — Chiết khấu đại lý và công nợ đối soát định kỳ hàng tháng qua chuyển khoản ngân hàng.\nĐIỀU 3: BẢO MẬT & HIỆU LỰC ĐIỆN TỬ — Tuân thủ NĐ 13/2023/NĐ-CP và có giá trị pháp lý như bản giấy theo Luật Giao dịch điện tử 20/2023/QH15.",
                     CreateBy = "seed"
                 },
                 new ContractType
@@ -325,7 +327,7 @@ public static class Seeder
                     FlagEmailOTP = true,
                     FormCodeEmailContract = "MAIL_HD_DEFAULT",
                     FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
-                    BodyTemplate = "Bên A cung cấp dịch vụ cho Bên B với phạm vi công việc…",
+                    BodyTemplate = "ĐIỀU 1: PHẠM VI DỊCH VỤ PHẦN MỀM — Bên cung cấp thực hiện triển khai, cấu hình, vận hành và bảo trì hệ thống phần mềm theo đúng cam kết SLA 99,9%.\nĐIỀU 2: NGHIỆM THU & THANH TOÁN — Hai bên ký biên bản nghiệm thu điện tử làm căn cứ xuất hóa đơn và thanh toán chuyển khoản trong 07 ngày làm việc.\nĐIỀU 3: BẢO MẬT DỮ LIỆU (NĐ 13/2023/NĐ-CP) — Tuyệt đối bảo mật thông tin, tài khoản và dữ liệu cá nhân trong suốt thời hạn hợp đồng và 03 năm sau khi kết thúc.",
                     CreateBy = "seed"
                 },
                 new ContractType
@@ -341,7 +343,7 @@ public static class Seeder
                     FlagSMSOTP = true,
                     FormCodeEmailContract = "MAIL_HD_LD",
                     FormCodeEmailOTP = "MAIL_OTP_DEFAULT",
-                    BodyTemplate = "Bên A (người sử dụng lao động) và Bên B (người lao động) thỏa thuận…",
+                    BodyTemplate = "ĐIỀU 1: CÔNG VIỆC, ĐỊA ĐIỂM & THỜI HẠN — Người sử dụng lao động và Người lao động thỏa thuận vị trí công việc, chế độ làm việc và thời hạn hợp đồng theo Bộ luật Lao động 2019.\nĐIỀU 2: TIỀN LƯƠNG, PHỤ CẤP & BHXH — Chi trả lương đúng hạn qua tài khoản ngân hàng, tham gia đầy đủ BHXH, BHYT, BHTN theo quy định.\nĐIỀU 3: BẢO MẬT & KÝ ĐIỆN TỬ — Cam kết bảo mật thông tin doanh nghiệp, dữ liệu cá nhân theo NĐ 13/2023/NĐ-CP và hiệu lực theo Luật Giao dịch điện tử 20/2023/QH15.",
                     CreateBy = "seed"
                 });
             await db.SaveChangesAsync();
@@ -478,6 +480,46 @@ public static class Seeder
                     [("Công ty HTC", PartyRole.PartyA, "hr@corp.vn", "0100112233", false), ("Nguyễn Văn A", PartyRole.PartyB, "vana@gmail.com", "001095001234", false)])
             );
             await db.SaveChangesAsync();
+        }
+
+        // Đảm bảo mọi bên đã ký (HasSigned=true) đều có bản ghi ContractSignature X.509 RSA-SHA256 để PDF hiển thị dấu chữ ký điện tử hợp lệ
+        if (!await db.Signatures.AnyAsync())
+        {
+            var signedParties = await db.Parties
+                .Include(p => p.Contract)
+                .Where(p => p.HasSigned)
+                .ToListAsync();
+            if (signedParties.Count > 0)
+            {
+                var sigSvc = new SignatureService();
+                var cert = sigSvc.GetCertificateInfo();
+                foreach (var p in signedParties)
+                {
+                    var (sv, subj) = sigSvc.SignContract(p.ContractId, p.Contract.Title, p.Contract.Body, p.Name);
+                    db.Signatures.Add(new ContractSignature
+                    {
+                        ContractId = p.ContractId,
+                        PartyId = p.Id,
+                        Method = SignMethod.DigitalCertificate,
+                        SignerName = string.IsNullOrWhiteSpace(p.RepresentName) ? p.Name : p.RepresentName!,
+                        CertSubject = subj,
+                        SignatureValue = sv,
+                        SignedAt = p.SignedAt ?? DateTime.Now,
+                        ElementType = "DIGITAL",
+                        PageIdx = 1,
+                        SigningReason = "Đồng ý toàn bộ nội dung hợp đồng điện tử",
+                        SerialNumberCA = cert.SerialNumber,
+                        CertIssuer = cert.Issuer,
+                        CertTaxCode = p.TaxCode,
+                        CertNotBefore = cert.NotBefore,
+                        CertNotAfter = cert.NotAfter,
+                        SignType = "USBTOKEN",
+                        SignFrom = "WEB",
+                        SignMode = "CKS"
+                    });
+                }
+                await db.SaveChangesAsync();
+            }
         }
 
         await SeedWave2Async(db);
@@ -1977,7 +2019,25 @@ public static class Seeder
                 "CreatedAtUtc" TEXT NOT NULL DEFAULT ''
             );
             """,
-            "CREATE INDEX IF NOT EXISTS \"IX_ContractWorkflowAudits_OrgId_ContractId\" ON \"ContractWorkflowAudits\" (\"OrgId\", \"ContractId\");"
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractWorkflowAudits_OrgId_ContractId\" ON \"ContractWorkflowAudits\" (\"OrgId\", \"ContractId\");",
+            """
+            CREATE TABLE IF NOT EXISTS "EmailGatewayConfigs" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_EmailGatewayConfigs" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "Provider" TEXT NOT NULL DEFAULT 'BREVO',
+                "ApiKey" TEXT NULL,
+                "SenderEmail" TEXT NULL,
+                "SenderName" TEXT NULL,
+                "ReplyToEmail" TEXT NULL,
+                "SmtpHost" TEXT NULL,
+                "SmtpPort" INTEGER NULL,
+                "SmtpUser" TEXT NULL,
+                "SmtpPass" TEXT NULL,
+                "UpdatedBy" TEXT NULL,
+                "UpdatedAt" TEXT NOT NULL DEFAULT ''
+            );
+            """,
+            "CREATE INDEX IF NOT EXISTS \"IX_EmailGatewayConfigs_OrgId\" ON \"EmailGatewayConfigs\" (\"OrgId\");"
         };
         foreach (var ddl in createTables)
         {
@@ -2033,7 +2093,7 @@ public static class Seeder
             "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers",
             "TempContracts", "TempContractParties", "TempContractUsers", "TempContractElements", "TempContractFiles", "ProductBoms",
             "ParamContractElements", "ContractBatchResults",
-            "ContractClauseTemplates", "ContractBulkSignAudits", "ContractWorkflowAudits"
+            "ContractClauseTemplates", "ContractBulkSignAudits", "ContractWorkflowAudits", "EmailGatewayConfigs"
         };
         var sql = new List<string>
         {
@@ -2088,7 +2148,9 @@ public static class Seeder
             "CREATE TABLE IF NOT EXISTS minicontract.\"ContractBulkSignAudits\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"BatchGuid\" text NOT NULL DEFAULT '', \"SignMode\" text NOT NULL DEFAULT 'USBTOKEN', \"TotalContracts\" integer NOT NULL DEFAULT 0, \"SuccessCount\" integer NOT NULL DEFAULT 0, \"FailedCount\" integer NOT NULL DEFAULT 0, \"Actor\" text NOT NULL DEFAULT 'api', \"CertSerial\" text NULL, \"ContractCodesSummary\" text NULL, \"ExecutedAtUtc\" timestamp NOT NULL DEFAULT now())",
             "CREATE INDEX IF NOT EXISTS \"IX_ContractBulkSignAudits_OrgId_BatchGuid\" ON minicontract.\"ContractBulkSignAudits\" (\"OrgId\", \"BatchGuid\")",
             "CREATE TABLE IF NOT EXISTS minicontract.\"ContractWorkflowAudits\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"ContractCode\" text NOT NULL DEFAULT '', \"FromStage\" text NOT NULL DEFAULT 'Draft', \"ToStage\" text NOT NULL DEFAULT 'LegalReview', \"SigningMode\" text NOT NULL DEFAULT 'SEQUENTIAL', \"Action\" text NOT NULL DEFAULT 'TRANSITION', \"Actor\" text NOT NULL DEFAULT 'api', \"Note\" text NULL, \"CreatedAtUtc\" timestamp NOT NULL DEFAULT now())",
-            "CREATE INDEX IF NOT EXISTS \"IX_ContractWorkflowAudits_OrgId_ContractId\" ON minicontract.\"ContractWorkflowAudits\" (\"OrgId\", \"ContractId\")"
+            "CREATE INDEX IF NOT EXISTS \"IX_ContractWorkflowAudits_OrgId_ContractId\" ON minicontract.\"ContractWorkflowAudits\" (\"OrgId\", \"ContractId\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"EmailGatewayConfigs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"Provider\" text NOT NULL DEFAULT 'BREVO', \"ApiKey\" text NULL, \"SenderEmail\" text NULL, \"SenderName\" text NULL, \"ReplyToEmail\" text NULL, \"SmtpHost\" text NULL, \"SmtpPort\" integer NULL, \"SmtpUser\" text NULL, \"SmtpPass\" text NULL, \"UpdatedBy\" text NULL, \"UpdatedAt\" timestamp NOT NULL DEFAULT now())",
+            "CREATE INDEX IF NOT EXISTS \"IX_EmailGatewayConfigs_OrgId\" ON minicontract.\"EmailGatewayConfigs\" (\"OrgId\")"
         };
         foreach (var t in tables)
             sql.Add($"ALTER TABLE minicontract.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");

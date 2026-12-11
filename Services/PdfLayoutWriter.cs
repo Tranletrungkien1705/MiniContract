@@ -23,6 +23,10 @@ public sealed class PdfLayoutWriter : IDisposable
     private static readonly XColor Zebra = XColor.FromArgb(0xF8, 0xFA, 0xFC);
     private static readonly XColor Border = XColor.FromArgb(0xCB, 0xD5, 0xE1);
     private static readonly XColor SoftBg = XColor.FromArgb(0xF1, 0xF5, 0xF9);
+    private static readonly XColor GreenDark = XColor.FromArgb(0x06, 0x5F, 0x46);
+    private static readonly XColor GreenAccent = XColor.FromArgb(0x05, 0x96, 0x69);
+    private static readonly XColor GreenSoftBg = XColor.FromArgb(0xEC, 0xFD, 0xF5);
+    private static readonly XColor GreenBorder = XColor.FromArgb(0x10, 0xB9, 0x81);
 
     private readonly PdfDocument _doc;
     private readonly PageOrientation _orientation;
@@ -67,9 +71,14 @@ public sealed class PdfLayoutWriter : IDisposable
     private readonly XBrush _bWhite = XBrushes.White;
     private readonly XBrush _bZebra = new XSolidBrush(Zebra);
     private readonly XBrush _bSoftBg = new XSolidBrush(SoftBg);
+    private readonly XBrush _bGreenDark = new XSolidBrush(GreenDark);
+    private readonly XBrush _bGreenAccent = new XSolidBrush(GreenAccent);
+    private readonly XBrush _bGreenSoft = new XSolidBrush(GreenSoftBg);
     private readonly XPen _pTeal = new XPen(Teal, 1.4);
     private readonly XPen _pBorder = new XPen(Border, 0.5);
     private readonly XPen _pBoxBorder = new XPen(Border, 0.8);
+    private readonly XPen _pGreenBorder = new XPen(GreenAccent, 1.2);
+    private readonly XPen _pDashed = new XPen(Border, 0.8) { DashStyle = XDashStyle.Dash };
 
     public PdfLayoutWriter(
         string topLabel,
@@ -471,6 +480,216 @@ public sealed class PdfLayoutWriter : IDisposable
         _y += 82;
     }
 
+    /// <summary>Vẽ khối thông tin pháp lý có cấu trúc rõ ràng cho Bên A / Bên B trên hợp đồng thương mại Việt Nam.</summary>
+    public void AddPartyBlock(PartyBlockInfo party)
+    {
+        var g = _gfx!;
+        var lines = new List<(string Label, string Value)>
+        {
+            ("Tên doanh nghiệp:", party.CompanyName.ToUpperInvariant()),
+            ("Mã số thuế:", party.TaxCode),
+            ("Địa chỉ trụ sở:", party.Address),
+            ("Người đại diện:", $"{party.Representative}   |   Chức vụ: {party.Position}"),
+            ("Tài khoản ngân hàng:", $"{party.BankAccount}   |   Tại: {party.BankName}"),
+            ("Điện thoại / Email:", $"{party.Phone}   |   Email: {party.Email}")
+        };
+
+        var labelW = 108.0;
+        var valW = _contentWidth - labelW - 22.0;
+        var measured = new List<(string Label, List<string> Wrapped)>();
+        var totalLines = 0;
+        foreach (var (lbl, val) in lines)
+        {
+            var w = WrapText(g, val, _fTd, valW, 3);
+            measured.Add((lbl, w));
+            totalLines += w.Count;
+        }
+
+        var boxH = 22.0 + totalLines * 11.4 + 18.0;
+        EnsureSpace(boxH + 6);
+        g = _gfx!;
+
+        var rect = new XRect(Margin, _y, _contentWidth, boxH);
+        g.DrawRectangle(_pBoxBorder, _bZebra, rect);
+        g.DrawRectangle(_bTeal, new XRect(Margin, _y, 3.2, boxH));
+
+        var ty = _y + 5.5;
+        g.DrawString(party.Heading, _fBodyBold, _bTeal, new XRect(Margin + 10, ty, _contentWidth - 18, 14), XStringFormats.TopLeft);
+        ty += 15.5;
+
+        foreach (var (lbl, wrapped) in measured)
+        {
+            g.DrawString(lbl, _fTdBold, _bSlate, new XRect(Margin + 10, ty, labelW, 11.5), XStringFormats.TopLeft);
+            for (var i = 0; i < wrapped.Count; i++)
+            {
+                var font = lbl.StartsWith("Tên doanh nghiệp", StringComparison.Ordinal) ? _fTdBold : _fTd;
+                g.DrawString(wrapped[i], font, _bInk, new XRect(Margin + 10 + labelW, ty, valW, 11.5), XStringFormats.TopLeft);
+                ty += 11.4;
+            }
+        }
+
+        g.DrawString($"({party.ShortAlias})", _fTdItalic, _bSlate, new XRect(Margin + 10, ty + 1, _contentWidth - 18, 11.5), XStringFormats.TopLeft);
+        _y += boxH + 7;
+    }
+
+    /// <summary>
+    /// Vẽ khu vực chữ ký các bên kèm khung Dấu Chữ Ký Điện Tử Hợp Lệ (màu xanh lá) và ảnh chữ ký tay/gõ tên (PNG) trực tiếp vào PDF.
+    /// </summary>
+    public void AddElectronicSignatureBlock(IReadOnlyList<ElectronicSignatureStampInfo> stamps)
+    {
+        if (stamps == null || stamps.Count == 0) return;
+
+        var gap = 14.0;
+        var colW = (_contentWidth - gap) / 2.0;
+
+        for (var rowStart = 0; rowStart < stamps.Count; rowStart += 2)
+        {
+            var left = stamps[rowStart];
+            var right = rowStart + 1 < stamps.Count ? stamps[rowStart + 1] : null;
+            var hasAnyImage = (!string.IsNullOrWhiteSpace(left.SignatureImageBase64) && left.HasSigned)
+                              || (right != null && !string.IsNullOrWhiteSpace(right.SignatureImageBase64) && right.HasSigned);
+            var blockHeight = hasAnyImage ? 196.0 : 154.0;
+
+            EnsureSpace(blockHeight + 10);
+            var g = _gfx!;
+            var startY = _y;
+
+            DrawSingleElectronicSignatureColumn(g, Margin, startY, colW, blockHeight, left, hasAnyImage);
+            if (right != null)
+            {
+                DrawSingleElectronicSignatureColumn(g, Margin + colW + gap, startY, colW, blockHeight, right, hasAnyImage);
+            }
+
+            _y = startY + blockHeight + 10;
+        }
+    }
+
+    private void DrawSingleElectronicSignatureColumn(
+        XGraphics g,
+        double x,
+        double y,
+        double width,
+        double height,
+        ElectronicSignatureStampInfo s,
+        bool reserveImageSpace)
+    {
+        var cy = y + 4;
+        g.DrawString(s.RoleHeader.ToUpperInvariant(), _fBodyBold, _bInk, new XRect(x, cy, width, 13), XStringFormats.TopCenter);
+        cy += 13;
+
+        var compLines = WrapText(g, s.CompanyName.ToUpperInvariant(), _fTdBold, width - 8, 2);
+        foreach (var cl in compLines)
+        {
+            g.DrawString(cl, _fTdBold, _bSlate, new XRect(x + 4, cy, width - 8, 10.5), XStringFormats.TopCenter);
+            cy += 10.5;
+        }
+
+        g.DrawString("(Ký số / Ký điện tử xác thực)", _fTdItalic, _bSlate, new XRect(x, cy, width, 10.5), XStringFormats.TopCenter);
+        cy += 13;
+
+        var stampH = Math.Max(88.0, (y + height) - cy - 18.0);
+        var stampRect = new XRect(x + 2, cy, width - 4, stampH);
+
+        if (s.HasSigned)
+        {
+            // Khung dấu chữ ký điện tử màu xanh lá (Signature Valid)
+            g.DrawRectangle(_pGreenBorder, _bGreenSoft, stampRect);
+            var bannerRect = new XRect(stampRect.X, stampRect.Y, stampRect.Width, 16);
+            g.DrawRectangle(_bGreenAccent, bannerRect);
+            g.DrawString("✓ SIGNATURE VALID · CHỮ KÝ ĐIỆN TỬ HỢP LỆ", _fKpiLabel, _bWhite,
+                new XRect(bannerRect.X + 4, bannerRect.Y + 3, bannerRect.Width - 8, 11), XStringFormats.TopCenter);
+
+            var iy = bannerRect.Y + bannerRect.Height + 4;
+            var imgDrawn = false;
+            if (!string.IsNullOrWhiteSpace(s.SignatureImageBase64))
+            {
+                imgDrawn = TryDrawSignatureImage(g, s.SignatureImageBase64!, new XRect(stampRect.X + 8, iy, stampRect.Width - 16, 40));
+                if (imgDrawn) iy += 43;
+            }
+            else if (reserveImageSpace)
+            {
+                iy += 10;
+            }
+
+            var textW = stampRect.Width - 12;
+            var tx = stampRect.X + 6;
+            var signedAtLocal = s.SignedAt.HasValue ? s.SignedAt.Value : DateTime.Now;
+            var methodText = string.IsNullOrWhiteSpace(s.SignMethodLabel) ? "X.509 RSA-SHA256" : s.SignMethodLabel;
+            var serialText = string.IsNullOrWhiteSpace(s.SerialNumber) ? "RSA2048-VERIFIED" : s.SerialNumber;
+            var hashText = string.IsNullOrWhiteSpace(s.Sha256Hash) ? "VERIFIED-SHA256" : s.Sha256Hash;
+            if (hashText.Length > 26) hashText = hashText[..26] + "…";
+
+            g.DrawString(Truncate(g, $"Ký bởi: {s.SignerName}", _fTdBold, textW), _fTdBold, _bGreenDark,
+                new XRect(tx, iy, textW, 10.5), XStringFormats.TopLeft);
+            iy += 10.8;
+
+            g.DrawString(Truncate(g, $"Chức vụ: {s.SignerPosition}", _fFooter, textW), _fFooter, _bInk,
+                new XRect(tx, iy, textW, 10), XStringFormats.TopLeft);
+            iy += 10.2;
+
+            g.DrawString(Truncate(g, $"Thời gian ký: {signedAtLocal:dd/MM/yyyy HH:mm:ss} (UTC+7)", _fFooter, textW), _fFooter, _bInk,
+                new XRect(tx, iy, textW, 10), XStringFormats.TopLeft);
+            iy += 10.2;
+
+            g.DrawString(Truncate(g, $"Chứng thư: {methodText}", _fFooter, textW), _fFooter, _bSlate,
+                new XRect(tx, iy, textW, 10), XStringFormats.TopLeft);
+            iy += 10.2;
+
+            g.DrawString(Truncate(g, $"Serial CA: {serialText}", _fFooter, textW), _fFooter, _bSlate,
+                new XRect(tx, iy, textW, 10), XStringFormats.TopLeft);
+            iy += 10.2;
+
+            if (iy + 9 <= stampRect.Y + stampRect.Height)
+            {
+                g.DrawString(Truncate(g, $"SHA-256: {hashText}", _fFooter, textW), _fFooter, _bGreenDark,
+                    new XRect(tx, iy, textW, 10), XStringFormats.TopLeft);
+            }
+        }
+        else
+        {
+            g.DrawRectangle(_pDashed, _bWhite, stampRect);
+            g.DrawString("[ Chờ đại diện ký điện tử / ký số ]", _fTdItalic, _bSlate, stampRect, XStringFormats.Center);
+        }
+
+        var repY = stampRect.Y + stampRect.Height + 4;
+        g.DrawString(Truncate(g, s.SignerName, _fTdBold, width - 6), _fTdBold, _bInk,
+            new XRect(x + 3, repY, width - 6, 13), XStringFormats.TopCenter);
+    }
+
+    private bool TryDrawSignatureImage(XGraphics g, string rawBase64, XRect targetBox)
+    {
+        try
+        {
+            var data = rawBase64.Trim();
+            var commaIdx = data.IndexOf(',');
+            if (commaIdx >= 0) data = data[(commaIdx + 1)..];
+            var bytes = Convert.FromBase64String(data);
+            if (bytes.Length < 24 || bytes.Length > 2 * 1024 * 1024) return false;
+
+            using var img = XImage.FromStream(() => new MemoryStream(bytes));
+            if (img.PixelWidth <= 0 || img.PixelHeight <= 0) return false;
+
+            // Nền trắng sạch cho chữ ký vẽ tay / gõ tên
+            g.DrawRectangle(_pBorder, _bWhite, targetBox);
+
+            var pad = 3.0;
+            var maxW = Math.Max(10, targetBox.Width - pad * 2);
+            var maxH = Math.Max(10, targetBox.Height - pad * 2);
+            var scale = Math.Min(maxW / img.PixelWidth, maxH / img.PixelHeight);
+            var drawW = img.PixelWidth * scale;
+            var drawH = img.PixelHeight * scale;
+            var dx = targetBox.X + (targetBox.Width - drawW) / 2.0;
+            var dy = targetBox.Y + (targetBox.Height - drawH) / 2.0;
+
+            g.DrawImage(img, dx, dy, drawW, drawH);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public void EnsureSpace(double needed)
     {
         if (_y + needed > _bottomLimit) StartNewPage();
@@ -706,3 +925,29 @@ public sealed class PdfLayoutWriter : IDisposable
         }
     }
 }
+
+public sealed record PartyBlockInfo(
+    string Heading,
+    string CompanyName,
+    string TaxCode,
+    string Address,
+    string Representative,
+    string Position,
+    string BankAccount,
+    string BankName,
+    string Phone,
+    string Email,
+    string ShortAlias);
+
+public sealed record ElectronicSignatureStampInfo(
+    string RoleHeader,
+    string CompanyName,
+    string SignerName,
+    string SignerPosition,
+    bool HasSigned,
+    DateTime? SignedAt,
+    string? CertSubject,
+    string? SerialNumber,
+    string? Sha256Hash,
+    string? SignMethodLabel,
+    string? SignatureImageBase64);

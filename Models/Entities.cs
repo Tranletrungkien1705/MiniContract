@@ -294,6 +294,8 @@ public class ContractSignature : IOrgOwned
     public string? SupplierCode { get; set; }                   // Mã nhà cung cấp Remote Signing (VNPT-SMARTCA/EFYCA/...)
     public string? RemoteSignAgreementUUID { get; set; }        // Mã thỏa thuận ký số từ xa (AgreementUUID)
     public string? AuthenCode { get; set; }                     // Phương thức xác thực Remote Signing (EXPLICIT/PIN, OTP-SMS)
+    public string? SignatureImageBase64 { get; set; }           // DataURL / Base64 PNG ảnh chữ ký tay hoặc chữ ký gõ tên
+    public string? SignMode { get; set; }                       // DRAW | TYPE | CKS
 }
 
 // ── Tài liệu tham chiếu đính kèm (port 1:1 Contract_ContractFiles.cs) ─
@@ -1091,4 +1093,22 @@ public class ContractBatchResult : IOrgOwned
     public string? Detail { get; set; }                         // Mã lỗi V10 hoặc mô tả chi tiết
     public string FlagResult { get; set; } = "1";               // 0=lỗi tính toán, 1=thành công, 2=lỗi nghiệp vụ
     public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian ghi nhận kết quả
+}
+
+// ── Cấu hình Cổng gửi Email Brevo REST API v3 / SMTP (theo Org) ──────
+public class EmailGatewayConfig : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public string Provider { get; set; } = "BREVO";             // BREVO | SMTP
+    public string? ApiKey { get; set; }                         // Brevo API Key (xkeysib-...) — không trả plain-text ra client
+    public string? SenderEmail { get; set; }                    // Email người gửi đã xác thực trên Brevo
+    public string? SenderName { get; set; }                     // Tên hiển thị người gửi
+    public string? ReplyToEmail { get; set; }                   // Email nhận phản hồi
+    public string? SmtpHost { get; set; }                       // Fallback SMTP host (nếu tự chạy ngoài Render Free)
+    public int? SmtpPort { get; set; }                          // Fallback SMTP port
+    public string? SmtpUser { get; set; }                       // Fallback SMTP user
+    public string? SmtpPass { get; set; }                       // Fallback SMTP pass
+    public string? UpdatedBy { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

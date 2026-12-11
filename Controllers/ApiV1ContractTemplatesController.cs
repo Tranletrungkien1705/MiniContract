@@ -20,12 +20,15 @@ public sealed class ApiV1ContractTemplatesController(IContractTemplateService sv
     public async Task<IActionResult> Catalog() => Ok(await svc.GetCatalogAsync());
 
     [HttpGet("hddv-standard/{contractId:int}.{format}")]
-    public async Task<IActionResult> ExportStandard(int contractId, string format)
-        => await ExportTemplate("hddv-standard", contractId, format);
+    public async Task<IActionResult> ExportStandard(int contractId, string format, [FromQuery] string? inline = null)
+        => await ExportTemplate("hddv-standard", contractId, format, IsInlineParam(inline));
 
     [HttpGet("hddv-enterprise/{contractId:int}.{format}")]
-    public async Task<IActionResult> ExportEnterprise(int contractId, string format)
-        => await ExportTemplate("hddv-enterprise", contractId, format);
+    public async Task<IActionResult> ExportEnterprise(int contractId, string format, [FromQuery] string? inline = null)
+        => await ExportTemplate("hddv-enterprise", contractId, format, IsInlineParam(inline));
+
+    private static bool IsInlineParam(string? v) =>
+        string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "1", StringComparison.Ordinal);
 
     [HttpGet("party-import-template.xlsx")]
     [Produces(XlsxContentType)]
@@ -77,7 +80,7 @@ public sealed class ApiV1ContractTemplatesController(IContractTemplateService sv
         });
     }
 
-    private async Task<IActionResult> ExportTemplate(string kind, int contractId, string format)
+    private async Task<IActionResult> ExportTemplate(string kind, int contractId, string format, bool inline = false)
     {
         var fmt = (format ?? "").Trim().ToLowerInvariant();
         if (fmt != "pdf" && fmt != "docx")
@@ -89,7 +92,13 @@ public sealed class ApiV1ContractTemplatesController(IContractTemplateService sv
 
         var contentType = fmt == "docx" ? DocxContentType : "application/pdf";
         var prefix = kind == "hddv-enterprise" ? "HopDongDV-Enterprise" : "HopDongDV-Standard";
-        return File(bytes, contentType, $"{prefix}-{contractId}.{fmt}");
+        var fileName = $"{prefix}-{contractId}.{fmt}";
+        if (inline && fmt == "pdf")
+        {
+            Response.Headers["Content-Disposition"] = $"inline; filename=\"{fileName}\"";
+            return File(bytes, contentType);
+        }
+        return File(bytes, contentType, fileName);
     }
 }
 

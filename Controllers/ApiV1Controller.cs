@@ -251,7 +251,45 @@ public class ApiV1Controller(
     [HttpPost("contracts/{id:int}/send")]
     public async Task<IActionResult> Send(int id)
     {
-        try { await svc.SendAsync(id); return Ok(new { ok = true }); }
+        try
+        {
+            await svc.SendAsync(id);
+            var emailSvc = HttpContext?.RequestServices?.GetService<IBrevoEmailService>();
+            var delivered = 0;
+            var failed = 0;
+            var provider = "UNCONFIGURED";
+            var deliveryNotes = new List<string>();
+            if (emailSvc != null)
+            {
+                var c = await svc.GetAsync(id);
+                if (c != null && (c.ChannelTypeContract ?? "EMAIL").Contains("EMAIL", StringComparison.OrdinalIgnoreCase))
+                {
+                    var baseUrl = $"{Request.Scheme}://{Request.Host}";
+                    foreach (var p in c.Parties.Where(x => !x.HasSigned && !string.IsNullOrWhiteSpace(x.Email ?? x.UserEmail)))
+                    {
+                        var r = await emailSvc.SendContractSigningInviteAsync(c, p, baseUrl);
+                        provider = r.Provider;
+                        if (r.Success) delivered++;
+                        else
+                        {
+                            failed++;
+                            if (deliveryNotes.Count < 3) deliveryNotes.Add(r.Message);
+                        }
+                    }
+                }
+            }
+            var msg = delivered > 0
+                ? $"Đã chuyển hợp đồng sang trạng thái Gửi ký và gửi thành công {delivered} email qua {provider}."
+                : failed > 0
+                    ? $"Đã chuyển hợp đồng sang trạng thái Gửi ký, nhưng chưa gửi được email ({deliveryNotes.FirstOrDefault() ?? "chưa cấu hình Brevo"})."
+                    : "Đã chuyển hợp đồng sang trạng thái Gửi ký.";
+            return Ok(new
+            {
+                ok = true,
+                msg,
+                emailDelivery = new { delivered, failed, provider, notes = deliveryNotes }
+            });
+        }
         catch (Exception e) { return BadRequest(new { ok = false, error = e.Message }); }
     }
 
@@ -388,7 +426,35 @@ public class ApiV1Controller(
     {
         var (ok, msg, created) = await svc.ResendContractAsync(id, items);
         if (!ok) return BadRequest(new { ok, error = msg });
-        return Ok(new { ok, msg, created = created.Select(h => new { h.Id, h.ContractCode, h.PartyCode, h.UserToken, h.ChannelType, h.BulletinType, h.InfoReceive, h.PartyName, h.DTimeSend }) });
+
+        var emailSvc = HttpContext?.RequestServices?.GetService<IBrevoEmailService>();
+        var delivered = 0;
+        var failed = 0;
+        var deliveryErrors = new List<string>();
+        if (emailSvc != null)
+        {
+            var c = await svc.GetAsync(id);
+            if (c != null)
+            {
+                var baseUrl = $"{Request.Scheme}://{Request.Host}";
+                foreach (var h in created.Where(x => string.Equals(x.ChannelType, "EMAIL", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var p = c.Parties.FirstOrDefault(x => string.Equals(x.UserToken, h.UserToken, StringComparison.OrdinalIgnoreCase))
+                            ?? new ContractParty { Name = h.PartyName ?? h.UserName ?? "Đối tác", Email = h.InfoReceive, UserToken = h.UserToken };
+                    var r = await emailSvc.SendContractSigningInviteAsync(c, p, baseUrl, h.Remark);
+                    if (r.Success) delivered++;
+                    else { failed++; if (deliveryErrors.Count < 3) deliveryErrors.Add(r.Message); }
+                }
+            }
+        }
+
+        return Ok(new
+        {
+            ok,
+            msg = delivered > 0 ? $"{msg} (Brevo gửi thực thành công {delivered} email)." : (failed > 0 ? $"{msg} Lưu ý gửi email: {deliveryErrors.FirstOrDefault()}" : msg),
+            emailDelivery = new { delivered, failed, errors = deliveryErrors },
+            created = created.Select(h => new { h.Id, h.ContractCode, h.PartyCode, h.UserToken, h.ChannelType, h.BulletinType, h.InfoReceive, h.PartyName, h.DTimeSend })
+        });
     }
 
     [HttpPost("contract-types")]
@@ -1470,7 +1536,9 @@ public class ApiV1Controller(
             s.Id, s.PartyId, s.SignerName, method = Ui.Method(s.Method), s.CertSubject, s.SignedAt,
             s.ElementType, s.PageIdx, s.SigningReason, s.SerialNumberCA, s.CertIssuer, s.CertTaxCode,
             s.CertNotBefore, s.CertNotAfter, s.SignType, s.SignFrom, s.BatchGuid,
-            s.SupplierCode, s.RemoteSignAgreementUUID, s.AuthenCode
+            s.SupplierCode, s.RemoteSignAgreementUUID, s.AuthenCode,
+            s.SignatureImageBase64, s.SignMode,
+            sha256Hash = ContractExportService.ComputeSignatureFingerprint(c.Id, c.Code, s.PartyId, s.SignerName, s.SignatureValue, s.SignedAt)
         }),
         files = c.Files.OrderBy(f => f.Idx).Select(f => new
         {

@@ -64,6 +64,7 @@ public partial class AppDbContext : DbContext
     public DbSet<ContractClauseTemplate> ContractClauseTemplates => Set<ContractClauseTemplate>();
     public DbSet<ContractBulkSignAudit> ContractBulkSignAudits => Set<ContractBulkSignAudit>();
     public DbSet<ContractWorkflowAudit> ContractWorkflowAudits => Set<ContractWorkflowAudit>();
+    public DbSet<EmailGatewayConfig> EmailGatewayConfigs => Set<EmailGatewayConfig>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -253,6 +254,11 @@ public partial class AppDbContext : DbContext
         b.Entity<ContractWorkflowAudit>(e =>
         {
             e.HasIndex(x => new { x.OrgId, x.ContractId });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<EmailGatewayConfig>(e =>
+        {
+            e.HasIndex(x => x.OrgId);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
 

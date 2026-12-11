@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { api, exportTablePdf, exportTableXlsx } from '../api'
+import EmailSendAndBrevoModal from '../components/EmailSendAndBrevoModal'
 import { DetailDrawer, DetailFieldGrid, Flash, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
@@ -18,6 +19,7 @@ export default function SurveysAndContentPage() {
   const [about, setAbout] = useState(null)
   const [contact, setContact] = useState({ fullName: '', email: '', phone: '', message: '' })
   const [detailRow, setDetailRow] = useState(null)
+  const [brevoOpen, setBrevoOpen] = useState(false)
   const [msg, setMsg] = useState(null)
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
@@ -95,8 +97,11 @@ export default function SurveysAndContentPage() {
 
       <div className="card">
         <div className="card-header">
-          <h2 className="card-title">Xem trước Mẫu Email Hệ thống</h2>
+          <h2 className="card-title">Xem trước Mẫu Email Hệ thống &amp; Cổng Brevo API v3</h2>
           <div className="row">
+            <button type="button" className="btn success xs" onClick={() => setBrevoOpen(true)}>
+              Cấu hình Brevo &amp; Gửi Test
+            </button>
             {['GUI_DOI_TAC', 'GUI_OTP', 'KET_THUC_HD'].map(t => (
               <button key={t} type="button" className={`btn xs ${tplType === t ? '' : 'gray'}`}
                 onClick={() => { setTplType(t); loadEmail(t) }}>{t}</button>
@@ -134,6 +139,13 @@ export default function SurveysAndContentPage() {
         >
           <DetailFieldGrid record={detailRow.row} />
         </DetailDrawer>
+      )}
+
+      {brevoOpen && (
+        <EmailSendAndBrevoModal
+          initialTab="config"
+          onClose={() => setBrevoOpen(false)}
+        />
       )}
     </div>
   )

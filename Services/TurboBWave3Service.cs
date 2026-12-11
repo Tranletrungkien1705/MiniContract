@@ -273,6 +273,9 @@ public class CustomerSignSubmitInput
     public string? SignType { get; set; }
     public string? SerialNumberCA { get; set; }
     public string? SigningReason { get; set; }
+    public string? SignatureImageBase64 { get; set; }
+    public string? SignMode { get; set; }
+    public string? SignerDisplayName { get; set; }
     public string? Actor { get; set; }
 }
 
@@ -1542,16 +1545,45 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             certSerial = certInfo.SerialNumber;
         }
 
+        party.HasSigned = true;
         party.SignedAt = now;
         party.UserSignStatus = "CONFIRMED";
         party.ContractPartyStatus = "CONFIRMED";
+
+        string? cleanImg = null;
+        if (!string.IsNullOrWhiteSpace(input.SignatureImageBase64) && input.SignatureImageBase64.Length <= 750_000)
+        {
+            var rawImg = input.SignatureImageBase64.Trim();
+            cleanImg = rawImg.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase)
+                ? rawImg
+                : "data:image/png;base64," + rawImg;
+        }
+        var normMode = (input.SignMode ?? "").Trim().ToUpperInvariant() is var sm && sm is "DRAW" or "TYPE" or "CKS"
+            ? sm
+            : (cleanImg != null ? "DRAW" : "CKS");
+        var signerName = string.IsNullOrWhiteSpace(input.SignerDisplayName) ? party.Name : input.SignerDisplayName.Trim();
+
+        party.SignDetailJson = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            signMode = normMode,
+            signerName,
+            signedAt = now,
+            serialNumberCA = certSerial,
+            certSubject,
+            signatureImageBase64 = cleanImg
+        });
 
         foreach (var el in contract.Elements.Where(e => string.IsNullOrWhiteSpace(e.PartyCode) || string.Equals(e.PartyCode, partyCode, StringComparison.OrdinalIgnoreCase)))
         {
             el.ElementSignStatus = "CONFIRMED";
             el.TimeOfSigning = now;
-            el.ConfirmBy = actor;
+            el.ConfirmBy = signerName;
             el.SerialNumberCA = certSerial;
+            if (cleanImg != null)
+            {
+                el.ElementImageSpec = cleanImg;
+                el.ElementImageName ??= $"customer-sig-{party.Id}.png";
+            }
             if (!string.IsNullOrWhiteSpace(input.SigningReason)) el.SigningReason = input.SigningReason.Trim();
         }
 
@@ -1561,7 +1593,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             ContractId = contract.Id,
             PartyId = party.Id,
             Method = needOtp ? SignMethod.Otp : SignMethod.DigitalCertificate,
-            SignerName = party.Name,
+            SignerName = signerName,
             CertSubject = certSubject,
             CertIssuer = certIssuer,
             CertTaxCode = party.TaxCode,
@@ -1569,9 +1601,11 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             CertNotAfter = certInfo.NotAfter,
             SignatureValue = sigValue,
             SerialNumberCA = certSerial,
-            SigningReason = input.SigningReason?.Trim() ?? $"Chứng nhận {party.Name} ký điện tử trên MiniContract.",
+            SigningReason = input.SigningReason?.Trim() ?? $"Chứng nhận {signerName} ký điện tử trên MiniContract.",
             SignType = string.IsNullOrWhiteSpace(input.SignType) ? (needOtp ? "ELECTRONIC" : "USBTOKEN") : NormCode(input.SignType),
             ElementType = needOtp ? "ELECTRONIC" : "DIGITAL",
+            SignatureImageBase64 = cleanImg,
+            SignMode = normMode,
             SignedAt = now
         });
 

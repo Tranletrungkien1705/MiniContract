@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, contractPdfUrl, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum } from '../api'
 import { EnterpriseBarChart, EnterpriseDonutChart, Icon } from '../components/EnterprisePrimitives'
+import { openPdfPreview } from '../components/PdfPreviewModal'
 import { DetailDrawer, DetailFieldGrid, StatusBadge } from '../components/UiKit'
 import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui/index.js'
 
@@ -307,7 +308,17 @@ export default function DashboardPage() {
                     <td className="right tnum">{item.signedParties}/{item.totalParties}</td>
                     <td><StatusBadge value={item.statusText === 'Hoàn tất' ? 'COMPLETED' : item.statusText === 'Ký một phần' ? 'PARTIAL' : item.statusText === 'Chờ ký' ? 'PENDING' : 'DRAFT'} /></td>
                     <td onClick={e => e.stopPropagation()}>
-                      <a className="btn ghost xs" href={contractPdfUrl(item.contractId)} target="_blank" rel="noreferrer">PDF</a>
+                      <button
+                        type="button"
+                        className="btn ghost xs"
+                        onClick={() => openPdfPreview({
+                          url: contractPdfUrl(item.contractId, true),
+                          title: `Hợp đồng ${item.contractNo || item.code} — ${item.title}`,
+                          fileName: `HopDong-${item.code || item.contractId}.pdf`,
+                        })}
+                      >
+                        Xem &amp; In PDF
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -367,7 +378,17 @@ export default function DashboardPage() {
                   <td>{fmtDate(c.createdAt)}</td>
                   <td><StatusBadge value={c.status} /></td>
                   <td onClick={e => e.stopPropagation()}>
-                    <a className="btn ghost xs" href={contractPdfUrl(c.id)} target="_blank" rel="noreferrer">PDF</a>
+                    <button
+                      type="button"
+                      className="btn ghost xs"
+                      onClick={() => openPdfPreview({
+                        url: contractPdfUrl(c.id, true),
+                        title: `Hợp đồng ${c.contractNo || c.code} — ${c.title}`,
+                        fileName: `HopDong-${c.code || c.id}.pdf`,
+                      })}
+                    >
+                      Xem &amp; In PDF
+                    </button>
                   </td>
                 </tr>
               ))}

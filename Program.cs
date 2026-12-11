@@ -51,6 +51,7 @@ builder.Services.AddScoped<IContractExportService, ContractExportService>();
 builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
 builder.Services.AddScoped<IContractTemplateService, ContractTemplateService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
+builder.Services.AddScoped<IBrevoEmailService, BrevoEmailService>();
 builder.Services.AddMiniContractVinaPlatform(conn);
 builder.Services.AddHttpClient();
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY");
