@@ -239,13 +239,13 @@ export default function ContractTemplatesLibraryPage() {
           <div className="section-h" style={{ marginTop: 0 }}>Thêm nhanh 1 bên ký theo chuẩn bảng Import Excel</div>
           <div className="form-grid">
             <div><label>Số / Mã HĐ (CONTRACTNO)</label><input value={quickRow.contractNo} onChange={e => setQuickRow(p => ({ ...p, contractNo: e.target.value }))} /></div>
-            <div><label>MST / CCCD (2_MST) *</label><input required value={quickRow.taxCode} onChange={e => setQuickRow(p => ({ ...p, taxCode: e.target.value }))} /></div>
-            <div><label>Tên tổ chức / bên ký (2_NAME) *</label><input required value={quickRow.name} onChange={e => setQuickRow(p => ({ ...p, name: e.target.value }))} /></div>
-            <div><label>Địa chỉ (2_ADDRESS)</label><input value={quickRow.address} onChange={e => setQuickRow(p => ({ ...p, address: e.target.value }))} /></div>
-            <div><label>Người ký (2_1_UserNameSign) *</label><input required value={quickRow.signerName} onChange={e => setQuickRow(p => ({ ...p, signerName: e.target.value }))} /></div>
-            <div><label>Email người ký (2_1_UserEmail) *</label><input required type="email" value={quickRow.signerEmail} onChange={e => setQuickRow(p => ({ ...p, signerEmail: e.target.value }))} /></div>
-            <div><label>Điện thoại (2_1_UserPhone)</label><input value={quickRow.signerPhone} onChange={e => setQuickRow(p => ({ ...p, signerPhone: e.target.value }))} /></div>
-            <div><label>Chức vụ (2_1_Position)</label><input value={quickRow.position} onChange={e => setQuickRow(p => ({ ...p, position: e.target.value }))} /></div>
+            <div><label>MST / CCCD *</label><input required value={quickRow.taxCode} onChange={e => setQuickRow(p => ({ ...p, taxCode: e.target.value }))} /></div>
+            <div><label>Tên tổ chức / bên ký *</label><input required value={quickRow.name} onChange={e => setQuickRow(p => ({ ...p, name: e.target.value }))} /></div>
+            <div><label>Địa chỉ</label><input value={quickRow.address} onChange={e => setQuickRow(p => ({ ...p, address: e.target.value }))} /></div>
+            <div><label>Người ký *</label><input required value={quickRow.signerName} onChange={e => setQuickRow(p => ({ ...p, signerName: e.target.value }))} /></div>
+            <div><label>Email người ký *</label><input required type="email" value={quickRow.signerEmail} onChange={e => setQuickRow(p => ({ ...p, signerEmail: e.target.value }))} /></div>
+            <div><label>Điện thoại</label><input value={quickRow.signerPhone} onChange={e => setQuickRow(p => ({ ...p, signerPhone: e.target.value }))} /></div>
+            <div><label>Chức vụ</label><input value={quickRow.position} onChange={e => setQuickRow(p => ({ ...p, position: e.target.value }))} /></div>
           </div>
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <button type="submit" className="btn sm" disabled={busy}>Nhập bên ký vào Hợp đồng</button>

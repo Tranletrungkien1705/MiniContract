@@ -375,7 +375,7 @@ export const SCREENS_110 = [
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_TempContract/BindDataContract_TempContract.cshtml",
     "spaRoute": "/temp-contracts",
     "apiUrl": "/api/v1/temp-contracts?page=0&pageSize=30",
-    "description": "Quản lý Mẫu hợp đồng chuẩn (Contract_TempContract) và áp dụng sinh hợp đồng.",
+    "description": "Quản lý Mẫu hợp đồng chuẩn và áp dụng sinh hợp đồng.",
     "entityName": "Mẫu Hợp đồng chuẩn",
     "domainColumns": [
       {
@@ -967,7 +967,7 @@ export const SCREENS_110 = [
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_User/ChangePassword.cshtml",
     "spaRoute": "/catalog/sys-users",
     "apiUrl": "/api/v1/master/sys-users?page=0&pageSize=50",
-    "description": "Quản lý Người dùng & Đổi mật khẩu (Sys_User).",
+    "description": "Quản lý Người dùng & Đổi mật khẩu.",
     "entityName": "Người dùng hệ thống",
     "domainColumns": [
       {
@@ -1651,7 +1651,7 @@ export const SCREENS_110 = [
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_Access/GetFunction.cshtml",
     "spaRoute": "/catalog/sys-access",
     "apiUrl": "/api/v1/master/sys-access?page=0&pageSize=50",
-    "description": "Phân quyền Nhóm người dùng - Chức năng (Sys_Access).",
+    "description": "Phân quyền Nhóm người dùng - Chức năng.",
     "entityName": "Phân quyền Chức năng",
     "domainColumns": [
       {
@@ -3115,7 +3115,7 @@ export const SCREENS_110 = [
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Contract_TempContract/Scripts_20220111.cshtml",
     "spaRoute": "/temp-contracts",
     "apiUrl": "/api/v1/temp-contracts?page=0&pageSize=30",
-    "description": "Quản lý Mẫu hợp đồng chuẩn (Contract_TempContract) và áp dụng sinh hợp đồng.",
+    "description": "Quản lý Mẫu hợp đồng chuẩn và áp dụng sinh hợp đồng.",
     "entityName": "Mẫu Hợp đồng chuẩn",
     "domainColumns": [
       {
@@ -3531,7 +3531,7 @@ export const SCREENS_110 = [
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_Access/ShowDetailData.cshtml",
     "spaRoute": "/catalog/sys-access",
     "apiUrl": "/api/v1/master/sys-access?page=0&pageSize=50",
-    "description": "Phân quyền Nhóm người dùng - Chức năng (Sys_Access).",
+    "description": "Phân quyền Nhóm người dùng - Chức năng.",
     "entityName": "Phân quyền Chức năng",
     "domainColumns": [
       {
@@ -3651,7 +3651,7 @@ export const SCREENS_110 = [
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_User/ShowPopupChangePassword.cshtml",
     "spaRoute": "/catalog/sys-users",
     "apiUrl": "/api/v1/master/sys-users?page=0&pageSize=50",
-    "description": "Quản lý Người dùng & Đổi mật khẩu (Sys_User).",
+    "description": "Quản lý Người dùng & Đổi mật khẩu.",
     "entityName": "Người dùng hệ thống",
     "domainColumns": [
       {
@@ -3695,7 +3695,7 @@ export const SCREENS_110 = [
     "sourcePath": "2020.6.QContract/Dev/V10/idn.Skycic.QContract.Website/Views/Sys_User/ShowPopupChangePasswordCheckOld.cshtml",
     "spaRoute": "/catalog/sys-users",
     "apiUrl": "/api/v1/master/sys-users?page=0&pageSize=50",
-    "description": "Quản lý Người dùng & Đổi mật khẩu (Sys_User).",
+    "description": "Quản lý Người dùng & Đổi mật khẩu.",
     "entityName": "Người dùng hệ thống",
     "domainColumns": [
       {

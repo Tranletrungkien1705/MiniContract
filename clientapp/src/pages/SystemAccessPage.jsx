@@ -151,7 +151,7 @@ export default function SystemAccessPage() {
               <option value="EMAIL">EMAIL</option><option value="SMS">SMS</option><option value="ZALO">ZALO</option>
             </select>
           </div>
-          <div><label>Email gửi đi (MailFrom)</label><input value={channels.email?.mailFrom || ''} onChange={e => setChannels(p => ({ ...p, email: { ...p.email, mailFrom: e.target.value } }))} /></div>
+          <div><label>Email gửi đi</label><input value={channels.email?.mailFrom || ''} onChange={e => setChannels(p => ({ ...p, email: { ...p.email, mailFrom: e.target.value } }))} /></div>
           <div><label>Tên hiển thị Email</label><input value={channels.email?.displayNameMailFrom || ''} onChange={e => setChannels(p => ({ ...p, email: { ...p.email, displayNameMailFrom: e.target.value } }))} /></div>
           <div><label>SMS BrandName</label><input value={channels.sms?.smsBrandName || ''} onChange={e => setChannels(p => ({ ...p, sms: { ...p.sms, smsBrandName: e.target.value } }))} /></div>
           <div><label>Zalo OA ID</label><input value={channels.zalo?.zaloOAID || ''} onChange={e => setChannels(p => ({ ...p, zalo: { ...p.zalo, zaloOAID: e.target.value } }))} /></div>

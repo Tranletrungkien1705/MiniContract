@@ -595,7 +595,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'org-branches',
     code: 'Mst_NNT',
-    title: 'Đơn vị & Chi nhánh (Mst_NNT)',
+    title: 'Đơn vị & Chi nhánh',
     group: 'Hệ thống & Phân quyền',
     path: '/master/org-branches',
     keyParam: 'id',
@@ -630,7 +630,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'sys-groups',
     code: 'Sys_Group',
-    title: 'Nhóm người dùng (Sys_Group)',
+    title: 'Nhóm người dùng',
     group: 'Hệ thống & Phân quyền',
     path: '/sys-groups',
     keyParam: 'groupCode',
@@ -655,7 +655,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'sys-users',
     code: 'Sys_User',
-    title: 'Người dùng hệ thống (Sys_User)',
+    title: 'Người dùng hệ thống',
     group: 'Hệ thống & Phân quyền',
     path: '/master/sys-users',
     keyParam: 'id',
@@ -696,7 +696,7 @@ export const CATALOG_REGISTRY = [
   {
     id: 'sys-access',
     code: 'Sys_Access',
-    title: 'Phân quyền Chức năng (Sys_Access)',
+    title: 'Phân quyền Chức năng',
     group: 'Hệ thống & Phân quyền',
     path: '/master/sys-access',
     keyParam: 'id',
@@ -718,7 +718,7 @@ export const CATALOG_REGISTRY = [
     ],
     fields: [
       { name: 'groupCode', label: 'Mã nhóm người dùng', type: 'text', required: true, lockOnEdit: true },
-      { name: 'objectCode', label: 'Mã chức năng (ObjectCode)', type: 'text', required: true, lockOnEdit: true },
+      { name: 'objectCode', label: 'Mã chức năng', type: 'text', required: true, lockOnEdit: true },
       { name: 'objectName', label: 'Tên chức năng', type: 'text' },
       { name: 'objectType', label: 'Loại Object', type: 'select', options: [{ value: 'MENU', label: 'MENU' }, { value: 'FUNC', label: 'FUNC' }], defaultVal: 'MENU' },
       { name: 'flagActive', label: 'Hoạt động', type: 'checkbox', defaultVal: true },

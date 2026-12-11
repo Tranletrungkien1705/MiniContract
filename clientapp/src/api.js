@@ -374,7 +374,7 @@ export const api = {
   updateDocument: (id, b) => reqData(`/documents/${id}`, { method: 'PUT', body: b }),
   /** Xóa tài liệu khỏi kho CKFinder */
   deleteDocument: (id) => reqData(`/documents/${id}`, { method: 'DELETE' }),
-  /** Danh sách phiên xử lý ký số (FrmProsessing) */
+  /** Danh sách phiên xử lý ký số */
   processingJobs: (contractCode) => reqData('/esign/processing-jobs' + buildQs({ contractCode })),
   /** Tạo phiên xử lý ký số mới */
   createProcessingJob: (b) => reqData('/esign/processing-jobs', { method: 'POST', body: b }),
