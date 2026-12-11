@@ -179,6 +179,10 @@ public class MasterCatalogAndScreensTests
         Assert.Equal(104, System.Text.RegularExpressions.Regex.Matches(screensJs, "\"index\":\\s*\\d+").Count);
         Assert.DoesNotContain("/screens/", screensJs, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("CKFinder", screensJs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("connector.aspx", screensJs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("popup.aspx", screensJs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("popups.aspx", screensJs, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("standalone.aspx", screensJs, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("- Copy", screensJs, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("domainColumns", screensJs);
 
