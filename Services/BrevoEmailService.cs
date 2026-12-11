@@ -86,19 +86,23 @@ public sealed class BrevoEmailService(
     public async Task<EmailConfigStatusDto> GetConfigStatusAsync(CancellationToken ct = default)
     {
         var cfg = await ResolveConfigAsync(ct);
+        var edgeRelayUrl = Environment.GetEnvironmentVariable("EDGE_EMAIL_RELAY_URL")?.Trim();
         var hasBrevo = !string.IsNullOrWhiteSpace(cfg.BrevoApiKey) && !string.IsNullOrWhiteSpace(cfg.SenderEmail);
+        var hasEdgeRelay = !string.IsNullOrWhiteSpace(edgeRelayUrl);
         var hasSmtp = !string.IsNullOrWhiteSpace(cfg.SmtpHost) && !string.IsNullOrWhiteSpace(cfg.SenderEmail);
-        var provider = hasBrevo ? "BREVO_API_V3" : (hasSmtp ? "SMTP_FALLBACK" : "UNCONFIGURED");
+        var provider = hasBrevo ? "BREVO_API_V3" : (hasEdgeRelay ? "CLOUDFLARE_EDGE_BREVO" : (hasSmtp ? "SMTP_FALLBACK" : "UNCONFIGURED"));
         var note = hasBrevo
             ? $"Sẵn sàng gửi email thực qua Brevo REST API v3 (HTTPS 443) bằng tài khoản {cfg.SenderEmail}."
-            : hasSmtp
-                ? $"Đang dùng SMTP fallback ({cfg.SmtpHost}:{cfg.SmtpPort}). Lưu ý: Render Free chặn cổng SMTP 25/465/587, khuyến nghị cấu hình BREVO_API_KEY để gửi qua HTTPS 443."
-                : "Chưa cấu hình Brevo API Key hoặc Email người gửi. Hãy thiết lập biến môi trường BREVO_API_KEY & BREVO_SENDER_EMAIL trên Render hoặc lưu trực tiếp trong form bên dưới.";
+            : hasEdgeRelay
+                ? "Sẵn sàng gửi email thực qua Cloudflare Edge Relay -> Brevo REST API v3 (HTTPS 443)."
+                : hasSmtp
+                    ? $"Đang dùng SMTP fallback ({cfg.SmtpHost}:{cfg.SmtpPort}). Lưu ý: Render Free chặn cổng SMTP 25/465/587, khuyến nghị cấu hình BREVO_API_KEY để gửi qua HTTPS 443."
+                    : "Chưa cấu hình Brevo API Key hoặc Email người gửi. Hãy thiết lập biến môi trường BREVO_API_KEY & BREVO_SENDER_EMAIL trên Render hoặc lưu trực tiếp trong form bên dưới.";
 
         return new EmailConfigStatusDto(
-            Configured: hasBrevo || hasSmtp,
+            Configured: hasBrevo || hasEdgeRelay || hasSmtp,
             Provider: provider,
-            Source: cfg.Source,
+            Source: hasEdgeRelay && !hasBrevo ? "cloudflare-edge" : cfg.Source,
             SenderEmail: cfg.SenderEmail,
             SenderName: cfg.SenderName,
             ReplyToEmail: cfg.ReplyToEmail,
@@ -176,6 +180,13 @@ public sealed class BrevoEmailService(
             return await SendViaBrevoApiAsync(cfg, req, ct);
         }
 
+        // Ưu tiên 1.5: Cloudflare Edge Email Relay (HTTPS 443 -> Brevo REST API v3 tập trung)
+        var edgeRelayUrl = Environment.GetEnvironmentVariable("EDGE_EMAIL_RELAY_URL")?.Trim();
+        if (!string.IsNullOrWhiteSpace(edgeRelayUrl))
+        {
+            return await SendViaCloudflareEdgeAsync(edgeRelayUrl, cfg, req, ct);
+        }
+
         // Ưu tiên 2: SMTP fallback chỉ khi SMTP_HOST được cấu hình tường minh và không có Brevo API key
         if (!string.IsNullOrWhiteSpace(cfg.SmtpHost))
         {
@@ -200,6 +211,74 @@ public sealed class BrevoEmailService(
             StatusCode: 412,
             Message: "Chưa cấu hình Brevo Email! Render Free chặn cổng SMTP (25/465/587), vui lòng thiết lập biến môi trường BREVO_API_KEY (xkeysib-...) và BREVO_SENDER_EMAIL (hoặc nhập trong mục Cấu hình Brevo Email) để gửi qua Brevo REST API v3 (HTTPS 443).",
             ConfigRequired: true);
+    }
+
+    private async Task<EmailDeliveryResult> SendViaCloudflareEdgeAsync(
+        string relayUrl,
+        ResolvedEmailConfig cfg,
+        EmailSendRequest req,
+        CancellationToken ct)
+    {
+        try
+        {
+            var client = httpClientFactory.CreateClient("BrevoEmail");
+            client.Timeout = TimeSpan.FromSeconds(20);
+            using var msg = new HttpRequestMessage(HttpMethod.Post, relayUrl);
+            msg.Headers.Add("X-VinaCore-App", "MiniContract");
+            var relayToken = Environment.GetEnvironmentVariable("EDGE_EMAIL_RELAY_TOKEN")?.Trim();
+            if (!string.IsNullOrWhiteSpace(relayToken))
+                msg.Headers.Add("X-VinaCore-Email-Token", relayToken);
+
+            var payload = new
+            {
+                fromEmail = string.IsNullOrWhiteSpace(cfg.SenderEmail) ? null : cfg.SenderEmail,
+                fromName = string.IsNullOrWhiteSpace(cfg.SenderName) ? "VinaCore MiniContract" : cfg.SenderName,
+                to = new[] { new { email = req.ToEmail.Trim(), name = string.IsNullOrWhiteSpace(req.ToName) ? req.ToEmail.Trim() : req.ToName.Trim() } },
+                subject = req.Subject.Trim(),
+                htmlContent = req.HtmlContent,
+                textContent = req.TextContent
+            };
+            msg.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var resp = await client.SendAsync(msg, ct);
+            var body = await resp.Content.ReadAsStringAsync(ct);
+            string? messageId = null;
+            string? errMsg = null;
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.TryGetProperty("messageId", out var mid) && mid.ValueKind == JsonValueKind.String)
+                    messageId = mid.GetString();
+                if (doc.RootElement.TryGetProperty("message", out var em) && em.ValueKind == JsonValueKind.String)
+                    errMsg = em.GetString();
+            }
+            catch { }
+
+            if (resp.IsSuccessStatusCode)
+            {
+                return new EmailDeliveryResult(
+                    Success: true,
+                    Provider: "CLOUDFLARE_EDGE_BREVO",
+                    MessageId: messageId,
+                    StatusCode: (int)resp.StatusCode,
+                    Message: $"Đã gửi email thành công qua Cloudflare Edge -> Brevo v3 tới {req.ToEmail.Trim()}.");
+            }
+            return new EmailDeliveryResult(
+                Success: false,
+                Provider: "CLOUDFLARE_EDGE_BREVO",
+                MessageId: null,
+                StatusCode: (int)resp.StatusCode,
+                Message: $"Cloudflare Edge Email HTTP {(int)resp.StatusCode}: {errMsg ?? (body.Length > 200 ? body[..200] : body)}");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Lỗi gửi email qua Cloudflare Edge Relay tới {Email}", req.ToEmail);
+            return new EmailDeliveryResult(
+                Success: false,
+                Provider: "CLOUDFLARE_EDGE_BREVO",
+                MessageId: null,
+                StatusCode: 502,
+                Message: $"Lỗi kết nối Cloudflare Edge Email: {ex.Message}");
+        }
     }
 
     public async Task<EmailDeliveryResult> SendContractSigningInviteAsync(
