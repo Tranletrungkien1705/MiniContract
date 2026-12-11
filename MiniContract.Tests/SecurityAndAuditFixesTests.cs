@@ -131,14 +131,14 @@ public class SecurityAndAuditFixesTests
                 // P0-5: Thêm người kiểm tra -> chặn SendAsync cho tới khi AcceptCheckerAsync
                 var addChk = await svc.AddOrUpdateCheckerAsync(id, new CheckerInput
                 {
-                    UserCode = "phapche@htc.vn",
+                    UserCode = "phapche@vinacore.vn",
                     UserName = "Trần Minh Pháp",
                     Role = "checker"
                 });
                 Assert.True(addChk.ok);
                 await Assert.ThrowsAsync<InvalidOperationException>(() => svc.SendAsync(id));
 
-                var accChk = await svc.AcceptCheckerAsync(id, addChk.checker!.Id, "phapche@htc.vn", "Đã rà soát pháp lý");
+                var accChk = await svc.AcceptCheckerAsync(id, addChk.checker!.Id, "phapche@vinacore.vn", "Đã rà soát pháp lý");
                 Assert.True(accChk.ok);
                 Assert.True(accChk.checker!.FlagCheck);
 
@@ -265,14 +265,14 @@ public class SecurityAndAuditFixesTests
                 Assert.Equal(HttpStatusCode.Unauthorized, unauth.StatusCode);
 
                 // Đăng nhập sai tài khoản & sai mật khẩu phải trả cùng thông báo chung (không lộ user tồn tại)
-                var badUser = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "khongtontai@htc.vn", password = "abc" });
-                var badPass = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "sai" });
+                var badUser = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "khongtontai@vinacore.vn", password = "abc" });
+                var badPass = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@vinacore.vn", password = "sai" });
                 Assert.Equal(HttpStatusCode.Unauthorized, badUser.StatusCode);
                 Assert.Equal(HttpStatusCode.Unauthorized, badPass.StatusCode);
                 Assert.Equal(await badUser.Content.ReadAsStringAsync(), await badPass.Content.ReadAsStringAsync());
 
                 // Đăng nhập hợp lệ -> 200
-                var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+                var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@vinacore.vn", password = "Admin@123" });
                 login.EnsureSuccessStatusCode();
 
                 // P0-2: POST /otp không được trả trường "code" chứa OTP thật

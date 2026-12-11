@@ -387,22 +387,22 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     {
         var uc = (input.UserCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(uc))
-            return (false, "ErridQContract.Sys_User_Update_InvalidUserCode: Mã người dùng trống!");
+            return (false, "ErrVinaContract.Sys_User_Update_InvalidUserCode: Mã người dùng trống!");
         var pwdNew = (input.PassNew ?? "").Trim();
         if (string.IsNullOrWhiteSpace(pwdNew))
-            return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordNew: Mật khẩu mới trống!");
+            return (false, "ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordNew: Mật khẩu mới trống!");
         if (pwdNew.Length < 6)
-            return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordNew: Mật khẩu mới phải có ít nhất 6 ký tự!");
+            return (false, "ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordNew: Mật khẩu mới phải có ít nhất 6 ký tự!");
         var conf = (input.ConfPass ?? "").Trim();
         if (string.IsNullOrWhiteSpace(conf))
-            return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordNew: Nhập lại khẩu mới trống!");
+            return (false, "ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordNew: Nhập lại khẩu mới trống!");
         if (!string.Equals(pwdNew, conf, StringComparison.Ordinal))
-            return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordNew: Nhập lại mật khẩu mới không đúng, Vui lòng nhập lại!");
+            return (false, "ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordNew: Nhập lại mật khẩu mới không đúng, Vui lòng nhập lại!");
 
         var lower = uc.ToLowerInvariant();
         var user = await db.SysUsers.FirstOrDefaultAsync(x => x.UserCode.ToLower() == lower);
         if (user == null)
-            return (false, $"ErridQContract.Sys_User_CheckDB_UserCodeNotFound: Mã người dùng '{uc}' không có trong hệ thống!");
+            return (false, $"ErrVinaContract.Sys_User_CheckDB_UserCodeNotFound: Mã người dùng '{uc}' không có trong hệ thống!");
 
         user.UserPasswordHash = UserService.HashPassword(pwdNew);
         user.LUBy = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
@@ -415,23 +415,23 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     {
         var uc = (input.UserCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(uc))
-            return (false, "ErridQContract.Sys_User_Update_InvalidUserCode: Mã người dùng trống!");
+            return (false, "ErrVinaContract.Sys_User_Update_InvalidUserCode: Mã người dùng trống!");
 
         var lower = uc.ToLowerInvariant();
         var user = await db.SysUsers.FirstOrDefaultAsync(x => x.UserCode.ToLower() == lower);
         if (user == null)
-            return (false, $"ErridQContract.Sys_User_CheckDB_UserCodeNotFound: Mã người dùng '{uc}' không có trong hệ thống!");
+            return (false, $"ErrVinaContract.Sys_User_CheckDB_UserCodeNotFound: Mã người dùng '{uc}' không có trong hệ thống!");
 
         var oldPwd = (input.PassOld ?? "").Trim();
         if (string.IsNullOrWhiteSpace(oldPwd) || !ContractActorAuth.VerifyPassword(oldPwd, user.UserPasswordHash))
-            return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordOld: Mật khẩu cũ không đúng!");
+            return (false, "ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordOld: Mật khẩu cũ không đúng!");
 
         var pwdNew = (input.PassNew ?? "").Trim();
         if (string.IsNullOrWhiteSpace(pwdNew) || pwdNew.Length < 6)
-            return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordNew: Mật khẩu mới phải có ít nhất 6 ký tự!");
+            return (false, "ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordNew: Mật khẩu mới phải có ít nhất 6 ký tự!");
         var conf = (input.ConfPass ?? "").Trim();
         if (!string.Equals(pwdNew, conf, StringComparison.Ordinal))
-            return (false, "ErridQContract.Sys_User_ChangePassword_InvalidPasswordNew: Nhập lại mật khẩu mới không đúng, Vui lòng nhập lại!");
+            return (false, "ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordNew: Nhập lại mật khẩu mới không đúng, Vui lòng nhập lại!");
 
         user.UserPasswordHash = UserService.HashPassword(pwdNew);
         user.LUBy = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
@@ -445,7 +445,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     {
         var users = await db.SysUsers.AsNoTracking().OrderBy(x => x.UserCode).ToListAsync();
         var selectedCode = string.IsNullOrWhiteSpace(userCode)
-            ? (users.FirstOrDefault()?.UserCode ?? "admin@htc.vn")
+            ? (users.FirstOrDefault()?.UserCode ?? "admin@vinacore.vn")
             : userCode.Trim();
         var selectedUser = users.FirstOrDefault(x => x.UserCode.Equals(selectedCode, StringComparison.OrdinalIgnoreCase));
         var requests = await db.SysUserStopServices.AsNoTracking()
@@ -471,9 +471,9 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     {
         var r = (reason ?? "").Trim();
         if (!StopReasonLabels.ContainsKey(r))
-            return (false, $"ErridQContract.Sys_User_Update: Lý do ngừng dịch vụ '{reason}' không hợp lệ (chỉ chấp nhận 1..4).");
+            return (false, $"ErrVinaContract.Sys_User_Update: Lý do ngừng dịch vụ '{reason}' không hợp lệ (chỉ chấp nhận 1..4).");
         if (r == "4" && string.IsNullOrWhiteSpace(details))
-            return (false, "ErridQContract.Sys_User_Update: Khi chọn lý do '4' (Lý do khác), bắt buộc nhập chi tiết lý do.");
+            return (false, "ErrVinaContract.Sys_User_Update: Khi chọn lý do '4' (Lý do khác), bắt buộc nhập chi tiết lý do.");
         return (true, "");
     }
 
@@ -481,7 +481,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     {
         var uc = (input.UserCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(uc))
-            return (false, "ErridQContract.Sys_User_Update_InvalidUserCode: Mã người dùng không được trống!", null);
+            return (false, "ErrVinaContract.Sys_User_Update_InvalidUserCode: Mã người dùng không được trống!", null);
 
         var (validReason, reasonMsg) = ValidateStopReason(input.ServiceStopReason, input.ServiceStopDetails);
         if (!validReason) return (false, reasonMsg, null);
@@ -489,7 +489,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         var lower = uc.ToLowerInvariant();
         var user = await db.SysUsers.AsNoTracking().FirstOrDefaultAsync(x => x.UserCode.ToLower() == lower);
         if (user == null)
-            return (false, $"ErridQContract.Sys_User_CheckDB_UserCodeNotFound: Không tìm thấy người dùng '{uc}'.", null);
+            return (false, $"ErrVinaContract.Sys_User_CheckDB_UserCodeNotFound: Không tìm thấy người dùng '{uc}'.", null);
 
         var now = DateTime.UtcNow;
         var actor = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
@@ -532,7 +532,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     {
         var uc = (input.UserCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(uc))
-            return (false, "ErridQContract.Sys_User_Update_InvalidUserCode: Mã người dùng không được trống!", null);
+            return (false, "ErrVinaContract.Sys_User_Update_InvalidUserCode: Mã người dùng không được trống!", null);
 
         var (validReason, reasonMsg) = ValidateStopReason(input.ServiceStopReason, input.ServiceStopDetails);
         if (!validReason) return (false, reasonMsg, null);
@@ -540,7 +540,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         var lower = uc.ToLowerInvariant();
         var user = await db.SysUsers.FirstOrDefaultAsync(x => x.UserCode.ToLower() == lower);
         if (user == null)
-            return (false, $"ErridQContract.Sys_User_CheckDB_UserCodeNotFound: Không tìm thấy người dùng '{uc}'.", null);
+            return (false, $"ErrVinaContract.Sys_User_CheckDB_UserCodeNotFound: Không tìm thấy người dùng '{uc}'.", null);
 
         var now = DateTime.UtcNow;
         var actor = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
@@ -768,7 +768,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     // ── 7: Notification/Setting ─────────────────────────────────────────
     public async Task<NotificationSettingPageVm> GetNotificationSettingAsync(string? userCode = null)
     {
-        var uc = string.IsNullOrWhiteSpace(userCode) ? "admin@htc.vn" : userCode.Trim();
+        var uc = string.IsNullOrWhiteSpace(userCode) ? "admin@vinacore.vn" : userCode.Trim();
         var rec = await db.NotificationSettings
             .Include(x => x.Items)
             .AsNoTracking()
@@ -793,7 +793,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
 
     public async Task<(bool ok, string msg, NotificationSettingPageVm data)> SaveNotificationSettingAsync(NotificationSettingSaveInput input, bool partial = false)
     {
-        var uc = string.IsNullOrWhiteSpace(input.UserCode) ? "admin@htc.vn" : input.UserCode.Trim();
+        var uc = string.IsNullOrWhiteSpace(input.UserCode) ? "admin@vinacore.vn" : input.UserCode.Trim();
         var now = DateTime.UtcNow;
         var actor = string.IsNullOrWhiteSpace(input.Actor) ? "web" : input.Actor.Trim();
 
@@ -1328,7 +1328,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     {
         var code = (input.ContractCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(code))
-            return (false, "ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng (ContractCode) là bắt buộc.", null);
+            return (false, "ErrVinaContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng (ContractCode) là bắt buộc.", null);
 
         var contract = await db.Contracts.Include(c => c.Parties).FirstOrDefaultAsync(c => c.Code == code);
         if (contract == null)
@@ -1400,9 +1400,9 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         var cc = (contractCode ?? "").Trim();
         var code = (otpCode ?? "").Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(cc))
-            return (false, "ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng là bắt buộc.", null);
+            return (false, "ErrVinaContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode: Mã hợp đồng là bắt buộc.", null);
         if (string.IsNullOrWhiteSpace(code))
-            return (false, "ErridQContract.Contract_Contract_PartySignX_OtpCodeNull: Mã OTP không được để trống.", null);
+            return (false, "ErrVinaContract.Contract_Contract_PartySignX_OtpCodeNull: Mã OTP không được để trống.", null);
 
         var now = DateTime.UtcNow;
         var q = db.ContractVerifyOtps.IgnoreQueryFilters().Where(o => o.ContractCode == cc && o.FlagActive);
@@ -1413,7 +1413,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         }
         var activeOtp = await q.OrderByDescending(o => o.CreatedDate).FirstOrDefaultAsync();
         if (activeOtp == null)
-            return (false, "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP không hợp lệ hoặc đã hết hạn.", null);
+            return (false, "ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP không hợp lệ hoặc đã hết hạn.", null);
 
         if (activeOtp.EndDate < now)
         {
@@ -1421,7 +1421,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             activeOtp.LogLUDTimeUTC = now;
             await db.SaveChangesAsync();
             _otpFailedAttempts.TryRemove(activeOtp.Id, out _);
-            return (false, "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP đã hết hạn. Vui lòng yêu cầu cấp mã mới.", null);
+            return (false, "ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP đã hết hạn. Vui lòng yêu cầu cấp mã mới.", null);
         }
 
         if (!string.Equals(activeOtp.OtpCode.Trim(), code, StringComparison.OrdinalIgnoreCase))
@@ -1434,9 +1434,9 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
                 activeOtp.LogLUBy = "otp-locked";
                 await db.SaveChangesAsync();
                 _otpFailedAttempts.TryRemove(activeOtp.Id, out _);
-                return (false, "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Nhập sai mã OTP quá 5 lần. Mã OTP đã bị khóa, vui lòng yêu cầu mã mới.", null);
+                return (false, "ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode: Nhập sai mã OTP quá 5 lần. Mã OTP đã bị khóa, vui lòng yêu cầu mã mới.", null);
             }
-            return (false, $"ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP không chính xác (còn {MaxOtpFailedAttempts - failed} lần thử).", null);
+            return (false, $"ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode: Mã OTP không chính xác (còn {MaxOtpFailedAttempts - failed} lần thử).", null);
         }
 
         _otpFailedAttempts.TryRemove(activeOtp.Id, out _);

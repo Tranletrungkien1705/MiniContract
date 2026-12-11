@@ -217,7 +217,7 @@ public static class NetworkProvisioningSeeder
                 FlagRBACBootstrapped = isDone,
                 FlagTemplatesSynced = isDone,
                 ProvisionStatus = s.Status,
-                WSUrlAddr = $"https://tenant-{s.NetId.ToLowerInvariant()}.qcontract.vinacore.vn",
+                WSUrlAddr = $"https://tenant-{s.NetId.ToLowerInvariant()}.contract.vinacore.vn",
                 DBName = $"QContract_{s.NetId.Replace('-', '_')}",
                 Remark = "Khởi tạo chuẩn ToolGenNetWork (27-controller parity)",
                 FlagActive = s.Status != "SUSPENDED",

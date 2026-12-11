@@ -1125,7 +1125,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         if (input.EffDateStart.HasValue && input.EffDateEnd.HasValue && input.EffDateEnd.Value < input.EffDateStart.Value)
             return (false, "Ngày hết hiệu lực phải sau hoặc bằng ngày hiệu lực.");
 
-        // Biz LIVE QContract.cs:20046-20073: guard phụ lục + ContractRefNo phải CONFIRMED & cấm phụ lục lồng phụ lục
+        // Biz LIVE VinaContract.cs:20046-20073: guard phụ lục + ContractRefNo phải CONFIRMED & cấm phụ lục lồng phụ lục
         var annexErr = await ValidateAnnexRefAsync(input.FlagContractAnnex, input.ContractRefNo, selfContractId: id);
         if (annexErr != null) return (false, annexErr);
 
@@ -1135,7 +1135,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var dup = await db.Contracts.AnyAsync(x => x.Id != id && x.ContractNo != null && x.ContractNo.ToLower() == lowerNo);
         if (dup) return (false, $"Số hợp đồng '{normNo}' đã tồn tại.");
 
-        // Biz LIVE QContract.cs:21558-21703: validate kênh gửi + AccessKey đối với các bên
+        // Biz LIVE VinaContract.cs:21558-21703: validate kênh gửi + AccessKey đối với các bên
         var normChContract = NormalizeChannels(input.ChannelTypeContract);
         var normChOtp = NormalizeChannels(input.ChannelTypeOTP);
         var chErr = ValidatePartyChannels(c.Parties, normChContract, normChOtp, requireEmail: true);
@@ -1799,7 +1799,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     {
         var batchGuid = string.IsNullOrWhiteSpace(input.BatchGuid) ? Guid.NewGuid().ToString("N") : input.BatchGuid.Trim();
 
-        // Biz LIVE QContract.cs:28182-28288: bắt buộc TContractCode & TypeId hợp lệ
+        // Biz LIVE VinaContract.cs:28182-28288: bắt buộc TContractCode & TypeId hợp lệ
         if (string.IsNullOrWhiteSpace(input.TContractCode))
             return new(false, "Mã mẫu hợp đồng (TContractCode) không được trống.", batchGuid, [], []);
         if (!input.TypeId.HasValue || !await db.ContractTypes.AnyAsync(t => t.Id == input.TypeId.Value))
@@ -1815,12 +1815,12 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         if (input.Rows == null || input.Rows.Count == 0)
             return new(false, "Cần ít nhất 1 dòng đối tác để tạo hợp đồng.", batchGuid, [], []);
 
-        // Biz LIVE QContract.cs:28145-28179: phụ lục phải trỏ tới HĐ gốc CONFIRMED & không phải phụ lục
+        // Biz LIVE VinaContract.cs:28145-28179: phụ lục phải trỏ tới HĐ gốc CONFIRMED & không phải phụ lục
         var annexErr = await ValidateAnnexRefAsync(input.FlagContractAnnex, input.ContractRefNo, selfContractId: null);
         if (annexErr != null)
             return new(false, annexErr, batchGuid, [], []);
 
-        // Biz LIVE QContract.cs:29207-29265: kiểm tra Elements (đủ 8 loại, ô tham số bắt buộc ElementCode + ElementName)
+        // Biz LIVE VinaContract.cs:29207-29265: kiểm tra Elements (đủ 8 loại, ô tham số bắt buộc ElementCode + ElementName)
         if (input.Elements is { Count: > 0 })
         {
             for (int e = 0; e < input.Elements.Count; e++)
@@ -1859,7 +1859,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         if (needZalo && string.IsNullOrWhiteSpace(input.PartyAZaloUserID) && string.IsNullOrWhiteSpace(input.PartyAPhone))
             return new(false, "Kênh ZALO yêu cầu ZaloUserID hoặc SĐT Bên A không được trống.", batchGuid, [], []);
 
-        // Validate từng dòng đối tác theo CreateMulti.cshtml:1387-1434 + Biz LIVE QContract.cs:21558-21703
+        // Validate từng dòng đối tác theo CreateMulti.cshtml:1387-1434 + Biz LIVE VinaContract.cs:21558-21703
         var assignedNos = new List<string>();
         var batchNoSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < input.Rows.Count; i++)
@@ -2682,7 +2682,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         return (true, $"Đã cập nhật ZaloID '{p.ZaloUserID}' cho {p.CustomerName ?? p.Name}.");
     }
 
-    // ── Internal Sign Core (đã vá đủ Biz LIVE QContract.1.cs) ────────
+    // ── Internal Sign Core (đã vá đủ Biz LIVE VinaContract.1.cs) ────────
     private async Task<(bool ok, string msg)> SignPartyInternalAsync(
         int contractId, int partyId, SignMethod method, string? otpCode,
         string? signType, string? elementType, string? signingReason,
@@ -2691,7 +2691,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var (c, p, err) = await LoadForSign(contractId, partyId);
         if (err != null) return (false, err);
 
-        // Biz LIVE QContract.1.cs:4876-4890: kiểm tra phiên bản file chống ký đè đồng thời
+        // Biz LIVE VinaContract.1.cs:4876-4890: kiểm tra phiên bản file chống ký đè đồng thời
         if (!string.IsNullOrWhiteSpace(expectedFileVersion) &&
             c!.Status != ContractStatus.Draft &&
             !string.Equals(c.ContractFileVersion ?? "1.0", expectedFileVersion.Trim(), StringComparison.Ordinal))
@@ -2744,7 +2744,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var serial = string.IsNullOrWhiteSpace(serialNumberCA) ? certInfo.SerialNumber : serialNumberCA.Trim();
         var now = DateTime.Now;
 
-        // Biz LIVE QContract.1.cs:5057-5087: chỉ đánh CONFIRMED cho ô ký được chọn; chỉ MarkSigned khi còn 0 ô ký pending
+        // Biz LIVE VinaContract.1.cs:5057-5087: chỉ đánh CONFIRMED cho ô ký được chọn; chỉ MarkSigned khi còn 0 ô ký pending
         var elements = await db.ContractElements.Where(e => e.ContractId == c.Id).ToListAsync();
         var partySignElements = elements.Where(e =>
             SigningElementTypes.Contains(e.ElementType) &&
@@ -2796,7 +2796,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             BatchGuid = batchGuid
         });
 
-        // Cập nhật ApprAt/ApprBy + tăng ContractFileVersion (QContract.1.cs:4989-4992)
+        // Cập nhật ApprAt/ApprBy + tăng ContractFileVersion (VinaContract.1.cs:4989-4992)
         if (c.ApprAt == null)
         {
             c.ApprAt = now;
@@ -2805,12 +2805,12 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         c.ContractFileVersion = BumpVersion(c.ContractFileVersion);
         if (!string.IsNullOrWhiteSpace(batchGuid)) c.BatchGuid = batchGuid;
 
-        // Kiểm tra còn ô ký nào của bên này chưa CONFIRMED không (QContract.1.cs:5057-5087)
+        // Kiểm tra còn ô ký nào của bên này chưa CONFIRMED không (VinaContract.1.cs:5057-5087)
         int remainingPendingCount = partySignElements.Count(e => !IsElementConfirmed(e.ElementSignStatus));
         if (remainingPendingCount == 0)
         {
             MarkSigned(c, p, now);
-            // Biz LIVE QContract.1.cs:5208-5270: mở khóa UserSignStatus = "PENDING" cho bên tiếp theo
+            // Biz LIVE VinaContract.1.cs:5208-5270: mở khóa UserSignStatus = "PENDING" cho bên tiếp theo
             if (c.FlagCheckOrderSign)
             {
                 var nextParty = OrderPartiesForSigning(c).FirstOrDefault(x => !x.HasSigned && string.Equals(x.UserSignStatus, "NONE", StringComparison.OrdinalIgnoreCase));
@@ -2986,16 +2986,16 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     {
         var c = await GetAsync(contractId);
         if (c == null)
-            return (false, "Không tìm thấy hợp đồng (ErridQContract.Contract_Contract_Get).", []);
+            return (false, "Không tìm thấy hợp đồng (ErrVinaContract.Contract_Contract_Get).", []);
         if (c.Status != ContractStatus.Draft)
-            return (false, "Chỉ được cập nhật vị trí ký/tham số khi hợp đồng ở trạng thái Bản nháp (ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched).", []);
+            return (false, "Chỉ được cập nhật vị trí ký/tham số khi hợp đồng ở trạng thái Bản nháp (ErrVinaContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched).", []);
 
         var inputs = elements ?? [];
         for (int i = 0; i < inputs.Count; i++)
         {
             var et = (inputs[i].ElementType ?? "DIGITAL").Trim().ToUpperInvariant();
             if (!AllElementTypes.Contains(et))
-                return (false, $"Ô #{i + 1}: Loại ô '{inputs[i].ElementType}' không hợp lệ (ErridQContract.Contract_Contract_Save).", []);
+                return (false, $"Ô #{i + 1}: Loại ô '{inputs[i].ElementType}' không hợp lệ (ErrVinaContract.Contract_Contract_Save).", []);
         }
 
         Dictionary<string, ContractElement> oldByElId = new(StringComparer.Ordinal);
@@ -3182,13 +3182,13 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     {
         var c = await GetAsync(contractId);
         if (c == null)
-            return (false, "Không tìm thấy hợp đồng.", "ErridQContract.Contract_Contract_Get", null);
+            return (false, "Không tìm thấy hợp đồng.", "ErrVinaContract.Contract_Contract_Get", null);
 
         var mode = (input.ActionMode ?? "approve_send").Trim().ToLowerInvariant();
         if (mode == "finish")
         {
             if (string.IsNullOrWhiteSpace(input.ContractFinishReasonCode))
-                return (false, "Vui lòng chọn lý do kết thúc hợp đồng.", "ErridQContract.Contract_Contract_Save", null);
+                return (false, "Vui lòng chọn lý do kết thúc hợp đồng.", "ErrVinaContract.Contract_Contract_Save", null);
             var finRes = await FinishContractAsync(contractId, new FinishContractInput
             {
                 ContractFinishReasonCode = input.ContractFinishReasonCode,
@@ -3199,7 +3199,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 SignType = input.SignType
             });
             if (!finRes.ok)
-                return (false, finRes.msg, "ErridQContract.Contract_Contract_Approved", null);
+                return (false, finRes.msg, "ErrVinaContract.Contract_Contract_Approved", null);
             var updatedFinish = await GetAsync(contractId);
             return (true, finRes.msg, null, updatedFinish);
         }
@@ -3207,7 +3207,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         if (!string.IsNullOrWhiteSpace(input.ExpectedFileVersion) &&
             !string.Equals(c.ContractFileVersion ?? "1.0", input.ExpectedFileVersion.Trim(), StringComparison.Ordinal))
         {
-            return (false, $"Phiên bản file đã thay đổi ({c.ContractFileVersion}).", "ErridQContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", null);
+            return (false, $"Phiên bản file đã thay đổi ({c.ContractFileVersion}).", "ErrVinaContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", null);
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -3224,14 +3224,14 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 {
                     await tx.RollbackAsync();
                     db.ChangeTracker.Clear();
-                    return (false, "Hợp đồng ở trạng thái Nháp không thể ký.", "ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", null);
+                    return (false, "Hợp đồng ở trạng thái Nháp không thể ký.", "ErrVinaContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", null);
                 }
             }
             if (c!.Status is ContractStatus.Completed or ContractStatus.Cancelled)
             {
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();
-                return (false, "Hợp đồng đã hoàn tất hoặc đã hủy.", "ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", null);
+                return (false, "Hợp đồng đã hoàn tất hoặc đã hủy.", "ErrVinaContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", null);
             }
 
             if (!string.IsNullOrWhiteSpace(input.InfoToken))
@@ -3269,7 +3269,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             {
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();
-                return (false, "Không tìm thấy người ký hợp lệ.", "ErridQContract.Contract_ContractUser_CheckDB_ContractUserNotFound", null);
+                return (false, "Không tìm thấy người ký hợp lệ.", "ErrVinaContract.Contract_ContractUser_CheckDB_ContractUserNotFound", null);
             }
 
             var (ok, msg) = await SignPartyInternalAsync(
@@ -3280,7 +3280,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             {
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();
-                return (false, msg, "ErridQContract.Contract_Contract_Approved", null);
+                return (false, msg, "ErrVinaContract.Contract_Contract_Approved", null);
             }
 
             // Stamp browser/OS/IP + drawn/typed SignatureImageBase64 onto newly confirmed elements, party & signature
@@ -3345,7 +3345,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         {
             await tx.RollbackAsync();
             db.ChangeTracker.Clear();
-            return (false, ex.Message, "ErridQContract.Contract_Contract_Approved", null);
+            return (false, ex.Message, "ErrVinaContract.Contract_Contract_Approved", null);
         }
     }
 
@@ -3561,11 +3561,11 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         int contractId, int partyId, ContractPartyPatchInput patch)
     {
         var c = await db.Contracts.Include(x => x.Parties).FirstOrDefaultAsync(x => x.Id == contractId);
-        if (c == null) return (false, "Không tìm thấy hợp đồng (ErridQContract.Contract_Contract_Get).", null);
+        if (c == null) return (false, "Không tìm thấy hợp đồng (ErrVinaContract.Contract_Contract_Get).", null);
         if (c.Status != ContractStatus.Draft || c.EffStatus == EffStatus.Finished)
             return (false, "Không thể sửa thông tin bên ký khi hợp đồng đã gửi ký, đã ký hoặc đã hoàn tất.", null);
         var p = c.Parties.FirstOrDefault(x => x.Id == partyId);
-        if (p == null) return (false, "Không tìm thấy bên tham gia (ErridQContract.Contract_ContractUser_CheckDB_ContractUserNotFound).", null);
+        if (p == null) return (false, "Không tìm thấy bên tham gia (ErrVinaContract.Contract_ContractUser_CheckDB_ContractUserNotFound).", null);
         if (p.HasSigned)
             return (false, "Không thể sửa thông tin của bên đã ký hợp đồng.", null);
 
@@ -3573,9 +3573,9 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         {
             var ak = patch.AccessKey.Trim();
             if (ak.Length > 0 && (ak.Length < 6 || ak.Length > 50))
-                return (false, "AccessKey phải dài từ 6 đến 50 ký tự (ErridQContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyInvalidLength).", null);
+                return (false, "AccessKey phải dài từ 6 đến 50 ký tự (ErrVinaContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyInvalidLength).", null);
             if (ak.Length > 0 && c.Parties.Any(x => x.Id != partyId && string.Equals(x.AccessKey, ak, StringComparison.OrdinalIgnoreCase)))
-                return (false, "Trùng AccessKey giữa các bên (ErridQContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyDuplicate).", null);
+                return (false, "Trùng AccessKey giữa các bên (ErrVinaContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyDuplicate).", null);
             p.AccessKey = ak.Length == 0 ? null : ak;
         }
 
@@ -3745,7 +3745,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 BatchGuid = batchGuid,
                 ActionType = normAction,
                 Message = "NG",
-                Detail = "ErridQContract.Contract_Contract_SaveMulti",
+                Detail = "ErrVinaContract.Contract_Contract_SaveMulti",
                 FlagResult = "2"
             };
             db.ContractBatchResults.Add(errRow);
@@ -3762,7 +3762,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                     BatchGuid = batchGuid,
                     ActionType = normAction,
                     Message = "NG",
-                    Detail = "ErridQContract.Contract_Contract_SaveMultiX_ContractRefNoIsNotNull",
+                    Detail = "ErrVinaContract.Contract_Contract_SaveMultiX_ContractRefNoIsNotNull",
                     FlagResult = "2"
                 };
                 db.ContractBatchResults.Add(errRow);
@@ -3777,7 +3777,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                     BatchGuid = batchGuid,
                     ActionType = normAction,
                     Message = "NG",
-                    Detail = "ErridQContract.Contract_Contract_SaveMultiX_ContractRefNoIsNotValidStatus",
+                    Detail = "ErrVinaContract.Contract_Contract_SaveMultiX_ContractRefNoIsNotValidStatus",
                     FlagResult = "2"
                 };
                 db.ContractBatchResults.Add(errRow);
@@ -3829,7 +3829,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                     UserPhone = r.Phone,
                     ChannelType = chContract,
                     Message = "NG",
-                    Detail = "ErridQContract.Contract_Contract_SaveMulti",
+                    Detail = "ErrVinaContract.Contract_Contract_SaveMulti",
                     FlagResult = "2"
                 };
                 results.Add(ng);
@@ -3870,8 +3870,8 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             if (chErr != null || akErr != null)
             {
                 var errCode = akErr != null
-                    ? (akErr.Contains("độ dài") ? "ErridQContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyInvalidLength" : "ErridQContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyDuplicate")
-                    : (HasChannel(chContract, "SMS") && string.IsNullOrWhiteSpace(rowPartyB.Phone) ? "ErridQContract.Contract_Contract_SaveX_Input_ContractContractUser_UserPhoneNull" : "ErridQContract.Contract_Contract_SaveX_Input_ContractContractUser_UserEmailNull");
+                    ? (akErr.Contains("độ dài") ? "ErrVinaContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyInvalidLength" : "ErrVinaContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyDuplicate")
+                    : (HasChannel(chContract, "SMS") && string.IsNullOrWhiteSpace(rowPartyB.Phone) ? "ErrVinaContract.Contract_Contract_SaveX_Input_ContractContractUser_UserPhoneNull" : "ErrVinaContract.Contract_Contract_SaveX_Input_ContractContractUser_UserEmailNull");
                 results.Add(new ContractBatchResult
                 {
                     BatchGuid = batchGuid,
@@ -3952,7 +3952,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 {
                     await SendAsync(createdId);
                     var (sOk, _) = await SignPartyInternalAsync(createdId, partyA.Id, SignMethod.DigitalCertificate, null, contract.SignType, "DIGITAL", "Ký & gửi tạo lô", null, batchGuid, null, null);
-                    if (!sOk) throw new InvalidOperationException("ErridQContract.Contract_Contract_Approved");
+                    if (!sOk) throw new InvalidOperationException("ErrVinaContract.Contract_Contract_Approved");
                 }
 
                 await tx.CommitAsync();
@@ -4001,7 +4001,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                     UserPhone = r.Phone,
                     ChannelType = chContract,
                     Message = "NG",
-                    Detail = ex.Message.Contains("ErridQContract.") ? ex.Message : "ErridQContract.Contract_Contract_SaveMulti",
+                    Detail = ex.Message.Contains("ErrVinaContract.") ? ex.Message : "ErrVinaContract.Contract_Contract_SaveMulti",
                     FlagResult = "2"
                 });
             }
@@ -4101,12 +4101,12 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             var c = await GetAsync(id);
             if (c == null)
             {
-                itemResults.Add(new(id, "", null, false, 0, 0, "ErridQContract.Contract_Contract_Get", "Không tìm thấy hợp đồng."));
+                itemResults.Add(new(id, "", null, false, 0, 0, "ErrVinaContract.Contract_Contract_Get", "Không tìm thấy hợp đồng."));
                 continue;
             }
             if (c.Status is ContractStatus.Completed or ContractStatus.Cancelled)
             {
-                itemResults.Add(new(c.Id, c.Code, c.ContractNo, false, 0, 0, "ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", "Hợp đồng đã hoàn tất hoặc đã hủy."));
+                itemResults.Add(new(c.Id, c.Code, c.ContractNo, false, 0, 0, "ErrVinaContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", "Hợp đồng đã hoàn tất hoặc đã hủy."));
                 continue;
             }
 
@@ -4121,7 +4121,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                     {
                         await tx.RollbackAsync();
                         db.ChangeTracker.Clear();
-                        itemResults.Add(new(c.Id, c.Code, c.ContractNo, false, 0, 0, "ErridQContract.Contract_Contract_SendContractToPartyX_CheckFlagOrgCreate", "Thiếu thông tin bên tạo hợp đồng (FlagOrgCreate)."));
+                        itemResults.Add(new(c.Id, c.Code, c.ContractNo, false, 0, 0, "ErrVinaContract.Contract_Contract_SendContractToPartyX_CheckFlagOrgCreate", "Thiếu thông tin bên tạo hợp đồng (FlagOrgCreate)."));
                         continue;
                     }
                     recipients = recipients.Where(p => !p.FlagOrgCreate);
@@ -4210,7 +4210,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             {
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();
-                itemResults.Add(new(c.Id, c.Code, c.ContractNo, false, 0, 0, "ErridQContract.Contract_Contract_SendContractToParty", ex.Message));
+                itemResults.Add(new(c.Id, c.Code, c.ContractNo, false, 0, 0, "ErrVinaContract.Contract_Contract_SendContractToParty", ex.Message));
             }
         }
 
@@ -4278,7 +4278,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         }
 
         if (c == null)
-            return (null, null, null, "ErridQContract.Contract_Contract_Get", "Không tìm thấy hợp đồng.");
+            return (null, null, null, "ErrVinaContract.Contract_Contract_Get", "Không tìm thấy hợp đồng.");
 
         ContractParty? party = null;
         if (!string.IsNullOrWhiteSpace(userToken))
@@ -4286,7 +4286,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             var tokExact = userToken.Trim();
             party = c.Parties.FirstOrDefault(p => p.UserToken == tokExact);
             if (party == null)
-                return (c, null, null, "ErridQContract.Contract_Contract_PartySignX_Invalid_UserToken", "Không tìm thấy thông tin đối tác ký (UserToken không hợp lệ).");
+                return (c, null, null, "ErrVinaContract.Contract_Contract_PartySignX_Invalid_UserToken", "Không tìm thấy thông tin đối tác ký (UserToken không hợp lệ).");
         }
         else
         {
@@ -4314,27 +4314,27 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 .FirstOrDefaultAsync(x => x.Code == codeExact);
         }
         if (c == null)
-            return new(false, "ErridQContract.Contract_Contract_Get", "Không tìm thấy hợp đồng.", null, null, null, null, null, null);
+            return new(false, "ErrVinaContract.Contract_Contract_Get", "Không tìm thấy hợp đồng.", null, null, null, null, null, null);
 
         var tok = (input.UserToken ?? "").Trim();
         var party = c.Parties.FirstOrDefault(p => p.UserToken == tok);
         if (string.IsNullOrWhiteSpace(tok) || party == null)
-            return new(false, "ErridQContract.Contract_Contract_PartySignX_Invalid_UserToken", "UserToken đối tác không hợp lệ.", c.Id, c.Code, c.ContractNo, null, null, null);
+            return new(false, "ErrVinaContract.Contract_Contract_PartySignX_Invalid_UserToken", "UserToken đối tác không hợp lệ.", c.Id, c.Code, c.ContractNo, null, null, null);
 
         if (!string.IsNullOrWhiteSpace(party.AccessKey) && !string.Equals(party.AccessKey, (input.AccessKey ?? "").Trim(), StringComparison.Ordinal))
-            return new(false, "ErridQContract.Contract_Contract_PartySignX_Invalid_UserToken", "AccessKey xác thực đối tác không đúng.", c.Id, c.Code, c.ContractNo, null, party.Name, null);
+            return new(false, "ErrVinaContract.Contract_Contract_PartySignX_Invalid_UserToken", "AccessKey xác thực đối tác không đúng.", c.Id, c.Code, c.ContractNo, null, party.Name, null);
 
         if (!string.IsNullOrWhiteSpace(input.ExpectedFileVersion) &&
             !string.Equals(c.ContractFileVersion ?? "1.0", input.ExpectedFileVersion.Trim(), StringComparison.Ordinal))
-            return new(false, "ErridQContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", $"Phiên bản file đã thay đổi ({c.ContractFileVersion}).", c.Id, c.Code, c.ContractNo, null, party.Name, null);
+            return new(false, "ErrVinaContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", $"Phiên bản file đã thay đổi ({c.ContractFileVersion}).", c.Id, c.Code, c.ContractNo, null, party.Name, null);
 
         if (c.Status is not (ContractStatus.Sent or ContractStatus.PartiallySigned))
-            return new(false, "ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", "Hợp đồng chưa gửi ký hoặc đã kết thúc.", c.Id, c.Code, c.ContractNo, null, party.Name, null);
+            return new(false, "ErrVinaContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", "Hợp đồng chưa gửi ký hoặc đã kết thúc.", c.Id, c.Code, c.ContractNo, null, party.Name, null);
 
         if (c.FlagCheckOTP)
         {
             if (string.IsNullOrWhiteSpace(input.OtpCode))
-                return new(false, "ErridQContract.Contract_Contract_PartySignX_OtpCodeNull", "Vui lòng nhập mã OTP xác thực trước khi ký.", c.Id, c.Code, c.ContractNo, null, party.Name, null);
+                return new(false, "ErrVinaContract.Contract_Contract_PartySignX_OtpCodeNull", "Vui lòng nhập mã OTP xác thực trước khi ký.", c.Id, c.Code, c.ContractNo, null, party.Name, null);
         }
 
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -4352,10 +4352,10 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 await tx.RollbackAsync();
                 db.ChangeTracker.Clear();
                 var errCode = msg.Contains("OTP", StringComparison.OrdinalIgnoreCase)
-                    ? "ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode"
+                    ? "ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode"
                     : msg.Contains("thứ tự", StringComparison.OrdinalIgnoreCase) || msg.Contains("ký trước", StringComparison.OrdinalIgnoreCase)
-                        ? "ErridQContract.Contract_Contract_Approved_Invalid_UserApproved"
-                        : "ErridQContract.Contract_Contract_PartySign";
+                        ? "ErrVinaContract.Contract_Contract_Approved_Invalid_UserApproved"
+                        : "ErrVinaContract.Contract_Contract_PartySign";
                 return new(false, errCode, msg, c.Id, c.Code, c.ContractNo, null, party.Name, null);
             }
 
@@ -4395,7 +4395,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         {
             await tx.RollbackAsync();
             db.ChangeTracker.Clear();
-            return new(false, "ErridQContract.Contract_Contract_PartySign", ex.Message, c.Id, c.Code, c.ContractNo, null, party.Name, null);
+            return new(false, "ErrVinaContract.Contract_Contract_PartySign", ex.Message, c.Id, c.Code, c.ContractNo, null, party.Name, null);
         }
     }
 }

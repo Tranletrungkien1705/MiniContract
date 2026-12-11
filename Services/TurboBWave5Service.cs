@@ -1507,7 +1507,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             existing = new UserSignatureTemplate
             {
                 TemplateCode = code,
-                UserCode = string.IsNullOrWhiteSpace(input.UserCode) ? "admin@htc.vn" : input.UserCode.Trim(),
+                UserCode = string.IsNullOrWhiteSpace(input.UserCode) ? "admin@vinacore.vn" : input.UserCode.Trim(),
                 FullName = input.FullName.Trim(),
                 Position = input.Position?.Trim(),
                 WorkUnit = input.WorkUnit?.Trim(),
@@ -1745,29 +1745,29 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         return $"{baseUrl}{sep}ID={Uri.EscapeDataString(surveyId ?? "")}";
     }
 
-    // Hằng mã lỗi thật trích nguyên văn từ 2020.6.QContract/Dev/V10/idn.Skycic.QContract.Constants/Error*.cs
+    // Hằng mã lỗi thật trích nguyên văn từ VinaContract/VinaCore.Contract.Constants/Error*.cs
     private static class ErrCode
     {
-        public const string Mst_Product_CheckDB_ProductNotFound = "ErridQContract.Mst_Product_CheckDB_ProductNotFound";
-        public const string Mst_Product_CheckDB_ProductExist = "ErridQContract.Mst_Product_CheckDB_ProductExist";
-        public const string Mst_Product_Create_InvalidProductName = "ErridQContract.Mst_Product_Create_InvalidProductName";
-        public const string Mst_Product_Update_InvalidProductName = "ErridQContract.Mst_Product_Update_InvalidProductName";
+        public const string Mst_Product_CheckDB_ProductNotFound = "ErrVinaContract.Mst_Product_CheckDB_ProductNotFound";
+        public const string Mst_Product_CheckDB_ProductExist = "ErrVinaContract.Mst_Product_CheckDB_ProductExist";
+        public const string Mst_Product_Create_InvalidProductName = "ErrVinaContract.Mst_Product_Create_InvalidProductName";
+        public const string Mst_Product_Update_InvalidProductName = "ErrVinaContract.Mst_Product_Update_InvalidProductName";
 
-        public const string Mst_Customer_CheckDB_CustomerNotFound = "ErridQContract.Mst_Customer_CheckDB_CustomerNotFound";
+        public const string Mst_Customer_CheckDB_CustomerNotFound = "ErrVinaContract.Mst_Customer_CheckDB_CustomerNotFound";
 
-        public const string Contract_Contract_CheckDB_OrganNotFound = "ErridQContract.Contract_Contract_CheckDB_OrganNotFound";
-        public const string Contract_Contract_UpdateFilePath = "ErridQContract.Contract_Contract_UpdateFilePath";
+        public const string Contract_Contract_CheckDB_OrganNotFound = "ErrVinaContract.Contract_Contract_CheckDB_OrganNotFound";
+        public const string Contract_Contract_UpdateFilePath = "ErrVinaContract.Contract_Contract_UpdateFilePath";
 
-        public const string Contract_ContractParty_CheckDB_OrganNotFound = "ErridQContract.Contract_ContractParty_CheckDB_OrganNotFound";
-        public const string Contract_ContractParty_CheckDB_OrganExist = "ErridQContract.Contract_ContractParty_CheckDB_OrganExist";
-        public const string Contract_ContractParty_Update = "ErridQContract.Contract_ContractParty_Update";
-        public const string Contract_ContractParty_UpdateX = "ErridQContract.Contract_ContractParty_UpdateX";
+        public const string Contract_ContractParty_CheckDB_OrganNotFound = "ErrVinaContract.Contract_ContractParty_CheckDB_OrganNotFound";
+        public const string Contract_ContractParty_CheckDB_OrganExist = "ErrVinaContract.Contract_ContractParty_CheckDB_OrganExist";
+        public const string Contract_ContractParty_Update = "ErrVinaContract.Contract_ContractParty_Update";
+        public const string Contract_ContractParty_UpdateX = "ErrVinaContract.Contract_ContractParty_UpdateX";
 
-        public const string Contract_ContractElement_Confirm_Contract_ContractElementNotFound = "ErridQContract.Contract_ContractElement_Confirm_Contract_ContractElementNotFound";
-        public const string Contract_ContractElementX_IsNullElementType = "ErridQContract.Contract_ContractElementX_IsNullElementType";
-        public const string Contract_ContractElementX_InvalidElementType = "ErridQContract.Contract_ContractElementX_InvalidElementType";
-        public const string Contract_ContractElementX_InvalidParamContractCode = "ErridQContract.Contract_ContractElementX_InvalidParamContractCode";
+        public const string Contract_ContractElement_Confirm_Contract_ContractElementNotFound = "ErrVinaContract.Contract_ContractElement_Confirm_Contract_ContractElementNotFound";
+        public const string Contract_ContractElementX_IsNullElementType = "ErrVinaContract.Contract_ContractElementX_IsNullElementType";
+        public const string Contract_ContractElementX_InvalidElementType = "ErrVinaContract.Contract_ContractElementX_InvalidElementType";
+        public const string Contract_ContractElementX_InvalidParamContractCode = "ErrVinaContract.Contract_ContractElementX_InvalidParamContractCode";
 
-        public const string Mst_ParamContractElement_CheckDB_ParamContractCodeNotFound = "ErridQContract.Mst_ParamContractElement_CheckDB_ParamContractCodeNotFound";
+        public const string Mst_ParamContractElement_CheckDB_ParamContractCodeNotFound = "ErrVinaContract.Mst_ParamContractElement_CheckDB_ParamContractCodeNotFound";
     }
 }

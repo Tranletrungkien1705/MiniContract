@@ -318,7 +318,7 @@ public static class EnterpriseClosureSeeder
                 }
             ]);
             tpl.Users.AddRange([
-                new TempContractUser { TContractCode = tCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@htc.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn", UserPhone = "0901000001" },
+                new TempContractUser { TContractCode = tCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@vinacore.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn", UserPhone = "0901000001" },
                 new TempContractUser { TContractCode = tCode, PartyCode = "PARTY_B1", Idx = 2, UserCodeSign = "partner@corp.vn", UserNameSign = "Đại diện Đối tác", UserEmail = "hopdong@fpt.com.vn", UserPhone = "0902000002" }
             ]);
             tpl.Elements.AddRange([
@@ -401,7 +401,7 @@ public static class EnterpriseClosureSeeder
                 UserNameCreate = "Trần Minh Pháp",
                 PositionCreate = "Trưởng phòng Pháp chế",
                 PhoneNoCreate = "0901000002",
-                EMailCreate = "phapche@htc.vn",
+                EMailCreate = "phapche@vinacore.vn",
                 CreatedBy = "seed",
                 CreatedAt = created,
                 SentAt = s.Status >= ContractStatus.Sent ? created.AddHours(3) : null,
@@ -507,10 +507,10 @@ public static class EnterpriseClosureSeeder
                 {
                     ContractId = c.Id,
                     ContractCode = c.Code,
-                    UserCode = "phapche@htc.vn",
+                    UserCode = "phapche@vinacore.vn",
                     Idx = 1,
                     UserName = "Trần Minh Pháp",
-                    Email = "phapche@htc.vn",
+                    Email = "phapche@vinacore.vn",
                     Position = "Trưởng phòng Pháp chế",
                     FlagChecker = true,
                     FlagCheck = c.Status >= ContractStatus.Sent,
@@ -551,12 +551,12 @@ public static class EnterpriseClosureSeeder
 
         var items = new[]
         {
-            new ContractDocumentAsset { AssetCode = "DOC-2026-0001", FolderPath = "/HopDong", FileName = "HD2605-0005_FPTIS.pdf", FileUrl = "/Contract/Pdf/1", MimeType = "application/pdf", SizeBytes = 428_512, RefContractCode = "HD2605-0005", RefType = "CONTRACT", Description = "Hợp đồng triển khai QContract cho FPT IS (đã ký số 2 bên)", CreateBy = "admin@htc.vn" },
-            new ContractDocumentAsset { AssetCode = "DOC-2026-0002", FolderPath = "/HopDong", FileName = "HD2605-0006_Viettel.pdf", FileUrl = "/Contract/Pdf/2", MimeType = "application/pdf", SizeBytes = 512_900, RefContractCode = "HD2605-0006", RefType = "CONTRACT", Description = "Hợp đồng nguyên tắc cung ứng thiết bị HSM Viettel-CA", CreateBy = "phapche@htc.vn" },
+            new ContractDocumentAsset { AssetCode = "DOC-2026-0001", FolderPath = "/HopDong", FileName = "HD2605-0005_FPTIS.pdf", FileUrl = "/Contract/Pdf/1", MimeType = "application/pdf", SizeBytes = 428_512, RefContractCode = "HD2605-0005", RefType = "CONTRACT", Description = "Hợp đồng triển khai QContract cho FPT IS (đã ký số 2 bên)", CreateBy = "admin@vinacore.vn" },
+            new ContractDocumentAsset { AssetCode = "DOC-2026-0002", FolderPath = "/HopDong", FileName = "HD2605-0006_Viettel.pdf", FileUrl = "/Contract/Pdf/2", MimeType = "application/pdf", SizeBytes = 512_900, RefContractCode = "HD2605-0006", RefType = "CONTRACT", Description = "Hợp đồng nguyên tắc cung ứng thiết bị HSM Viettel-CA", CreateBy = "phapche@vinacore.vn" },
             new ContractDocumentAsset { AssetCode = "DOC-2026-0003", FolderPath = "/MauHopDong", FileName = "MHD-MB-001_Chuan.pdf", FileUrl = "/templates/Mau-Hop-Dong-Mua-Ban.pdf", MimeType = "application/pdf", SizeBytes = 285_400, RefContractCode = "MHD-MB-001", RefType = "TEMPLATE", Description = "Mẫu hợp đồng mua bán hàng hóa chuẩn 2026", CreateBy = "seed" },
             new ContractDocumentAsset { AssetCode = "DOC-2026-0004", FolderPath = "/MauHopDong", FileName = "MHD-NDA-001_SongNgu.pdf", FileUrl = "/templates/MHD-NDA-001.pdf", MimeType = "application/pdf", SizeBytes = 198_240, RefContractCode = "MHD-NDA-001", RefType = "TEMPLATE", Description = "Mẫu thỏa thuận bảo mật thông tin NDA song ngữ Việt-Anh", CreateBy = "seed" },
-            new ContractDocumentAsset { AssetCode = "DOC-2026-0005", FolderPath = "/PhuLuc", FileName = "PhuLuc_GiaHan_PNJ_2026.pdf", FileUrl = "/templates/MHD-PL-001.pdf", MimeType = "application/pdf", SizeBytes = 164_880, RefContractCode = "HD2605-0011", RefType = "ANNEX", Description = "Phụ lục gia hạn gói 50.000 hợp đồng cho PNJ", CreateBy = "kinhdoanh@htc.vn" },
-            new ContractDocumentAsset { AssetCode = "DOC-2026-0006", FolderPath = "/ChungThuSo", FileName = "VNPT-CA_HTC_2025_2028.cer", FileUrl = "/certs/htc-vnpt-ca.cer", MimeType = "application/pkix-cert", SizeBytes = 4_096, RefContractCode = "0100112233", RefType = "CERT", Description = "Chứng thư số công cộng VNPT-CA của Công ty HTC", CreateBy = "admin@htc.vn" }
+            new ContractDocumentAsset { AssetCode = "DOC-2026-0005", FolderPath = "/PhuLuc", FileName = "PhuLuc_GiaHan_PNJ_2026.pdf", FileUrl = "/templates/MHD-PL-001.pdf", MimeType = "application/pdf", SizeBytes = 164_880, RefContractCode = "HD2605-0011", RefType = "ANNEX", Description = "Phụ lục gia hạn gói 50.000 hợp đồng cho PNJ", CreateBy = "kinhdoanh@vinacore.vn" },
+            new ContractDocumentAsset { AssetCode = "DOC-2026-0006", FolderPath = "/ChungThuSo", FileName = "VNPT-CA_HTC_2025_2028.cer", FileUrl = "/certs/htc-vnpt-ca.cer", MimeType = "application/pkix-cert", SizeBytes = 4_096, RefContractCode = "0100112233", RefType = "CERT", Description = "Chứng thư số công cộng VNPT-CA của Công ty HTC", CreateBy = "admin@vinacore.vn" }
         };
 
         var toAdd = items.Where(x => !existing.Contains(x.AssetCode)).ToList();
@@ -591,9 +591,9 @@ public static class EnterpriseClosureSeeder
 
         var logs = new[]
         {
-            new ESignDiagnosticLog { TestCode = "TST-CA-001", TestMode = "DIGITAL", ContractCode = "HD2605-0005", CertSubjectCN = "Công ty Cổ phần Giải pháp HTC", CertTaxCode = "0100112233", SerialNumber = "5401-0001-9988-7766", IssuerCN = "VNPT-CA", LatencyMs = 142, Success = true, Message = "Khởi tạo USB Token PKCS#11 thành công, chứng thư còn hạn tới 2028", ExecutedBy = "admin@htc.vn", ExecutedAt = DateTime.Now.AddDays(-1) },
-            new ESignDiagnosticLog { TestCode = "TST-CA-002", TestMode = "SERVER_HSM", ContractCode = "HD2605-0007", CertSubjectCN = "Công ty Cổ phần Giải pháp HTC", CertTaxCode = "0100112233", SerialNumber = "SRV-9900-1122", IssuerCN = "Viettel-CA HSM", LatencyMs = 88, Success = true, Message = "Ký thử Server HSM PFX thành công, timestamp TSA hợp lệ", ExecutedBy = "phapche@htc.vn", ExecutedAt = DateTime.Now.AddHours(-6) },
-            new ESignDiagnosticLog { TestCode = "TST-CA-003", TestMode = "REMOTE_CA", ContractCode = "HD2605-0006", CertSubjectCN = "Chi nhánh HTC Miền Nam", CertTaxCode = "0100112233-001", SerialNumber = "RMT-7788-4455", IssuerCN = "VNPT-SMARTCA", LatencyMs = 315, Success = true, Message = "Kết nối VNPT SmartCA Agreement UUID agr-hcm-9988-7766 sẵn sàng", ExecutedBy = "kinhdoanh@htc.vn", ExecutedAt = DateTime.Now.AddHours(-2) }
+            new ESignDiagnosticLog { TestCode = "TST-CA-001", TestMode = "DIGITAL", ContractCode = "HD2605-0005", CertSubjectCN = "Công ty Cổ phần Giải pháp HTC", CertTaxCode = "0100112233", SerialNumber = "5401-0001-9988-7766", IssuerCN = "VNPT-CA", LatencyMs = 142, Success = true, Message = "Khởi tạo USB Token PKCS#11 thành công, chứng thư còn hạn tới 2028", ExecutedBy = "admin@vinacore.vn", ExecutedAt = DateTime.Now.AddDays(-1) },
+            new ESignDiagnosticLog { TestCode = "TST-CA-002", TestMode = "SERVER_HSM", ContractCode = "HD2605-0007", CertSubjectCN = "Công ty Cổ phần Giải pháp HTC", CertTaxCode = "0100112233", SerialNumber = "SRV-9900-1122", IssuerCN = "Viettel-CA HSM", LatencyMs = 88, Success = true, Message = "Ký thử Server HSM PFX thành công, timestamp TSA hợp lệ", ExecutedBy = "phapche@vinacore.vn", ExecutedAt = DateTime.Now.AddHours(-6) },
+            new ESignDiagnosticLog { TestCode = "TST-CA-003", TestMode = "REMOTE_CA", ContractCode = "HD2605-0006", CertSubjectCN = "Chi nhánh HTC Miền Nam", CertTaxCode = "0100112233-001", SerialNumber = "RMT-7788-4455", IssuerCN = "VNPT-SMARTCA", LatencyMs = 315, Success = true, Message = "Kết nối VNPT SmartCA Agreement UUID agr-hcm-9988-7766 sẵn sàng", ExecutedBy = "kinhdoanh@vinacore.vn", ExecutedAt = DateTime.Now.AddHours(-2) }
         };
 
         var addLogs = logs.Where(x => !existingLogs.Contains(x.TestCode)).ToList();

@@ -160,7 +160,7 @@ public class ApiV1TurboBWave4Controller(ITurboBWave4Service svc) : ControllerBas
     {
         var vm = await svc.GetProductOtherInfoAsync(productCode);
         if (vm.Product.Id == 0)
-            return NotFound(new { error = $"ErridQContract.Mst_Product_CheckDB_ProductNotFound: Không tìm thấy hàng hóa '{productCode}'." });
+            return NotFound(new { error = $"ErrVinaContract.Mst_Product_CheckDB_ProductNotFound: Không tìm thấy hàng hóa '{productCode}'." });
         return Ok(ProjectProductOtherInfo(vm));
     }
 

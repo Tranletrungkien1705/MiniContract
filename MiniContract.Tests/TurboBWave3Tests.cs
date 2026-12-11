@@ -44,14 +44,14 @@ public class TurboBWave3Tests
             // Standalone Email save (scope = "EMAIL", partial = true): chỉ gửi các trường Email
             var res = await w1.SaveChannelsAsync(new ChannelSaveInput
             {
-                MailFrom = "standalone@htc.vn",
+                MailFrom = "standalone@vinacore.vn",
                 SubFormCodeEmailContract = before.Email.SubFormCodeEmailContract,
                 SubFormCodeEmailOTP = before.Email.SubFormCodeEmailOTP,
                 SubFormCodeEmailAccessKey = before.Email.SubFormCodeEmailAccessKey
             }, partial: true, validateSelectedForms: true, scope: "EMAIL");
 
             Assert.True(res.ok, res.msg);
-            Assert.Equal("standalone@htc.vn", res.data.Email.MailFrom);
+            Assert.Equal("standalone@vinacore.vn", res.data.Email.MailFrom);
             Assert.Equal(oldSms, res.data.Sms.SubFormCodeContractSMS);
             Assert.Equal(oldZalo, res.data.Zalo.SubFormCodeContractPhone);
         }
@@ -99,19 +99,19 @@ public class TurboBWave3Tests
                 Assert.Contains(funcOfMenu[0], signerAccesses);
             }
 
-            // 2. Sys_Group/GetSysUser: Save với visibleUserCodes chỉ chứa "phapche@htc.vn" không được wipe "admin@htc.vn"
-            var grpInit = await w2.SaveUserInGroupAsync("GRP_ADMIN", ["admin@htc.vn", "phapche@htc.vn"], null, "test");
+            // 2. Sys_Group/GetSysUser: Save với visibleUserCodes chỉ chứa "phapche@vinacore.vn" không được wipe "admin@vinacore.vn"
+            var grpInit = await w2.SaveUserInGroupAsync("GRP_ADMIN", ["admin@vinacore.vn", "phapche@vinacore.vn"], null, "test");
             Assert.True(grpInit.ok, grpInit.msg);
 
-            var grpFilteredSave = await w2.SaveUserInGroupAsync("GRP_ADMIN", [], null, "test", visibleUserCodes: ["phapche@htc.vn"]);
+            var grpFilteredSave = await w2.SaveUserInGroupAsync("GRP_ADMIN", [], null, "test", visibleUserCodes: ["phapche@vinacore.vn"]);
             Assert.True(grpFilteredSave.ok, grpFilteredSave.msg);
-            Assert.Contains(grpFilteredSave.data, u => u.UserCode == "admin@htc.vn");
-            Assert.DoesNotContain(grpFilteredSave.data, u => u.UserCode == "phapche@htc.vn");
+            Assert.Contains(grpFilteredSave.data, u => u.UserCode == "admin@vinacore.vn");
+            Assert.DoesNotContain(grpFilteredSave.data, u => u.UserCode == "phapche@vinacore.vn");
 
             // Case âm: UserCode không tồn tại & GroupCode không tồn tại
-            var badUser = await w2.SaveUserInGroupAsync("GRP_ADMIN", ["ghost_user@htc.vn"], null, "test");
+            var badUser = await w2.SaveUserInGroupAsync("GRP_ADMIN", ["ghost_user@vinacore.vn"], null, "test");
             Assert.False(badUser.ok);
-            var badGrpUser = await w2.SaveUserInGroupAsync("GRP_NOPE_999", ["admin@htc.vn"], null, "test");
+            var badGrpUser = await w2.SaveUserInGroupAsync("GRP_NOPE_999", ["admin@vinacore.vn"], null, "test");
             Assert.False(badGrpUser.ok);
             Assert.StartsWith("Không tìm thấy", badGrpUser.msg);
         }
@@ -189,10 +189,10 @@ public class TurboBWave3Tests
         var (db, _, _, w3, conn) = await NewEnvAsync();
         using (conn)
         {
-            // 1. ChangePasswordCheckOld: sai mật khẩu cũ -> ErridQContract.Sys_User_ChangePassword_InvalidPasswordOld
+            // 1. ChangePasswordCheckOld: sai mật khẩu cũ -> ErrVinaContract.Sys_User_ChangePassword_InvalidPasswordOld
             var wrongOld = await w3.ChangePasswordCheckOldAsync(new ChangePasswordInput
             {
-                UserCode = "admin@htc.vn",
+                UserCode = "admin@vinacore.vn",
                 PassOld = "WrongOld#999",
                 PassNew = "NewPass@123",
                 ConfPass = "NewPass@123"
@@ -203,7 +203,7 @@ public class TurboBWave3Tests
             // Đúng mật khẩu cũ ("Admin@123" seed) -> thành công
             var okOld = await w3.ChangePasswordCheckOldAsync(new ChangePasswordInput
             {
-                UserCode = "admin@htc.vn",
+                UserCode = "admin@vinacore.vn",
                 PassOld = "Admin@123",
                 PassNew = "NewPass@123",
                 ConfPass = "NewPass@123"
@@ -211,22 +211,22 @@ public class TurboBWave3Tests
             Assert.True(okOld.ok, okOld.msg);
 
             // ChangePassword (admin reset): mật khẩu < 6 ký tự hoặc mismatch -> lỗi, hợp lệ -> thành công
-            var shortPwd = await w3.ChangePasswordAsync(new ChangePasswordInput { UserCode = "admin@htc.vn", PassNew = "123", ConfPass = "123" });
+            var shortPwd = await w3.ChangePasswordAsync(new ChangePasswordInput { UserCode = "admin@vinacore.vn", PassNew = "123", ConfPass = "123" });
             Assert.False(shortPwd.ok);
-            var okReset = await w3.ChangePasswordAsync(new ChangePasswordInput { UserCode = "admin@htc.vn", PassNew = "Reset@456", ConfPass = "Reset@456" });
+            var okReset = await w3.ChangePasswordAsync(new ChangePasswordInput { UserCode = "admin@vinacore.vn", PassNew = "Reset@456", ConfPass = "Reset@456" });
             Assert.True(okReset.ok, okReset.msg);
 
             // 2. StopService: chặn reason "9" & chặn reason "4" có details rỗng
-            var badReason = await w3.SubmitStopServiceAsync(new StopServiceInput { UserCode = "phapche@htc.vn", ServiceStopReason = "9" });
+            var badReason = await w3.SubmitStopServiceAsync(new StopServiceInput { UserCode = "phapche@vinacore.vn", ServiceStopReason = "9" });
             Assert.False(badReason.ok);
 
-            var emptyDetails4 = await w3.SubmitStopServiceAsync(new StopServiceInput { UserCode = "phapche@htc.vn", ServiceStopReason = "4", ServiceStopDetails = "   " });
+            var emptyDetails4 = await w3.SubmitStopServiceAsync(new StopServiceInput { UserCode = "phapche@vinacore.vn", ServiceStopReason = "4", ServiceStopDetails = "   " });
             Assert.False(emptyDetails4.ok);
 
             // Lưu draft reason "4" có chi tiết -> partial PATCH giữ nguyên chi tiết -> Submit ngừng FlagActive
             var draft = await w3.SaveStopServiceDraftAsync(new StopServiceInput
             {
-                UserCode = "phapche@htc.vn",
+                UserCode = "phapche@vinacore.vn",
                 ServiceStopReason = "4",
                 ServiceStopDetails = "Chuyển công tác nội bộ",
                 Remark = "Ghi chú ban đầu"
@@ -240,13 +240,13 @@ public class TurboBWave3Tests
 
             var submitted = await w3.SubmitStopServiceAsync(new StopServiceInput
             {
-                UserCode = "phapche@htc.vn",
+                UserCode = "phapche@vinacore.vn",
                 ServiceStopReason = "4",
                 ServiceStopDetails = "Chuyển công tác nội bộ"
             });
             Assert.True(submitted.ok, submitted.msg);
             Assert.Equal("SUBMITTED", submitted.data!.RequestStatus);
-            var userRow = await db.SysUsers.FirstAsync(x => x.UserCode == "phapche@htc.vn");
+            var userRow = await db.SysUsers.FirstAsync(x => x.UserCode == "phapche@vinacore.vn");
             Assert.False(userRow.FlagActive);
         }
     }
@@ -284,7 +284,7 @@ public class TurboBWave3Tests
             // 2. Notification/Setting: partial save chỉ cập nhật Sound=false, giữ nguyên Popup & Items
             var saved = await w3.SaveNotificationSettingAsync(new NotificationSettingSaveInput
             {
-                UserCode = "admin@htc.vn",
+                UserCode = "admin@vinacore.vn",
                 Sound = false
             }, partial: true);
             Assert.True(saved.ok, saved.msg);
@@ -325,10 +325,10 @@ public class TurboBWave3Tests
             Assert.Equal("Đại lý W3", poPatch.data!.mdls_DealerSubName);
             Assert.Equal(8_000_000m, poPatch.data.TotalValRemain);
 
-            var poApprove = await w3.ApproveOrderPOAsync("PO-W3-TEST", "admin@htc.vn");
+            var poApprove = await w3.ApproveOrderPOAsync("PO-W3-TEST", "admin@vinacore.vn");
             Assert.True(poApprove.ok, poApprove.msg);
             Assert.Equal("APPROVE", poApprove.data!.OrdStatus);
-            Assert.False((await w3.ApproveOrderPOAsync("PO-W3-TEST", "admin@htc.vn")).ok); // không thể duyệt lại
+            Assert.False((await w3.ApproveOrderPOAsync("PO-W3-TEST", "admin@vinacore.vn")).ok); // không thể duyệt lại
 
             // 3. Mst_Customer/BindDataZaloCustomerInfo
             var cust = await db.Customers.FirstAsync();

@@ -64,7 +64,7 @@ public class Wave8FinalTests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, Name = "Đối tác Alpha", Email = "b@alpha.vn" }
                 ]
             });
@@ -166,7 +166,7 @@ public class Wave8FinalTests
 
             var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
             using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
-            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@vinacore.vn", password = "Admin@123" });
             loginRes.EnsureSuccessStatusCode();
 
             // 1. Contracts API
@@ -264,7 +264,7 @@ public class Wave8FinalTests
 
             Assert.False(res.ok);
             Assert.Null(res.data);
-            Assert.Contains("ErridnQContract.Mst_ContractType_CheckDB_OrganExist", res.msg);
+            Assert.Contains("ErrVinaContract.Mst_ContractType_CheckDB_OrganExist", res.msg);
         }
     }
 
@@ -278,7 +278,7 @@ public class Wave8FinalTests
             var res = await ctSvc.DeleteAsync(inUseTypeId);
 
             Assert.False(res.ok);
-            Assert.Contains("ErridnQContract.Mst_ContractType_Delete_ContractTypeUsed", res.msg);
+            Assert.Contains("ErrVinaContract.Mst_ContractType_Delete_ContractTypeUsed", res.msg);
         }
     }
 }

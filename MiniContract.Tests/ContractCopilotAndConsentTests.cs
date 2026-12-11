@@ -88,8 +88,8 @@ public sealed class ContractCopilotAndConsentTests
 
             var badRes = await client.PostAsJsonAsync("/api/v1/consent/accept", new
             {
-                userId = "phapche@htc.vn",
-                email = "phapche@htc.vn",
+                userId = "phapche@vinacore.vn",
+                email = "phapche@vinacore.vn",
                 fullName = "Trần Minh Pháp",
                 systemCode = "MiniContract",
                 consentProfileAndLogin = false,
@@ -99,8 +99,8 @@ public sealed class ContractCopilotAndConsentTests
 
             var okRes = await client.PostAsJsonAsync("/api/v1/consent/accept", new
             {
-                userId = "phapche@htc.vn",
-                email = "phapche@htc.vn",
+                userId = "phapche@vinacore.vn",
+                email = "phapche@vinacore.vn",
                 fullName = "Trần Minh Pháp",
                 systemCode = "MiniContract",
                 consentProfileAndLogin = true,
@@ -122,28 +122,21 @@ public sealed class ContractCopilotAndConsentTests
         var (app, guestClient, efConn, dbPath) = await StartServerAsync();
         try
         {
-            // 1. Guest meta only allows list_contract_templates
+            // 1. Unauthenticated Guest -> empty allowedTools & 401 Unauthorized on chat
             var guestMeta = JsonDocument.Parse(await (await guestClient.GetAsync("/api/v1/copilot/meta")).Content.ReadAsStringAsync()).RootElement;
             Assert.Equal("ContractCopilot", guestMeta.GetProperty("persona").GetProperty("botName").GetString());
             var guestTools = guestMeta.GetProperty("allowedTools").EnumerateArray().Select(t => t.GetProperty("name").GetString()).ToList();
-            Assert.Contains("list_contract_templates", guestTools);
-            Assert.DoesNotContain("create_service_contract_draft", guestTools);
+            Assert.Empty(guestTools);
 
-            var tplRes = await guestClient.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Xem danh sách mẫu hợp đồng HĐDV" });
-            Assert.Equal(HttpStatusCode.OK, tplRes.StatusCode);
-            Assert.Equal("list_contract_templates", JsonDocument.Parse(await tplRes.Content.ReadAsStringAsync()).RootElement.GetProperty("toolExecuted").GetString());
-
-            // Guest blocked from creating service contract draft -> 403
             var guestBlocked = await guestClient.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Tạo hợp đồng dịch vụ nháp trị giá 60 triệu" });
-            Assert.Equal(HttpStatusCode.Forbidden, guestBlocked.StatusCode);
-            Assert.True(JsonDocument.Parse(await guestBlocked.Content.ReadAsStringAsync()).RootElement.GetProperty("blockedByRbac").GetBoolean());
+            Assert.Equal(HttpStatusCode.Unauthorized, guestBlocked.StatusCode);
 
             var addr = guestClient.BaseAddress!;
 
-            // 2. Login as Pháp chế (phapche@htc.vn): allowed read tools, blocked from mutating create_service_contract_draft
+            // 2. Login as Pháp chế (phapche@vinacore.vn): allowed read tools, blocked from mutating create_service_contract_draft
             var legalHandler = new HttpClientHandler { UseCookies = true, CookieContainer = new CookieContainer() };
             using var legalClient = new HttpClient(legalHandler) { BaseAddress = addr };
-            var legalLogin = await legalClient.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "phapche@htc.vn", password = "User@123" });
+            var legalLogin = await legalClient.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "phapche@vinacore.vn", password = "User@123" });
             Assert.Equal(HttpStatusCode.OK, legalLogin.StatusCode);
 
             var expRes = await legalClient.PostAsJsonAsync("/api/v1/copilot/chat", new { message = "Danh sách hợp đồng sắp hết hạn trong 90 ngày" });
@@ -158,10 +151,10 @@ public sealed class ContractCopilotAndConsentTests
             Assert.Equal(HttpStatusCode.Forbidden, legalMutBlocked.StatusCode);
             Assert.True(JsonDocument.Parse(await legalMutBlocked.Content.ReadAsStringAsync()).RootElement.GetProperty("blockedByRbac").GetBoolean());
 
-            // 3. Login as Kinh doanh B2B (kinhdoanh@htc.vn): all 4 tools allowed + Confirm Card before write
+            // 3. Login as Kinh doanh B2B (kinhdoanh@vinacore.vn): all 4 tools allowed + Confirm Card before write
             var salesHandler = new HttpClientHandler { UseCookies = true, CookieContainer = new CookieContainer() };
             using var salesClient = new HttpClient(salesHandler) { BaseAddress = addr };
-            var salesLogin = await salesClient.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "kinhdoanh@htc.vn", password = "User@123" });
+            var salesLogin = await salesClient.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "kinhdoanh@vinacore.vn", password = "User@123" });
             Assert.Equal(HttpStatusCode.OK, salesLogin.StatusCode);
 
             var salesMeta = JsonDocument.Parse(await (await salesClient.GetAsync("/api/v1/copilot/meta")).Content.ReadAsStringAsync()).RootElement;

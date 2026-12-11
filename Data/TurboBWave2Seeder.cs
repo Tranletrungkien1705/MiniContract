@@ -224,9 +224,9 @@ public static class TurboBWave2Seeder
         if (!await db.ManageNotifies.AnyAsync())
         {
             db.ManageNotifies.AddRange(
-                new ManageNotify { UserCode = "admin@qcontract.vn", UserName = "Quản trị viên Hệ thống", LogLUDTimeUTC = now, LogLUBy = "seed" },
-                new ManageNotify { UserCode = "ketoan@qcontract.vn", UserName = "Nguyễn Thu Hà (Kế toán)", LogLUDTimeUTC = now, LogLUBy = "seed" },
-                new ManageNotify { UserCode = "phapche@qcontract.vn", UserName = "Trần Minh Tuấn (Pháp chế)", LogLUDTimeUTC = now, LogLUBy = "seed" }
+                new ManageNotify { UserCode = "admin@vinacore.vn", UserName = "Quản trị viên Hệ thống", LogLUDTimeUTC = now, LogLUBy = "seed" },
+                new ManageNotify { UserCode = "ketoan@vinacore.vn", UserName = "Nguyễn Thu Hà (Kế toán)", LogLUDTimeUTC = now, LogLUBy = "seed" },
+                new ManageNotify { UserCode = "phapche@vinacore.vn", UserName = "Trần Minh Tuấn (Pháp chế)", LogLUDTimeUTC = now, LogLUBy = "seed" }
             );
             await db.SaveChangesAsync();
         }
@@ -245,11 +245,11 @@ public static class TurboBWave2Seeder
         if (!await db.UserInNotifyTypes.AnyAsync())
         {
             db.UserInNotifyTypes.AddRange(
-                new UserInNotifyType { UserCode = "admin@qcontract.vn", NotifyType = "CONTRACT_SIGN", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
-                new UserInNotifyType { UserCode = "admin@qcontract.vn", NotifyType = "CONTRACT_CANCEL", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
-                new UserInNotifyType { UserCode = "admin@qcontract.vn", NotifyType = "SYS_ALERT", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
-                new UserInNotifyType { UserCode = "ketoan@qcontract.vn", NotifyType = "CONTRACT_SIGN", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
-                new UserInNotifyType { UserCode = "phapche@qcontract.vn", NotifyType = "CONTRACT_EXPIRE", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" }
+                new UserInNotifyType { UserCode = "admin@vinacore.vn", NotifyType = "CONTRACT_SIGN", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
+                new UserInNotifyType { UserCode = "admin@vinacore.vn", NotifyType = "CONTRACT_CANCEL", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
+                new UserInNotifyType { UserCode = "admin@vinacore.vn", NotifyType = "SYS_ALERT", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
+                new UserInNotifyType { UserCode = "ketoan@vinacore.vn", NotifyType = "CONTRACT_SIGN", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" },
+                new UserInNotifyType { UserCode = "phapche@vinacore.vn", NotifyType = "CONTRACT_EXPIRE", FlagNotify = "1", LogLUDTimeUTC = now, LogLUBy = "seed" }
             );
             await db.SaveChangesAsync();
         }

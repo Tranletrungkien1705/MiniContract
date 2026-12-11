@@ -253,7 +253,7 @@ public sealed class NetworkProvisioningService(AppDbContext db) : INetworkProvis
             FlagRBACBootstrapped = false,
             FlagTemplatesSynced = false,
             ProvisionStatus = "QUEUED",
-            WSUrlAddr = $"https://tenant-{netId.ToLowerInvariant()}.qcontract.vinacore.vn",
+            WSUrlAddr = $"https://tenant-{netId.ToLowerInvariant()}.contract.vinacore.vn",
             DBName = $"QContract_{netId.Replace('-', '_')}",
             Remark = input.Remark?.Trim(),
             FlagActive = true,

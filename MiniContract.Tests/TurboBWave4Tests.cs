@@ -48,7 +48,7 @@ public class TurboBWave4Tests
             var ok = await w4.CreateContactInquiryAsync(new HomeContactInput
             {
                 FullName = "Nguyễn Trung Kiên",
-                Email = "kien@htc.vn",
+                Email = "kien@vinacore.vn",
                 Phone = "0909111222",
                 Subject = "Tư vấn W4",
                 Message = "Cần kiểm tra API tích hợp.",
@@ -56,7 +56,7 @@ public class TurboBWave4Tests
             });
             Assert.True(ok.ok, ok.msg);
             var contactVm = await w4.GetHomeContactAsync();
-            Assert.Contains(contactVm.Inquiries, x => x.Email == "kien@htc.vn" && x.Subject == "Tư vấn W4");
+            Assert.Contains(contactVm.Inquiries, x => x.Email == "kien@vinacore.vn" && x.Subject == "Tư vấn W4");
         }
     }
 
@@ -69,15 +69,15 @@ public class TurboBWave4Tests
             // Negative create cases
             var noCode = await w4.SaveCustomerMainInfoAsync(new CustomerMainInfoInput { CustomerCode = "", CustomerName = "Test" }, false, true);
             Assert.False(noCode.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_Create_InvalidCtmCode", noCode.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_Create_InvalidCtmCode", noCode.msg);
 
             var noName = await w4.SaveCustomerMainInfoAsync(new CustomerMainInfoInput { CustomerCode = "KH-W4-01", CustomerName = "" }, false, true);
             Assert.False(noName.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_Create_InvalidCtmName", noName.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_Create_InvalidCtmName", noName.msg);
 
             var badType = await w4.SaveCustomerMainInfoAsync(new CustomerMainInfoInput { CustomerCode = "KH-W4-01", CustomerName = "A", CustomerType = "INVALID_TYPE" }, false, true);
             Assert.False(badType.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_Create_InvalidCtmType", badType.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_Create_InvalidCtmType", badType.msg);
 
             // Positive create via MainInformation
             var created = await w4.SaveCustomerMainInfoAsync(new CustomerMainInfoInput
@@ -97,12 +97,12 @@ public class TurboBWave4Tests
             // Duplicate exact CustomerCode -> fail
             var dup = await w4.SaveCustomerMainInfoAsync(new CustomerMainInfoInput { CustomerCode = "KH-W4-01", CustomerName = "Dup" }, false, true);
             Assert.False(dup.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_CheckDB_CustomerExist", dup.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_CheckDB_CustomerExist", dup.msg);
 
             // Negative AdditionalInformation: missing customer & bad email
             var missingAdd = await w4.SaveCustomerAdditionalInfoAsync(new CustomerAdditionalInfoInput { CustomerCodeSys = "SYS-NOPE" }, true);
             Assert.False(missingAdd.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_CheckDB_CustomerNotFound", missingAdd.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_CheckDB_CustomerNotFound", missingAdd.msg);
 
             var badAddEmail = await w4.SaveCustomerAdditionalInfoAsync(new CustomerAdditionalInfoInput { CustomerCodeSys = sysCode, ContactEmail = "bad" }, true);
             Assert.False(badAddEmail.ok);
@@ -225,19 +225,19 @@ public class TurboBWave4Tests
             // BOM negative cases
             var missParent = await w4.UpsertBomItemAsync(new PrdBomUpsertInput { ProductCodeParent = "NOPE_PRD", ProductCode = comp.ProductCode, Qty = 1 });
             Assert.False(missParent.ok);
-            Assert.Contains("ErridQContract.Mst_Product_CheckDB_ProductNotFound", missParent.msg);
+            Assert.Contains("ErrVinaContract.Mst_Product_CheckDB_ProductNotFound", missParent.msg);
 
             var missComp = await w4.UpsertBomItemAsync(new PrdBomUpsertInput { ProductCodeParent = parent.ProductCode, ProductCode = "NOPE_COMP", Qty = 1 });
             Assert.False(missComp.ok);
-            Assert.Contains("ErridQContract.Mst_Product_Update_Input_Prd_BOMTblNotFound", missComp.msg);
+            Assert.Contains("ErrVinaContract.Mst_Product_Update_Input_Prd_BOMTblNotFound", missComp.msg);
 
             var selfRef = await w4.UpsertBomItemAsync(new PrdBomUpsertInput { ProductCodeParent = parent.ProductCode, ProductCode = parent.ProductCode, Qty = 1 });
             Assert.False(selfRef.ok);
-            Assert.Contains("ErridQContract.Mst_Product_Update_InvalidCOMBO", selfRef.msg);
+            Assert.Contains("ErrVinaContract.Mst_Product_Update_InvalidCOMBO", selfRef.msg);
 
             var badQty = await w4.UpsertBomItemAsync(new PrdBomUpsertInput { ProductCodeParent = parent.ProductCode, ProductCode = comp.ProductCode, Qty = 0 });
             Assert.False(badQty.ok);
-            Assert.Contains("ErridQContract.Mst_Product_Update_InvalidCOMBO", badQty.msg);
+            Assert.Contains("ErrVinaContract.Mst_Product_Update_InvalidCOMBO", badQty.msg);
 
             // BOM positive upsert + delete
             var okBom = await w4.UpsertBomItemAsync(new PrdBomUpsertInput { ProductCodeParent = parent.ProductCode, ProductCode = comp.ProductCode, Qty = 3.5m });
@@ -253,7 +253,7 @@ public class TurboBWave4Tests
             // ProductOtherInformation negative + anti-wipe positive
             var missOther = await w4.SaveProductOtherInfoAsync(new ProductOtherInfoInput { ProductCode = "NOPE_PRD" }, true);
             Assert.False(missOther.ok);
-            Assert.Contains("ErridQContract.Mst_Product_CheckDB_ProductNotFound", missOther.msg);
+            Assert.Contains("ErrVinaContract.Mst_Product_CheckDB_ProductNotFound", missOther.msg);
 
             var oldName = parent.ProductName;
             var oldSell = parent.UPSell;
@@ -294,7 +294,7 @@ public class TurboBWave4Tests
             // Mst_Channel_Info: negative invalid channel
             var badCh = await w4.SaveChannelInfoAsync(new ChannelInfoPatchInput { ChannelTypeOTP = "CARRIER_PIGEON" }, true);
             Assert.False(badCh.ok);
-            Assert.Contains("ErridQContract.Mst_ChannelType_CheckDB_ChannelTypeNotFound", badCh.msg);
+            Assert.Contains("ErrVinaContract.Mst_ChannelType_CheckDB_ChannelTypeNotFound", badCh.msg);
 
             var beforeBundle = await w1.GetChannelBundleAsync();
             var oldMailFrom = beforeBundle.Email.MailFrom;
@@ -309,7 +309,7 @@ public class TurboBWave4Tests
 
             var badContract = await w4.DispatchEmailContentAsync(new EmailContentRenderInput { TemplateType = "GuiDoiTac", ContractCode = "HD-NOPE" });
             Assert.False(badContract.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_CheckDB_OrganNotFound", badContract.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_CheckDB_OrganNotFound", badContract.msg);
 
             var firstContract = await db.Contracts.FirstAsync();
             foreach (var tpl in new[] { "GuiDoiTac", "GuiOTP", "KetThucHD" })
@@ -319,7 +319,7 @@ public class TurboBWave4Tests
                     TemplateType = tpl,
                     ContractCode = firstContract.Code,
                     CustomerName = "<Script>Đối tác A",
-                    RecipientEmail = "partner@htc.vn",
+                    RecipientEmail = "partner@vinacore.vn",
                     OtpCode = "991122",
                     FinishCustomerName = "Bên A",
                     SendNow = true,
@@ -333,7 +333,7 @@ public class TurboBWave4Tests
             // ESign Notification: negative & positive
             var badNotif = await w4.CreateESignNotificationAsync(new ESignNotificationInput { ContractCode = "HD-NOPE", MessageCode = "error-signer-not-valid" });
             Assert.False(badNotif.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_CheckDB_OrganNotFound", badNotif.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_CheckDB_OrganNotFound", badNotif.msg);
 
             var okNotif = await w4.CreateESignNotificationAsync(new ESignNotificationInput
             {
@@ -351,7 +351,7 @@ public class TurboBWave4Tests
 
             var resolveMiss = await w4.ResolveESignNotificationAsync(999999);
             Assert.False(resolveMiss.ok);
-            Assert.Contains("ErridQContract.Contract_ContractParty_CheckDB_OrganNotFound", resolveMiss.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractParty_CheckDB_OrganNotFound", resolveMiss.msg);
 
             // Idempotent Migration re-run check
             await TurboBWave4Seeder.SeedAsync(db);
@@ -395,41 +395,41 @@ public class TurboBWave4Tests
             Assert.Equal(akPhone, standaloneZalo.data.Zalo.SubFormCodeAccessKeyPhone);
 
             // 2. GetSysUser: scoped=true với visibleUserCodes rỗng -> từ chối 400, không wipe thành viên nhóm
-            await w2.SaveUserInGroupAsync("GRP_ADMIN", ["admin@htc.vn"], null, "test");
+            await w2.SaveUserInGroupAsync("GRP_ADMIN", ["admin@vinacore.vn"], null, "test");
             var rejectScopedEmpty = await w2.SaveUserInGroupAsync("GRP_ADMIN", [], null, "test", visibleUserCodes: [], scoped: true);
             Assert.False(rejectScopedEmpty.ok);
             var stillInGrp = await db.SysUserInGroups.Where(x => x.GroupCode == "GRP_ADMIN").ToListAsync();
-            Assert.Contains(stillInGrp, x => x.UserCode == "admin@htc.vn");
+            Assert.Contains(stillInGrp, x => x.UserCode == "admin@vinacore.vn");
 
             // 3. ESign OTP: mã lỗi thật V10 + TTL 2 phút + VerifyPartyOtpAsync (rỗng / sai / hết hạn / đúng)
             var genEmpty = await w3.GeneratePartyOtpAsync(new GeneratePartyOtpInput { ContractCode = "" });
             Assert.False(genEmpty.ok);
-            Assert.Contains("ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode", genEmpty.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode", genEmpty.msg);
 
             var contract = await db.Contracts.Include(c => c.Parties).FirstAsync();
-            var otpRes = await w3.GeneratePartyOtpAsync(new GeneratePartyOtpInput { ContractCode = contract.Code, UserCodeSign = "partner@htc.vn" });
+            var otpRes = await w3.GeneratePartyOtpAsync(new GeneratePartyOtpInput { ContractCode = contract.Code, UserCodeSign = "partner@vinacore.vn" });
             Assert.True(otpRes.ok, otpRes.msg);
             var ttlSeconds = (otpRes.data!.EndDate - otpRes.data.CreatedDate).TotalSeconds;
             Assert.InRange(ttlSeconds, 115, 125); // đúng 2 phút (120s)
 
-            var verifyNoContract = await w3.VerifyPartyOtpAsync("", "partner@htc.vn", otpRes.data.OtpCode);
+            var verifyNoContract = await w3.VerifyPartyOtpAsync("", "partner@vinacore.vn", otpRes.data.OtpCode);
             Assert.False(verifyNoContract.ok);
-            Assert.Contains("ErridQContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode", verifyNoContract.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractVerifyOtp_SaveX_InvalidTContractCode", verifyNoContract.msg);
 
-            var verifyNullOtp = await w3.VerifyPartyOtpAsync(contract.Code, "partner@htc.vn", "");
+            var verifyNullOtp = await w3.VerifyPartyOtpAsync(contract.Code, "partner@vinacore.vn", "");
             Assert.False(verifyNullOtp.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_PartySignX_OtpCodeNull", verifyNullOtp.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_PartySignX_OtpCodeNull", verifyNullOtp.msg);
 
-            var verifyWrongOtp = await w3.VerifyPartyOtpAsync(contract.Code, "partner@htc.vn", "BAD999");
+            var verifyWrongOtp = await w3.VerifyPartyOtpAsync(contract.Code, "partner@vinacore.vn", "BAD999");
             Assert.False(verifyWrongOtp.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode", verifyWrongOtp.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode", verifyWrongOtp.msg);
 
             // Hết hạn OTP (>2 phút)
             otpRes.data.EndDate = DateTime.UtcNow.AddSeconds(-5);
             await db.SaveChangesAsync();
-            var verifyExpired = await w3.VerifyPartyOtpAsync(contract.Code, "partner@htc.vn", otpRes.data.OtpCode);
+            var verifyExpired = await w3.VerifyPartyOtpAsync(contract.Code, "partner@vinacore.vn", otpRes.data.OtpCode);
             Assert.False(verifyExpired.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode", verifyExpired.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode", verifyExpired.msg);
 
             // 4. Dashboard: không trừ đúp TotalQtyCancel
             var licRes = await w3.UpsertLicenseAsync(new InvoiceLicenseInput

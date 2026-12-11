@@ -1166,10 +1166,10 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
             NNTFullName = contract?.NNTFullName ?? "Công ty Cổ phần QContract",
             UserNameCreate = contract?.UserNameCreate ?? "Admin QContract",
             PhoneNoCreate = contract?.PhoneNoCreate ?? "024.7300.9999",
-            EMailCreate = contract?.EMailCreate ?? (emailCfg?.MailFrom ?? "support@qcontract.vn"),
+            EMailCreate = contract?.EMailCreate ?? (emailCfg?.MailFrom ?? "support@vinacore.vn"),
             ApprDTimeUTC = (contract?.ApprAt ?? DateTime.UtcNow).ToString("yyyy-MM-dd HH:mm:ss"),
             FinishedDTimeUTC = (contract?.FinishedAt ?? DateTime.UtcNow).ToString("yyyy-MM-dd HH:mm:ss"),
-            MailFrom = emailCfg?.MailFrom ?? "no-reply@qcontract.vn",
+            MailFrom = emailCfg?.MailFrom ?? "no-reply@vinacore.vn",
             DisplayNameMailFrom = emailCfg?.DisplayNameMailFrom ?? "Q-Contract",
             Contracts = contracts,
             Logs = logs
@@ -1414,16 +1414,16 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         _ => ("Phiên ký đã hết hạn", "Liên kết ký đã hết hiệu lực hoặc đã được xử lý trước đó.", "warning")
     };
 
-    // Hằng mã lỗi thật trích nguyên văn từ 2020.6.QContract/Dev/V10/idn.Skycic.QContract.Constants/Error*.cs
+    // Hằng mã lỗi thật trích nguyên văn từ VinaContract/VinaCore.Contract.Constants/Error*.cs
     private static class ErrCode
     {
-        public const string Mst_Customer_CheckDB_CustomerNotFound = "ErridQContract.Mst_Customer_CheckDB_CustomerNotFound";
-        public const string Mst_Customer_CheckDB_CustomerExist = "ErridQContract.Mst_Customer_CheckDB_CustomerExist";
-        public const string Mst_Customer_Create_InvalidCtmCode = "ErridQContract.Mst_Customer_Create_InvalidCtmCode";
-        public const string Mst_Customer_Create_InvalidCtmName = "ErridQContract.Mst_Customer_Create_InvalidCtmName";
-        public const string Mst_Customer_Create_InvalidCtmType = "ErridQContract.Mst_Customer_Create_InvalidCtmType";
-        public const string Mst_Customer_Update = "ErridQContract.Mst_Customer_Update";
-        public const string Mst_Customer_Update_InvalidCtmName = "ErridQContract.Mst_Customer_Update_InvalidCtmName";
+        public const string Mst_Customer_CheckDB_CustomerNotFound = "ErrVinaContract.Mst_Customer_CheckDB_CustomerNotFound";
+        public const string Mst_Customer_CheckDB_CustomerExist = "ErrVinaContract.Mst_Customer_CheckDB_CustomerExist";
+        public const string Mst_Customer_Create_InvalidCtmCode = "ErrVinaContract.Mst_Customer_Create_InvalidCtmCode";
+        public const string Mst_Customer_Create_InvalidCtmName = "ErrVinaContract.Mst_Customer_Create_InvalidCtmName";
+        public const string Mst_Customer_Create_InvalidCtmType = "ErrVinaContract.Mst_Customer_Create_InvalidCtmType";
+        public const string Mst_Customer_Update = "ErrVinaContract.Mst_Customer_Update";
+        public const string Mst_Customer_Update_InvalidCtmName = "ErrVinaContract.Mst_Customer_Update_InvalidCtmName";
 
         public const string Customer_DynamicField_CheckDB_OrganNotFound = "ErridnDMS.Customer_DynamicField_CheckDB_OrganNotFound";
         public const string Customer_DynamicField_CheckDB_OrganExist = "ErridnDMS.Customer_DynamicField_CheckDB_OrganExist";
@@ -1437,12 +1437,12 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         public const string Mst_Area_Create = "ErridnDMS.Mst_Area_Create";
         public const string Mst_Area_Create_InvalidAreaName = "ErridnDMS.Mst_Area_Create_InvalidAreaName";
 
-        public const string Mst_Product_CheckDB_ProductNotFound = "ErridQContract.Mst_Product_CheckDB_ProductNotFound";
-        public const string Mst_Product_Update_Input_Prd_BOMTblNotFound = "ErridQContract.Mst_Product_Update_Input_Prd_BOMTblNotFound";
-        public const string Mst_Product_Update_InvalidCOMBO = "ErridQContract.Mst_Product_Update_InvalidCOMBO";
+        public const string Mst_Product_CheckDB_ProductNotFound = "ErrVinaContract.Mst_Product_CheckDB_ProductNotFound";
+        public const string Mst_Product_Update_Input_Prd_BOMTblNotFound = "ErrVinaContract.Mst_Product_Update_Input_Prd_BOMTblNotFound";
+        public const string Mst_Product_Update_InvalidCOMBO = "ErrVinaContract.Mst_Product_Update_InvalidCOMBO";
 
-        public const string Mst_ChannelType_CheckDB_ChannelTypeNotFound = "ErridQContract.Mst_ChannelType_CheckDB_ChannelTypeNotFound";
-        public const string Contract_Contract_CheckDB_OrganNotFound = "ErridQContract.Contract_Contract_CheckDB_OrganNotFound";
-        public const string Contract_ContractParty_CheckDB_OrganNotFound = "ErridQContract.Contract_ContractParty_CheckDB_OrganNotFound";
+        public const string Mst_ChannelType_CheckDB_ChannelTypeNotFound = "ErrVinaContract.Mst_ChannelType_CheckDB_ChannelTypeNotFound";
+        public const string Contract_Contract_CheckDB_OrganNotFound = "ErrVinaContract.Contract_Contract_CheckDB_OrganNotFound";
+        public const string Contract_ContractParty_CheckDB_OrganNotFound = "ErrVinaContract.Contract_ContractParty_CheckDB_OrganNotFound";
     }
 }

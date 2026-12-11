@@ -50,7 +50,7 @@ public class Wave6Tests
                 Title = "HĐ dùng mẫu MHD-MB-001",
                 ChannelTypeContract = "EMAIL",
                 ChannelTypeOTP = "EMAIL",
-                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@htc.vn" }]
+                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@vinacore.vn" }]
             });
             var delUsed = await tplSvc.DeleteAsync([usedTpl.Id]);
             Assert.False(delUsed.ok);
@@ -95,7 +95,7 @@ public class Wave6Tests
             {
                 ContractType = "MB",
                 TContracName = "Mẫu AccessKey ngắn",
-                Users = [new() { PartyCode = "PARTY_A", UserNameSign = "A", UserEmail = "a@htc.vn", AccessKey = "123" }]
+                Users = [new() { PartyCode = "PARTY_A", UserNameSign = "A", UserEmail = "a@vinacore.vn", AccessKey = "123" }]
             });
             Assert.False(badAkLen.ok);
             Assert.Contains("InvalidAccessKeyLength", badAkLen.msg);
@@ -106,8 +106,8 @@ public class Wave6Tests
                 TContracName = "Mẫu trùng AccessKey",
                 Users =
                 [
-                    new() { PartyCode = "PARTY_A", UserNameSign = "A", UserEmail = "a@htc.vn", AccessKey = "SAMEKEY1" },
-                    new() { PartyCode = "PARTY_B1", UserNameSign = "B", UserEmail = "b@htc.vn", AccessKey = "SAMEKEY1" }
+                    new() { PartyCode = "PARTY_A", UserNameSign = "A", UserEmail = "a@vinacore.vn", AccessKey = "SAMEKEY1" },
+                    new() { PartyCode = "PARTY_B1", UserNameSign = "B", UserEmail = "b@vinacore.vn", AccessKey = "SAMEKEY1" }
                 ]
             });
             Assert.False(dupAk.ok);
@@ -120,7 +120,7 @@ public class Wave6Tests
                 ContractType = "MB",
                 TContracName = "Mẫu AntiWipe Child",
                 Parties = [new() { PartyCode = "PARTY_A", CustomerCode = "HTC-01", CustomerAddress = "Hà Nội", BankAccountNo = "19001122", CustomerName = "HTC" }],
-                Users = [new() { PartyCode = "PARTY_A", UserCodeSign = "U01", UserNameSign = "Nguyễn A", UserEmail = "a@htc.vn", AccessKey = "SECRET123" }],
+                Users = [new() { PartyCode = "PARTY_A", UserCodeSign = "U01", UserNameSign = "Nguyễn A", UserEmail = "a@vinacore.vn", AccessKey = "SECRET123" }],
                 Elements = [new() { ElementId = "EL-KEEP-01", ElementType = "DIGITAL", SignByCode = "PARTY_A", ElementWidth = 220, ElementHeight = 80, ElementDes = "Mô tả giữ nguyên" }],
                 Files = [new() { ContractFileName = "Ref.pdf", RefDocType = "ANNEX_REF" }]
             });
@@ -131,7 +131,7 @@ public class Wave6Tests
                 ContractType = "MB",
                 TContracName = "Mẫu AntiWipe Child",
                 Parties = [new() { PartyCode = "PARTY_A", CustomerName = "HTC Updated" }],
-                Users = [new() { PartyCode = "PARTY_A", UserNameSign = "Nguyễn A", UserEmail = "a@htc.vn" }],
+                Users = [new() { PartyCode = "PARTY_A", UserNameSign = "Nguyễn A", UserEmail = "a@vinacore.vn" }],
                 Elements = [new() { ElementType = "DIGITAL", SignByCode = "PARTY_A", ElementWidth = 0, ElementHeight = 0 }],
                 Files = [new() { ContractFileName = "Ref.pdf" }]
             });
@@ -156,7 +156,7 @@ public class Wave6Tests
                 Title = "HĐ OS Test",
                 ChannelTypeContract = "EMAIL",
                 ChannelTypeOTP = "EMAIL",
-                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@htc.vn" }]
+                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@vinacore.vn" }]
             });
             Assert.True(osContract.ok, osContract.msg);
             var updInfo = await cSvc.UpdateInfoDetailAsync(osContract.data!.Id, new ContractInfoUpdateInput
@@ -219,7 +219,7 @@ public class Wave6Tests
             var completed = await db.Contracts.FirstAsync(x => x.Status == ContractStatus.Completed);
             var badStatus = await cSvc.SaveContractElementsAsync(completed.Id, [new() { ElementType = "DIGITAL" }]);
             Assert.False(badStatus.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", badStatus.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_CheckDB_CheckDB_ContractStatusNotMatched", badStatus.msg);
         }
     }
 
@@ -240,7 +240,7 @@ public class Wave6Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a1@htc.vn", Phone = "0901000111" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a1@vinacore.vn", Phone = "0901000111" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, Name = "Đối tác 1", Email = "b1@corp.vn", Phone = "0902000222" }
                 ],
                 Elements = [new() { PartyCode = "PARTY_A", ElementType = "DIGITAL", PageIdx = 1 }]
@@ -254,7 +254,7 @@ public class Wave6Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a2@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a2@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, Name = "Đối tác 2", Email = "b2@corp.vn" }
                 ]
             });
@@ -267,7 +267,7 @@ public class Wave6Tests
                 ExpectedFileVersion = "9.9"
             });
             Assert.False(wrongVer.ok);
-            Assert.Equal("ErridQContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", wrongVer.errorCode);
+            Assert.Equal("ErrVinaContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", wrongVer.errorCode);
 
             // ESign thành công + lưu metadata trình duyệt/HĐH
             var esignOk = await cSvc.ApprovedAndSignAsync(c1.data.Id, new ESignRequestInput

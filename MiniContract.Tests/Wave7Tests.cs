@@ -65,7 +65,7 @@ public class Wave7Tests
                     new()
                     {
                         PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true,
-                        Name = "HTC", CustomerName = "Công ty HTC", TaxCode = "0100112233", Email = "a@htc.vn",
+                        Name = "HTC", CustomerName = "Công ty HTC", TaxCode = "0100112233", Email = "a@vinacore.vn",
                         CustomerAddress = "Hà Nội", BankAccountNo = "19008899", RepresentPosition = "Giám đốc"
                     },
                     new()
@@ -92,7 +92,7 @@ public class Wave7Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, Name = "HTC", Email = "a@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, Name = "HTC", Email = "a@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, Name = "Đối tác B", Email = "b@corp.vn" }
                 ],
                 Files = [new() { ContractFileName = "PhuLuc.pdf" }],
@@ -121,12 +121,12 @@ public class Wave7Tests
             Assert.Equal("Chữ ký Bên B", savePdf.elements[0].ElementDes);
             Assert.Equal("13", savePdf.elements[0].FontSize1);
 
-            // 3. ApiV1Controller.ChangeContractType trả đúng mã lỗi V10 thật ErridnQContract.Mst_ContractType_CheckDB_OrganNotFound
+            // 3. ApiV1Controller.ChangeContractType trả đúng mã lỗi V10 thật ErrVinaContract.Mst_ContractType_CheckDB_OrganNotFound
             var apiCtrl = new ApiV1Controller(
                 cSvc, ctSvc, new ProductService(db), new OrgBranchService(db), custSvc,
                 new UserService(db), tplSvc, new NoopCache(), new TenantContext { OrgId = TenantContext.DefaultOrgId });
             var nf = Assert.IsType<NotFoundObjectResult>(await apiCtrl.ChangeContractType(999999, null));
-            Assert.Contains("ErridnQContract.Mst_ContractType_CheckDB_OrganNotFound", nf.Value!.ToString());
+            Assert.Contains("ErrVinaContract.Mst_ContractType_CheckDB_OrganNotFound", nf.Value!.ToString());
 
             // 4. Scripts_CreateContract batch payload với tContractCode + contractNoGenMode="NHAPEXCEL"
             var batchOk = await cSvc.CreateMultiAsync(new CreateMultiInput
@@ -185,7 +185,7 @@ public class Wave7Tests
 
             var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
             using var client = new HttpClient(handler) { BaseAddress = new Uri(testApp.Urls.First()) };
-            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@vinacore.vn", password = "Admin@123" });
             loginRes.EnsureSuccessStatusCode();
             var sendTarget = await cSvc.CreateFullAsync(new ContractUpsertFullInput
             {
@@ -196,7 +196,7 @@ public class Wave7Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, Name = "Đối tác Index", Email = "idx0@w7.vn" }
                 ]
             });
@@ -296,7 +296,7 @@ public class Wave7Tests
             Assert.Equal(2, batchRows.Count);
             Assert.Single(batchRows, x => x.Message == "OK" && x.ContractNo == "W7-BATCH-OK");
             var ngRow = Assert.Single(batchRows, x => x.Message == "NG" && x.ContractNo == "W7-BATCH-NG");
-            Assert.Contains("ErridQContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyInvalidLength", ngRow.Detail);
+            Assert.Contains("ErrVinaContract.Contract_Contract_SaveX_Input_ContractContractUser_AccessKeyInvalidLength", ngRow.Detail);
 
             var persisted = await cSvc.GetBatchResultsAsync(batchGuid);
             Assert.Equal(2, persisted.Count);
@@ -321,7 +321,7 @@ public class Wave7Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, Name = "Đối tác Server", Email = "b@srv.vn", AccessKey = "SECRET77" }
                 ]
             });
@@ -335,7 +335,7 @@ public class Wave7Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, Name = "HTC", Email = "a@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, Name = "Đối tác Remote", Email = "b@rem.vn", AccessKey = "REMKEY88" }
                 ]
             });
@@ -361,7 +361,7 @@ public class Wave7Tests
                 ExpectedFileVersion = "9.9"
             }, isRemote: false);
             Assert.False(badVer.ok);
-            Assert.Equal("ErridQContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", badVer.errorCode);
+            Assert.Equal("ErrVinaContract.Contract_Contract_PartySignX_Invalid_ContractFileVersion", badVer.errorCode);
 
             // Case dương ESignServer
             var srvOk = await cSvc.ApprovedAndSignServerOrRemoteAsync(c1.data.Id, new ESignRequestInput
@@ -401,7 +401,7 @@ public class Wave7Tests
                 UserToken = "WRONG-TOKEN"
             });
             Assert.False(badToken.Ok);
-            Assert.Equal("ErridQContract.Contract_Contract_PartySignX_Invalid_UserToken", badToken.ErrorCode);
+            Assert.Equal("ErrVinaContract.Contract_Contract_PartySignX_Invalid_UserToken", badToken.ErrorCode);
 
             var nullOtp = await cSvc.PartyRemoteSignAsync(new PartyRemoteSignInput
             {
@@ -411,7 +411,7 @@ public class Wave7Tests
                 OtpCode = ""
             });
             Assert.False(nullOtp.Ok);
-            Assert.Equal("ErridQContract.Contract_Contract_PartySignX_OtpCodeNull", nullOtp.ErrorCode);
+            Assert.Equal("ErrVinaContract.Contract_Contract_PartySignX_OtpCodeNull", nullOtp.ErrorCode);
 
             var badOtp = await cSvc.PartyRemoteSignAsync(new PartyRemoteSignInput
             {
@@ -421,7 +421,7 @@ public class Wave7Tests
                 OtpCode = "000000"
             });
             Assert.False(badOtp.Ok);
-            Assert.Equal("ErridQContract.Contract_Contract_PartySignX_Invalid_OtpCode", badOtp.ErrorCode);
+            Assert.Equal("ErrVinaContract.Contract_Contract_PartySignX_Invalid_OtpCode", badOtp.ErrorCode);
 
             // Case dương PartyRemoteSign -> hoàn tất hợp đồng & trả FileUrl cho ESign/Success
             var otpB = cSvc.OtpGenerate(c2PartyB.Id);

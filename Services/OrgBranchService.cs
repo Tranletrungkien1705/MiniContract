@@ -344,7 +344,7 @@ public class OrgBranchService(AppDbContext db) : IOrgBranchService
                 x.FlagActive &&
                 string.Equals(x.SignType, signType, StringComparison.OrdinalIgnoreCase));
             if (anotherActive)
-                return (false, $"ErridQContract.Mst_OrgSignConfig_CheckDB_MoreThanOneActive: Mỗi chi nhánh chỉ được kích hoạt tối đa 1 cấu hình CKS loại {signType}.", null);
+                return (false, $"ErrVinaContract.Mst_OrgSignConfig_CheckDB_MoreThanOneActive: Mỗi chi nhánh chỉ được kích hoạt tối đa 1 cấu hình CKS loại {signType}.", null);
         }
 
         bool isNew = cfg == null;

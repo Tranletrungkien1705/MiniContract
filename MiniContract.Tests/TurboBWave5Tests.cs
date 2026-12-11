@@ -43,18 +43,18 @@ public class TurboBWave5Tests
             var badInvEmail = await w4.SaveCustomerAdditionalInfoAsync(new CustomerAdditionalInfoInput
             {
                 CustomerCodeSys = sys,
-                ContactEmail = "valid@htc.vn",
-                CustomerEmail = "valid2@htc.vn",
+                ContactEmail = "valid@vinacore.vn",
+                CustomerEmail = "valid2@vinacore.vn",
                 InvoiceEmailSend = "bad-email"
             }, partial: true);
             Assert.False(badInvEmail.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_Update", badInvEmail.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_Update", badInvEmail.msg);
 
             // CustomerEmail="bad" độc lập cũng phải lỗi
             var badCustEmail = await w4.SaveCustomerAdditionalInfoAsync(new CustomerAdditionalInfoInput
             {
                 CustomerCodeSys = sys,
-                ContactEmail = "valid@htc.vn",
+                ContactEmail = "valid@vinacore.vn",
                 CustomerEmail = "not_valid"
             }, partial: true);
             Assert.False(badCustEmail.ok);
@@ -63,8 +63,8 @@ public class TurboBWave5Tests
             var savedDyn = await w4.SaveCustomerAdditionalInfoAsync(new CustomerAdditionalInfoInput
             {
                 CustomerCodeSys = sys,
-                ContactEmail = "valid@htc.vn",
-                InvoiceEmailSend = "inv@htc.vn",
+                ContactEmail = "valid@vinacore.vn",
+                InvoiceEmailSend = "inv@vinacore.vn",
                 DynamicValues = new Dictionary<string, string> { ["NGANH_NGHE"] = "Kinh doanh", ["QUY_MO"] = "100" }
             }, partial: false);
             Assert.True(savedDyn.ok, savedDyn.msg);
@@ -130,7 +130,7 @@ public class TurboBWave5Tests
                 ProductName = ""
             }, partial: false);
             Assert.False(badName.ok);
-            Assert.Contains("ErridQContract.Mst_Product_Create_InvalidProductName", badName.msg);
+            Assert.Contains("ErrVinaContract.Mst_Product_Create_InvalidProductName", badName.msg);
 
             // Negative: missing root
             var badRoot = await w5.UpsertProductVariantAsync(new ProductLoadDataUpsertInput
@@ -139,7 +139,7 @@ public class TurboBWave5Tests
                 ProductName = "Biến thể X"
             }, partial: false);
             Assert.False(badRoot.ok);
-            Assert.Contains("ErridQContract.Mst_Product_CheckDB_ProductNotFound", badRoot.msg);
+            Assert.Contains("ErrVinaContract.Mst_Product_CheckDB_ProductNotFound", badRoot.msg);
 
             // Positive create L2PRD variant
             var created = await w5.UpsertProductVariantAsync(new ProductLoadDataUpsertInput
@@ -195,7 +195,7 @@ public class TurboBWave5Tests
                 CustomerName = "Đối tác C"
             }, partial: false);
             Assert.False(badContract.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_CheckDB_OrganNotFound", badContract.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_CheckDB_OrganNotFound", badContract.msg);
 
             // Positive create PARTY_C
             var created = await w5.SaveContractPartyAsync(new ContractPartyW5Input
@@ -224,7 +224,7 @@ public class TurboBWave5Tests
                 CustomerName = "Dup"
             }, partial: false);
             Assert.False(dup.ok);
-            Assert.Contains("ErridQContract.Contract_ContractParty_CheckDB_OrganExist", dup.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractParty_CheckDB_OrganExist", dup.msg);
 
             // Partial PUT anti-wipe: chỉ update BankName, không wipe CustomerName, ValContract, SignPosition
             var patched = await w5.SaveContractPartyAsync(new ContractPartyW5Input
@@ -246,7 +246,7 @@ public class TurboBWave5Tests
                 CustomerCodeSysList = []
             });
             Assert.False(emptyAssign.ok);
-            Assert.Contains("ErridQContract.Contract_ContractParty_UpdateX", emptyAssign.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractParty_UpdateX", emptyAssign.msg);
 
             var missAssign = await w5.AssignCustomersToPartyAsync(new ModalAssignCustomerInput
             {
@@ -255,7 +255,7 @@ public class TurboBWave5Tests
                 CustomerCodeSysList = ["KH-NOT-EXIST"]
             });
             Assert.False(missAssign.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_CheckDB_CustomerNotFound", missAssign.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_CheckDB_CustomerNotFound", missAssign.msg);
 
             // Positive assign customer to PARTY_D (level 4)
             var cust = await db.Customers.OrderBy(x => x.Id).FirstAsync();
@@ -289,7 +289,7 @@ public class TurboBWave5Tests
                 ElementType = null
             }, partial: false);
             Assert.False(badNullType.ok);
-            Assert.Contains("ErridQContract.Contract_ContractElementX_IsNullElementType", badNullType.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractElementX_IsNullElementType", badNullType.msg);
 
             var badInvalidType = await w5.SavePdfElementConfigAsync(new PdfElementConfigInput
             {
@@ -298,7 +298,7 @@ public class TurboBWave5Tests
                 ElementType = "INVALID_TYPE"
             }, partial: false);
             Assert.False(badInvalidType.ok);
-            Assert.Contains("ErridQContract.Contract_ContractElementX_InvalidElementType", badInvalidType.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractElementX_InvalidElementType", badInvalidType.msg);
 
             var badParam = await w5.SavePdfElementConfigAsync(new PdfElementConfigInput
             {
@@ -308,7 +308,7 @@ public class TurboBWave5Tests
                 ParamContractCode = "NO_SUCH_PARAM"
             }, partial: false);
             Assert.False(badParam.ok);
-            Assert.Contains("ErridQContract.Contract_ContractElementX_InvalidParamContractCode", badParam.msg);
+            Assert.Contains("ErrVinaContract.Contract_ContractElementX_InvalidParamContractCode", badParam.msg);
 
             // Positive PdfMultiRow + partial PUT
             var rowCreated = await w5.UpsertPdfMultiRowAsync(new PdfMultiRowInput
@@ -348,11 +348,11 @@ public class TurboBWave5Tests
             var sigPatched = await w5.SaveSignatureTemplateAsync(new SignatureTemplateInput
             {
                 TemplateCode = "SIG_W5_TEST",
-                Email = "w5sig@htc.vn"
+                Email = "w5sig@vinacore.vn"
             }, partial: true);
             Assert.True(sigPatched.ok, sigPatched.msg);
             Assert.Equal("Nguyễn Văn W5", sigPatched.data!.FullName);
-            Assert.Equal("w5sig@htc.vn", sigPatched.data.Email);
+            Assert.Equal("w5sig@vinacore.vn", sigPatched.data.Email);
 
             var paramOk = await w5.SaveParamContractElementAsync(new ParamContractElementInput
             {
@@ -385,7 +385,7 @@ public class TurboBWave5Tests
                 SurveyDomainUrl = "javascript:alert(1)"
             });
             Assert.False(badUrl.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_UpdateFilePath", badUrl.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_UpdateFilePath", badUrl.msg);
 
             // Negative: empty SurveyId on dispatch
             var badDispatch = await w5.RecordIdealerDispatchAsync(new IdealerDispatchInput
@@ -480,7 +480,7 @@ public class TurboBWave5Tests
                 CustomerCodeSysList = [validCust.CustomerCodeSys, "KH-KHONG-TON-TAI"]
             });
             Assert.False(rollbackRes.ok);
-            Assert.Contains("ErridQContract.Mst_Customer_CheckDB_CustomerNotFound", rollbackRes.msg);
+            Assert.Contains("ErrVinaContract.Mst_Customer_CheckDB_CustomerNotFound", rollbackRes.msg);
             Assert.False(await db.Parties.AnyAsync(p => p.ContractId == contract.Id && p.PartyCode == "PARTY_BATCH_ROLLBACK"));
             Assert.False(await db.ContractPartyExtendedInfos.AnyAsync(e => e.ContractCode == contract.Code && e.PartyCode == "PARTY_BATCH_ROLLBACK"));
             Assert.False(await db.ContractPartyUsers.AnyAsync(u => u.ContractCode == contract.Code && u.PartyCode == "PARTY_BATCH_ROLLBACK"));
@@ -497,7 +497,7 @@ public class TurboBWave5Tests
                 ElementType = "ELECTRONIC"
             }, partial: false);
             Assert.False(badPdfContract.ok);
-            Assert.Contains("ErridQContract.Contract_Contract_CheckDB_OrganNotFound", badPdfContract.msg);
+            Assert.Contains("ErrVinaContract.Contract_Contract_CheckDB_OrganNotFound", badPdfContract.msg);
 
             var pdfElCreated = await w5.SavePdfElementConfigAsync(new PdfElementConfigInput
             {

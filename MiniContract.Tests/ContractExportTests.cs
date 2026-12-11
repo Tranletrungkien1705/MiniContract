@@ -183,7 +183,7 @@ public class ContractExportTests
             Assert.Equal(System.Net.HttpStatusCode.Unauthorized, unauth.StatusCode);
 
             // Đăng nhập tài khoản nội bộ
-            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@vinacore.vn", password = "Admin@123" });
             loginRes.EnsureSuccessStatusCode();
 
             // 1. GET /api/v1/export/contracts.xlsx

@@ -294,7 +294,7 @@ public class Wave3Tests
 
             Assert.False((await userSvc.CreateAsync(new SysUserUpsertInput
             {
-                UserCode = "ADMIN@HTC.VN",
+                UserCode = "ADMIN@vinacore.vn",
                 UserName = "Trùng admin",
                 Password = "Password@123"
             })).ok);
@@ -302,10 +302,10 @@ public class Wave3Tests
             // Case dương: tạo user + partial update giữ nguyên PasswordHash + đổi mật khẩu
             var cr = await userSvc.CreateAsync(new SysUserUpsertInput
             {
-                UserCode = "w3user@htc.vn",
+                UserCode = "w3user@vinacore.vn",
                 UserName = "Nguyễn Wave Ba",
                 Password = "Init@123",
-                EMail = "w3user@htc.vn",
+                EMail = "w3user@vinacore.vn",
                 PhoneNo = "0912345678",
                 UserType = "Manager",
                 FlagViewOrgCreate = true,
@@ -386,7 +386,7 @@ public class Wave3Tests
                 NNTAddress = "Hà Nội",
                 PresentBy = "Trần A",
                 ContactName = "Trần A",
-                ContactEmail = "audit@htc.vn",
+                ContactEmail = "audit@vinacore.vn",
                 BizFieldCode = "IT_SW",
                 BizSizeCode = "MEDIUM"
             });
@@ -450,7 +450,7 @@ public class Wave3Tests
             // ACId + Avatar trên SysUser
             var u = await userSvc.CreateAsync(new SysUserUpsertInput
             {
-                UserCode = "sso@htc.vn",
+                UserCode = "sso@vinacore.vn",
                 UserName = "SSO User",
                 Password = "Password@1",
                 ACId = "SSO-9988",

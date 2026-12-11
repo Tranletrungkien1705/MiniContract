@@ -1055,10 +1055,10 @@ public static class Seeder
                 new SysUser
                 {
                     NetworkID = "NET01",
-                    UserCode = "admin@htc.vn",
+                    UserCode = "admin@vinacore.vn",
                     UserName = "Quản trị hệ thống HTC",
                     UserPasswordHash = HashSeedPwd("Admin@123"),
-                    EMail = "admin@htc.vn",
+                    EMail = "admin@vinacore.vn",
                     PhoneNo = "0901000001",
                     MST = "0100112233",
                     OrganCode = "0100112233",
@@ -1078,10 +1078,10 @@ public static class Seeder
                 new SysUser
                 {
                     NetworkID = "NET01",
-                    UserCode = "phapche@htc.vn",
+                    UserCode = "phapche@vinacore.vn",
                     UserName = "Trần Minh Pháp",
                     UserPasswordHash = HashSeedPwd("User@123"),
-                    EMail = "phapche@htc.vn",
+                    EMail = "phapche@vinacore.vn",
                     PhoneNo = "0901000002",
                     MST = "0100112233",
                     OrganCode = "0100112233",
@@ -1101,10 +1101,10 @@ public static class Seeder
                 new SysUser
                 {
                     NetworkID = "NET01",
-                    UserCode = "kinhdoanh@htc.vn",
+                    UserCode = "kinhdoanh@vinacore.vn",
                     UserName = "Phạm Văn Kinh",
                     UserPasswordHash = HashSeedPwd("User@123"),
-                    EMail = "kinhdoanh@htc.vn",
+                    EMail = "kinhdoanh@vinacore.vn",
                     PhoneNo = "0901000003",
                     MST = "0100112233-001",
                     OrganCode = "0100112233-001",
@@ -1199,7 +1199,7 @@ public static class Seeder
                 new TempContractParty { TContractCode = t1.TContractCode, PartyCode = "PARTY_B1", CustomerCode = "KH-ABC", CustomerName = "Công ty TNHH Giải pháp ABC", MST = "0109988776", CustomerAddress = "Lô A2, Khu CN Cao Hòa Lạc, Hà Nội", CustomerEmail = "abc@sol.vn", CustomerPhoneNo = "0909988776", RepresentName = "Phạm Tuấn Anh", RepresentPosition = "Giám đốc kỹ thuật", Description = "Bên mua" }
             ]);
             t1.Users.AddRange([
-                new TempContractUser { TContractCode = t1.TContractCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@htc.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn", UserPhone = "0901000001" },
+                new TempContractUser { TContractCode = t1.TContractCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@vinacore.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn", UserPhone = "0901000001" },
                 new TempContractUser { TContractCode = t1.TContractCode, PartyCode = "PARTY_B1", Idx = 2, UserCodeSign = "abc@sol.vn", UserNameSign = "Phạm Tuấn Anh", UserEmail = "abc@sol.vn", UserPhone = "0909988776" }
             ]);
             t1.Elements.AddRange([
@@ -1232,7 +1232,7 @@ public static class Seeder
                 CreatedAt = DateTime.Now.AddDays(-7)
             };
             t2.Parties.Add(new TempContractParty { TContractCode = t2.TContractCode, PartyCode = "PARTY_A", CustomerCode = "HTC", CustomerName = "Công ty Cổ phần Giải pháp HTC", MST = "0100112233", CustomerEmail = "htc@corp.vn", RepresentName = "Nguyễn Hoàng Minh", RepresentPosition = "Tổng Giám đốc" });
-            t2.Users.Add(new TempContractUser { TContractCode = t2.TContractCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@htc.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn" });
+            t2.Users.Add(new TempContractUser { TContractCode = t2.TContractCode, PartyCode = "PARTY_A", Idx = 1, UserCodeSign = "admin@vinacore.vn", UserNameSign = "Nguyễn Hoàng Minh", UserEmail = "htc@corp.vn" });
 
             var t3 = new TempContract
             {
@@ -2390,7 +2390,7 @@ public static class Seeder
                 };
                 if (c.WorkflowStage is "LegalReview" or "WaitingPartyA" or "WaitingPartyB" or "FullyExecuted")
                 {
-                    c.LegalReviewedBy ??= "legal.reviewer@qcontract.vn";
+                    c.LegalReviewedBy ??= "legal.reviewer@vinacore.vn";
                     c.LegalReviewedAt ??= DateTime.UtcNow.AddDays(-3);
                     c.LegalReviewNote ??= "Đã thẩm định pháp lý & kiểm tra đối tác";
                 }
@@ -2413,7 +2413,7 @@ public static class Seeder
                 TotalContracts = 3,
                 SuccessCount = 3,
                 FailedCount = 0,
-                Actor = "legal.director@qcontract.vn",
+                Actor = "legal.director@vinacore.vn",
                 CertSerial = "5401-8899-2026-CA",
                 ContractCodesSummary = string.Join(", ", existingContracts.Take(3).Select(x => x.Code)),
                 ExecutedAtUtc = DateTime.UtcNow.AddDays(-2)

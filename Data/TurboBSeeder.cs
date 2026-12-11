@@ -226,7 +226,7 @@ public static class TurboBSeeder
                 SubFormCodeEmailContract = "SUB-EMAIL-HD",
                 SubFormCodeEmailOTP = "SUB-EMAIL-OTP",
                 SubFormCodeEmailAccessKey = "SUB-EMAIL-HD",
-                MailFrom = "noreply@qcontract.vn",
+                MailFrom = "noreply@vinacore.vn",
                 DisplayNameMailFrom = "QContract eSign (HTC)",
                 APIsSendMail = "https://mail.minicontract.vn/api/send",
                 SolutionCodeSendMail = "QCONTRACT",

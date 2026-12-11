@@ -642,7 +642,7 @@ public class TempContractService(AppDbContext db) : ITempContractService
         var rows = await db.TempContracts.Where(x => ids.Contains(x.Id)).ToListAsync();
         if (rows.Count == 0) return (false, "Không tìm thấy mẫu hợp đồng để xóa.", 0);
 
-        // Guard Biz LIVE QContract.cs:5569-5601, 6771: chặn xóa mẫu đang được hợp đồng sử dụng
+        // Guard Biz LIVE VinaContract.cs:5569-5601, 6771: chặn xóa mẫu đang được hợp đồng sử dụng
         var codesLower = rows.Select(r => r.TContractCode.Trim().ToLower()).Distinct().ToList();
         var usedCodes = await db.Contracts
             .Where(c => c.TContractCode != null && codesLower.Contains(c.TContractCode.ToLower()))

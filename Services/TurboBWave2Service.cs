@@ -1372,7 +1372,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             .Where(c => !string.IsNullOrWhiteSpace(c.UserCode) && !string.IsNullOrWhiteSpace(c.NotifyType))
             .ToList();
         if (validCells.Count == 0)
-            return (false, "ErridQContract.Map_UserInNotifyType_SaveX_Input_InvoiceTblInvalid: Danh sách phân quyền nhận thông báo không được trống.", 0);
+            return (false, "ErrVinaContract.Map_UserInNotifyType_SaveX_Input_InvoiceTblInvalid: Danh sách phân quyền nhận thông báo không được trống.", 0);
 
         var now = DateTime.UtcNow;
         int updated = 0;

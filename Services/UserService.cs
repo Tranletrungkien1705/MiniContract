@@ -258,7 +258,7 @@ public class UserService(AppDbContext db) : IUserService
     {
         var sb = new StringBuilder();
         sb.AppendLine("UserCode,UserName,EMail,PhoneNo,Position,UserType,MST");
-        sb.AppendLine("nv01@htc.vn,Nguyễn Văn Mẫu,nv01@htc.vn,0901234567,Chuyên viên,User,0100112233");
+        sb.AppendLine("nv01@vinacore.vn,Nguyễn Văn Mẫu,nv01@vinacore.vn,0901234567,Chuyên viên,User,0100112233");
         return new UTF8Encoding(true).GetBytes(sb.ToString());
     }
 

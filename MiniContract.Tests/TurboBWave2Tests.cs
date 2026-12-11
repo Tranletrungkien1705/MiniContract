@@ -219,13 +219,13 @@ public class TurboBWave2Tests
             Assert.True(upNt.ok, upNt.msg);
 
             var saveMatrix = await w2.SaveNotifyMatrixAsync([
-                new NotifyMapCellInput { UserCode = "ketoan@qcontract.vn", NotifyType = "CONTRACT_SIGN_OK", FlagNotify = "1" }
+                new NotifyMapCellInput { UserCode = "ketoan@vinacore.vn", NotifyType = "CONTRACT_SIGN_OK", FlagNotify = "1" }
             ], "test");
             Assert.True(saveMatrix.ok);
 
             var matrix = await w2.GetNotifyMatrixAsync("ketoan", null);
             Assert.Single(matrix.Users);
-            Assert.Contains(matrix.Mappings, m => m.UserCode == "ketoan@qcontract.vn" && m.NotifyType == "CONTRACT_SIGN_OK" && m.FlagNotify == "1");
+            Assert.Contains(matrix.Mappings, m => m.UserCode == "ketoan@vinacore.vn" && m.NotifyType == "CONTRACT_SIGN_OK" && m.FlagNotify == "1");
         }
     }
 }

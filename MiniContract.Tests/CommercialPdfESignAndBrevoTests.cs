@@ -201,7 +201,7 @@ public class CommercialPdfESignAndBrevoTests
                 ApiKey = "xkeysib-test-fake-unit-key-1234567890",
                 SenderEmail = "contracts@vinacore.vn",
                 SenderName = "VinaCore MiniContract"
-            }, "admin@htc.vn");
+            }, "admin@vinacore.vn");
 
             Assert.True(saved.Configured);
             Assert.Equal("BREVO_API_V3", saved.Provider);

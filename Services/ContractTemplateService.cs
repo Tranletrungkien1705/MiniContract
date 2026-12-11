@@ -38,7 +38,7 @@ public interface IContractTemplateService
 
 /// <summary>
 /// Dịch vụ sinh Hợp đồng Dịch vụ Điện tử (Chuẩn &amp; Doanh nghiệp) ra PDF (PdfSharpCore) / Word (.docx)
-/// và Mẫu Excel Import Các bên ký (.xlsx) chuẩn hóa từ QContract.
+/// và Mẫu Excel Import Các bên ký (.xlsx) chuẩn hóa từ VinaContract.
 /// </summary>
 public sealed class ContractTemplateService(AppDbContext db, ITenantContext tenant) : IContractTemplateService
 {
@@ -717,7 +717,7 @@ public sealed class ContractTemplateService(AppDbContext db, ITenantContext tena
             ];
         }
 
-        // hddv-standard (12 articles from MauHopDongDV-Qcontract.docx)
+        // hddv-standard (12 articles from MauHopDongDV-VinaContract.docx)
         return
         [
             "Căn cứ Bộ Luật dân sự 2015 số 91/2015/QH13 ban hành ngày 21/11/2015;",

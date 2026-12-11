@@ -65,7 +65,7 @@ public class Wave5Tests
                 Value = 10_000_000m,
                 ChannelTypeContract = "EMAIL",
                 ChannelTypeOTP = "EMAIL",
-                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "A", Email = "a@htc.vn" }]
+                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "A", Email = "a@vinacore.vn" }]
             });
             Assert.True(createRes.ok, createRes.msg);
             var id = createRes.data!.Id;
@@ -89,7 +89,7 @@ public class Wave5Tests
                 Value = 12_000_000m,
                 ChannelTypeContract = "EMAIL",
                 ChannelTypeOTP = "EMAIL",
-                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "A", Email = "a@htc.vn" }]
+                Parties = [new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "A", Email = "a@vinacore.vn" }]
             });
             Assert.True(updRes.ok, updRes.msg);
             var afterUpd = await cSvc.GetAsync(id);
@@ -221,7 +221,7 @@ public class Wave5Tests
                 NNTAddress = "12 Nguyễn Văn Linh, Đà Nẵng",
                 PresentBy = "Lê Văn C",
                 ContactName = "Trần D",
-                ContactEmail = "dn@htc.vn",
+                ContactEmail = "dn@vinacore.vn",
                 BizFieldCode = "IT",
                 BizSizeCode = "MEDIUM",
                 SignType = "REMOTE"
@@ -241,10 +241,10 @@ public class Wave5Tests
             // 3) Sys_User/Create, Update, Detail
             var userCreate = await userSvc.CreateAsync(new SysUserUpsertInput
             {
-                UserCode = "wave5user@htc.vn",
+                UserCode = "wave5user@vinacore.vn",
                 UserName = "Người dùng Wave 5",
                 Password = "Password@123",
-                EMail = "wave5user@htc.vn",
+                EMail = "wave5user@vinacore.vn",
                 MST = "0400889900",
                 UserType = "Manager",
                 ACId = "SSO-W5-01"

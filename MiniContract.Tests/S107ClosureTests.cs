@@ -75,7 +75,7 @@ public class S107ClosureTests
 
             var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
             using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
-            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@vinacore.vn", password = "Admin@123" });
             loginRes.EnsureSuccessStatusCode();
 
             // 1. Catalog
@@ -174,7 +174,7 @@ public class S107ClosureTests
 
             var handler = new HttpClientHandler { UseCookies = true, CookieContainer = new System.Net.CookieContainer() };
             using var client = new HttpClient(handler) { BaseAddress = new Uri(app.Urls.First()) };
-            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@htc.vn", password = "Admin@123" });
+            var loginRes = await client.PostAsJsonAsync("/api/v1/auth/login", new { userCode = "admin@vinacore.vn", password = "Admin@123" });
             loginRes.EnsureSuccessStatusCode();
 
             var ov = await client.GetAsync("/api/v1/network-provisioning/overview");

@@ -99,7 +99,7 @@ public class Wave4Tests
                 FlagSysGenAccessKey = true,
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "Nguyễn A", Email = "a@htc.vn", TaxCode = "0100112233" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "Nguyễn A", Email = "a@vinacore.vn", TaxCode = "0100112233" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, CustomerName = "Đối tác B", Name = "Trần B", Email = "b@partner.vn", TaxCode = "0300998877" }
                 ],
                 Files = [new() { ContractFileName = "PhuLucKemTheo.pdf", ContractFileDesc = "Bảng giá", FlagPublic = true }],
@@ -148,7 +148,7 @@ public class Wave4Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "A1", Email = "a1@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "A1", Email = "a1@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, CustomerName = "Partner Mới", Name = "B1", Email = "b1@p.vn" }
                 ],
                 Files = [new() { ContractFileName = "TaiLieuMoi.pdf", FlagPublic = false }],
@@ -212,7 +212,7 @@ public class Wave4Tests
                 ChannelTypeOTP = "EMAIL",
                 Parties =
                 [
-                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "Người tạo A", Email = "a@htc.vn" },
+                    new() { PartyCode = "PARTY_A", Role = PartyRole.PartyA, FlagOrgCreate = true, CustomerName = "HTC", Name = "Người tạo A", Email = "a@vinacore.vn" },
                     new() { PartyCode = "PARTY_B1", Role = PartyRole.PartyB, FlagOrgCreate = false, CustomerName = "Đối tác B", Name = "Đối tác B", Email = "b@p.vn" }
                 ],
                 Elements =
@@ -347,7 +347,7 @@ public class Wave4Tests
             var inUseType = await db.ContractTypes.FirstAsync(t => db.Contracts.Any(c => c.TypeId == t.Id));
             var delInUse = await ctSvc.DeleteAsync(inUseType.Id);
             Assert.False(delInUse.ok);
-            Assert.Contains("ErridnQContract.Mst_ContractType_Delete_ContractTypeUsed", delInUse.msg);
+            Assert.Contains("ErrVinaContract.Mst_ContractType_Delete_ContractTypeUsed", delInUse.msg);
 
             // Case dương: Xóa loại HĐ chưa dùng → thành công
             var delOk = await ctSvc.DeleteAsync(cr.data.Id);

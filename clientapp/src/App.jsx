@@ -282,7 +282,7 @@ function Shell() {
     if (consentModal) {
       setConsentMsg(null)
       setConsentName(operator?.authenticated ? (operator.userName || operator.userCode) : 'Nhân viên Pháp chế / Kinh doanh')
-      setConsentEmail(operator?.eMail || (operator?.userCode?.includes('@') ? operator.userCode : 'phapche@htc.vn'))
+      setConsentEmail(operator?.eMail || (operator?.userCode?.includes('@') ? operator.userCode : 'phapche@vinacore.vn'))
     }
   }, [consentModal, operator])
 

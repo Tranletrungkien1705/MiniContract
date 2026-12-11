@@ -1123,7 +1123,7 @@ public class ApiV1Controller(
     public async Task<IActionResult> ContractElements(int id)
     {
         var c = await svc.GetAsync(id);
-        if (c == null) return NotFound(new { error = "Không tìm thấy hợp đồng.", errorCode = "ErridQContract.Contract_Contract_Get" });
+        if (c == null) return NotFound(new { error = "Không tìm thấy hợp đồng.", errorCode = "ErrVinaContract.Contract_Contract_Get" });
         return Ok(new
         {
             contractId = c.Id,
@@ -1146,7 +1146,7 @@ public class ApiV1Controller(
     public async Task<IActionResult> SaveContractElements(int id, [FromBody] ContractElementsSaveReq req)
     {
         var (ok, msg, saved) = await svc.SaveContractElementsAsync(id, req.Elements ?? [], req.ReplaceAll);
-        if (!ok) return BadRequest(new { ok, error = msg, errorCode = "ErridQContract.Contract_Contract_Save" });
+        if (!ok) return BadRequest(new { ok, error = msg, errorCode = "ErrVinaContract.Contract_Contract_Save" });
         return Ok(new
         {
             ok,
@@ -1166,7 +1166,7 @@ public class ApiV1Controller(
     public async Task<IActionResult> SendHistPopup(int id, [FromQuery] string? bulletinType, [FromQuery] bool canSend = false)
     {
         var (contract, items) = await svc.GetSendHistPopupAsync(id, bulletinType, canSend);
-        if (contract == null) return NotFound(new { error = "Không tìm thấy hợp đồng.", errorCode = "ErridQContract.Contract_Contract_Get" });
+        if (contract == null) return NotFound(new { error = "Không tìm thấy hợp đồng.", errorCode = "ErrVinaContract.Contract_Contract_Get" });
         return Ok(new
         {
             contractId = contract.Id,
@@ -1195,7 +1195,7 @@ public class ApiV1Controller(
     public async Task<IActionResult> ESignMulti([FromBody] ESignMultiInput input)
     {
         if (input.ContractIds == null || input.ContractIds.Count == 0)
-            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để ký.", errorCode = "ErridQContract.Contract_Contract_Approved" });
+            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để ký.", errorCode = "ErrVinaContract.Contract_Contract_Approved" });
         return Ok(await svc.ApprovedSignAndSendMessageBatchAsync(input, isRemote: false));
     }
 
@@ -1203,7 +1203,7 @@ public class ApiV1Controller(
     public async Task<IActionResult> ESignMultiRemote([FromBody] ESignMultiInput input)
     {
         if (input.ContractIds == null || input.ContractIds.Count == 0)
-            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để ký từ xa.", errorCode = "ErridQContract.Contract_Contract_Approved" });
+            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để ký từ xa.", errorCode = "ErrVinaContract.Contract_Contract_Approved" });
         return Ok(await svc.ApprovedSignAndSendMessageBatchAsync(input, isRemote: true));
     }
 
@@ -1223,7 +1223,7 @@ public class ApiV1Controller(
     {
         var vm = await svc.ChangeContractTypeDefaultsAsync(typeId, contractType);
         return vm == null
-            ? NotFound(new { error = "Không tìm thấy loại hợp đồng.", errorCode = "ErridnQContract.Mst_ContractType_CheckDB_OrganNotFound" })
+            ? NotFound(new { error = "Không tìm thấy loại hợp đồng.", errorCode = "ErrVinaContract.Mst_ContractType_CheckDB_OrganNotFound" })
             : Ok(vm);
     }
 
@@ -1320,7 +1320,7 @@ public class ApiV1Controller(
     public async Task<IActionResult> SendMulti([FromBody] SendMultiApiReq req)
     {
         if (req.ContractIds == null || req.ContractIds.Count == 0)
-            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để gửi.", errorCode = "ErridQContract.Contract_Contract_SendContractToParty" });
+            return BadRequest(new { ok = false, error = "Chưa chọn hợp đồng để gửi.", errorCode = "ErrVinaContract.Contract_Contract_SendContractToParty" });
         var res = await svc.SendMultiContractsAsync(req.ContractIds, req.SendType ?? "NOTRECIEVEDONLY", req.Send2OrgCreate);
         return Ok(res);
     }

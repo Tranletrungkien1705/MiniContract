@@ -54,7 +54,7 @@ public static class TurboBWave3Seeder
             var setting = new NotificationSettingRecord
             {
                 UserId = 1001,
-                UserCode = "admin@htc.vn",
+                UserCode = "admin@vinacore.vn",
                 NetworkId = "NET01",
                 Sound = true,
                 Popup = true,
@@ -64,7 +64,7 @@ public static class TurboBWave3Seeder
                 [
                     new NotificationSettingItemRecord
                     {
-                        UserCode = "admin@htc.vn",
+                        UserCode = "admin@vinacore.vn",
                         SolutionCode = "QCONTRACT",
                         SolutionName = "Quản lý hợp đồng điện tử",
                         TypeCode = "CONTRACT",
@@ -75,7 +75,7 @@ public static class TurboBWave3Seeder
                     },
                     new NotificationSettingItemRecord
                     {
-                        UserCode = "admin@htc.vn",
+                        UserCode = "admin@vinacore.vn",
                         SolutionCode = "ESIGN",
                         SolutionName = "Ký số & Xác thực OTP",
                         TypeCode = "SIGN",
@@ -86,7 +86,7 @@ public static class TurboBWave3Seeder
                     },
                     new NotificationSettingItemRecord
                     {
-                        UserCode = "admin@htc.vn",
+                        UserCode = "admin@vinacore.vn",
                         SolutionCode = "System",
                         SolutionName = "Cảnh báo hệ thống & License",
                         TypeCode = "SYSTEM",
@@ -143,7 +143,7 @@ public static class TurboBWave3Seeder
                     TotalValRemain = 0m,
                     OrdStatus = "APPROVE",
                     OrderDate = now.AddDays(-5),
-                    ApprovedBy = "admin@htc.vn",
+                    ApprovedBy = "admin@vinacore.vn",
                     ApprovedDTimeUTC = now.AddDays(-4),
                     Remark = "Đã thanh toán 100%",
                     CreateBy = "seed",
@@ -166,7 +166,7 @@ public static class TurboBWave3Seeder
                     TotalValRemain = 22_000_000m,
                     OrdStatus = "DELIVERY",
                     OrderDate = now.AddDays(-7),
-                    ApprovedBy = "admin@htc.vn",
+                    ApprovedBy = "admin@vinacore.vn",
                     ApprovedDTimeUTC = now.AddDays(-6),
                     Remark = "Đang bàn giao mã kích hoạt",
                     CreateBy = "seed",
@@ -260,11 +260,11 @@ public static class TurboBWave3Seeder
         }
 
         // 6. Đồng bộ ManageNotifies với SysUsers để bộ lọc MST của Map_UserInNotifyType khớp dữ liệu thật
-        if (!await db.ManageNotifies.AnyAsync(x => x.UserCode == "admin@htc.vn"))
+        if (!await db.ManageNotifies.AnyAsync(x => x.UserCode == "admin@vinacore.vn"))
         {
             db.ManageNotifies.Add(new ManageNotify
             {
-                UserCode = "admin@htc.vn",
+                UserCode = "admin@vinacore.vn",
                 UserName = "Quản trị hệ thống HTC",
                 LogLUDTimeUTC = now,
                 LogLUBy = "seed"

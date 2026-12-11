@@ -32,7 +32,7 @@ public class TurboBWave1Tests
         {
             var initial = await svc.GetChannelBundleAsync();
             Assert.Equal("EMAIL", initial.Channel.ChannelTypeContract);
-            Assert.Equal("noreply@qcontract.vn", initial.Email.MailFrom);
+            Assert.Equal("noreply@vinacore.vn", initial.Email.MailFrom);
             Assert.Equal("QCONTRACT", initial.Sms.SMSBrandName);
             Assert.True(initial.Zalo.FlagIsConnect);
 
@@ -44,7 +44,7 @@ public class TurboBWave1Tests
             }, partial: true, validateSelectedForms: true);
             Assert.True(okPartial, msgPartial);
             Assert.Equal("SMS", afterPartial.Channel.ChannelTypeOTP);
-            Assert.Equal("noreply@qcontract.vn", afterPartial.Email.MailFrom);
+            Assert.Equal("noreply@vinacore.vn", afterPartial.Email.MailFrom);
             Assert.Equal("SUB-EMAIL-HD", afterPartial.Email.SubFormCodeEmailContract);
             Assert.Equal("QCONTRACT", afterPartial.Sms.SMSBrandName);
 
