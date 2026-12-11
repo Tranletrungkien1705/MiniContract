@@ -60,7 +60,7 @@ if (string.IsNullOrWhiteSpace(ssoAuthority))
         throw new InvalidOperationException("SSO_AUTHORITY is required in Production (no default MiniSSO host).");
     ssoAuthority = "http://localhost:5099";
 }
-var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? "service-secret-demo";
+var ssoClientSecret = Environment.GetEnvironmentVariable("SSO_CLIENT_SECRET") ?? string.Empty;
 builder.Services.AddMiniContractAuthentication(ssoAuthority);
 builder.Services.AddAuthorization();
 builder.Services.AddFleetObs();
