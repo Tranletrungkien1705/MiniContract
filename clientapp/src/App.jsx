@@ -12,12 +12,14 @@ import { REPORTS_CATALOG } from './data/reportsCatalog'
 import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { Flash, Modal } from './components/UiKit'
 import {
+  VinaAppSwitcherButton,
   VinaConsentCheckbox,
-  VinaAppRail,
   VinaCopilotDrawer,
-  VinaPageExportProvider,
   VinaI18nProvider,
   VinaLanguageSwitcher,
+  VinaNotifBell,
+  VinaPageExportProvider,
+  VinaRowDetailHost,
   submitVinaConsent,
   useVinaPageExportContext,
 } from './vinacore-ui/index.js'
@@ -152,7 +154,7 @@ function resolveCanonicalTabKey(pathname, search, tiers) {
 }
 
 /**
- * Khung giao diện Doanh nghiệp 2 cấp (Top Navbar 56px + Left Sub-Sidebar 236px + Workspace).
+ * Khung giao diện Doanh nghiệp 1-Sidebar + Topbar Hub chuẩn VinaCore UI/UX Pro Max.
  * @returns {JSX.Element}
  */
 function Shell() {
@@ -409,49 +411,50 @@ function Shell() {
   }
 
   return (
-    <div style={{ display: 'flex', width: '100%', minHeight: '100vh' }}>
-    <VinaAppRail activeKey="CONTRACT" />
-    <div className="mc-shell" style={{ flex: 1, minWidth: 0 }}>
-      <header className="mc-topbar">
-        <button
-          type="button"
-          className="mc-desktop-toggle"
-          onClick={() => setSidebarCollapsed(v => !v)}
-          title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-          aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-        >
-          {sidebarCollapsed ? '☰' : '⇄'}
-        </button>
-        <button
-          type="button"
-          className="vc-hamburger-btn"
-          onClick={() => setMobileNavOpen(v => !v)}
-          aria-label="Mở menu điều hướng"
-        >
-          ☰
-        </button>
-        <NavLink to="/" className="mc-brand" onClick={() => { setActiveTabKey('overview'); setMobileNavOpen(false) }}>
-          <div className="mc-brand-mark">HD</div>
-          <div>
-            <div className="mc-brand-name">Hợp đồng Điện tử</div>
-            <div className="mc-brand-sub">Hệ thống quản lý</div>
+    <div className="mc-shell">
+      <VinaRowDetailHost />
+      <header className="mc-topbar vc-topbar">
+        <div className="mc-topbar-left vc-topbar-left">
+          <button
+            type="button"
+            className="vc-hamburger-btn"
+            onClick={() => setMobileNavOpen(v => !v)}
+            aria-label="Mở menu điều hướng"
+            aria-expanded={mobileNavOpen}
+          >
+            <Icon name="menu" size={18} />
+          </button>
+          <button
+            type="button"
+            className="mc-desktop-toggle vc-tb-btn vc-tb-icon"
+            onClick={() => setSidebarCollapsed(v => !v)}
+            title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+            aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
+          >
+            <Icon name={sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'} size={18} />
+          </button>
+          <VinaAppSwitcherButton />
+          <NavLink to="/" className="mc-brand" onClick={() => { setActiveTabKey('overview'); setMobileNavOpen(false) }}>
+            <div className="mc-brand-mark">HD</div>
+            <div style={{ minWidth: 0 }}>
+              <div className="mc-brand-name">Hợp đồng Điện tử</div>
+              <div className="mc-brand-sub">Hệ thống quản lý</div>
+            </div>
+          </NavLink>
+          <div className="mc-top-context" aria-label="Ngữ cảnh màn hình hiện tại">
+            <span className="mc-top-crumb-group">{activeBreadcrumb.group.replace(/^Tầng \d+ · /, '')}</span>
+            <span className="mc-top-crumb-page">{activeBreadcrumb.page}</span>
           </div>
-        </NavLink>
-
-        <div className="mc-top-context" aria-label="Ngữ cảnh màn hình hiện tại">
-          <span className="mc-top-crumb-group">{activeBreadcrumb.group.replace(/^Tầng \d+ · /, '')}</span>
-          <span className="mc-top-crumb-page">{activeBreadcrumb.page}</span>
         </div>
 
-        <div className="mc-top-right">
-          <VinaLanguageSwitcher />
-          <button type="button" className="mc-top-btn" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
+        <div className="mc-top-right vc-topbar-actions">
+          <button type="button" className="mc-top-btn mc-hide-md" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
             <Icon name="search" size={14} />
             <span>Tìm nhanh</span>
             <span className="mc-kbd">Ctrl+K</span>
           </button>
           <a
-            className="mc-top-btn"
+            className="mc-top-btn mc-hide-lg"
             href={`${ssoAuthority}/customer`}
             target="_blank"
             rel="noreferrer"
@@ -460,17 +463,20 @@ function Shell() {
             <Icon name="qr" size={14} />
             <span>Cổng khách hàng</span>
           </a>
+          <VinaNotifBell />
+          <VinaLanguageSwitcher />
           <button
             type="button"
-            className="mc-top-btn"
+            className="mc-top-btn mc-user-btn"
             onClick={() => setSessionModal(true)}
             title="Thông tin phiên đăng nhập"
           >
             <Icon name="users" size={14} />
-            <span>{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
+            <span className="mc-user-label">{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
           </button>
-          <button type="button" className="mc-top-btn" onClick={doSignOut} title="Đăng xuất">
-            Đăng xuất
+          <button type="button" className="mc-top-btn mc-logout-btn" onClick={doSignOut} title="Đăng xuất">
+            <Icon name="logOut" size={15} />
+            <span className="mc-logout-label">Đăng xuất</span>
           </button>
         </div>
       </header>
@@ -487,15 +493,15 @@ function Shell() {
           <div className="mc-sidebar-head">
             <span className="mc-sidebar-title">Quy trình 4 Tầng · HĐĐT</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button
-                type="button"
-                className="vc-sidebar-close"
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Đóng menu"
-                style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid var(--border)' }}
-              >
-                ✕
-              </button>
+                <button
+                  type="button"
+                  className="vc-sidebar-close"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Đóng menu"
+                  style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid var(--border)' }}
+                >
+                  <Icon name="x" size={16} />
+                </button>
             </div>
           </div>
 
@@ -526,7 +532,9 @@ function Shell() {
                   >
                     <span className="mc-tier-no">{tier.tierNo}</span>
                     <span className="mc-tier-name" style={{ flex: 1 }}>{tier.title.replace(/^Tầng \d+ · /, '')}</span>
-                    <span className="mc-chevron" aria-hidden="true">{isTierOpen ? '▾' : '▸'}</span>
+                    <span className="mc-chevron" aria-hidden="true">
+                      <Icon name={isTierOpen ? 'chevronDown' : 'chevronRight'} size={15} />
+                    </span>
                   </button>
                   {isTierOpen && visible.map(it => {
                     const active = isLinkMatched(it.to, loc)
@@ -554,7 +562,9 @@ function Shell() {
                         aria-expanded={showMaster}
                       >
                         <span>Danh mục Master ({CATALOG_REGISTRY.length})</span>
-                        <span>{showMaster ? '▾' : '▸'}</span>
+                        <span className="mc-chevron" aria-hidden="true">
+                          <Icon name={showMaster ? 'chevronDown' : 'chevronRight'} size={15} />
+                        </span>
                       </button>
                       {showMaster && mVis.map(it => (
                         <NavLink
@@ -707,7 +717,6 @@ function Shell() {
           'Tạo hợp đồng dịch vụ nháp trị giá 50.000.000 đ'
         ]}
       />
-    </div>
     </div>
   )
 }
