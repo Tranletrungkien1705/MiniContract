@@ -193,7 +193,7 @@ function Shell() {
   const [consentMsg, setConsentMsg] = useState(null)
 
   const startSsoLogin = () => {
-    window.location.assign(`${ssoSession?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+    window.location.assign(`${ssoSession?.ssoLoginUrl || '/api/auth/sso/login'}?returnTo=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`)
   }
   const ssoAuthority = (ssoSession?.authority || getSsoAuthority() || '').replace(/\/$/, '')
 
@@ -259,8 +259,36 @@ function Shell() {
     if (loc.pathname.startsWith('/catalog/')) setMasterOpen(true)
   }, [loc.pathname, loc.search, tiers])
 
+  const ssoRetrying = Boolean(
+    ssoError &&
+      (() => {
+        try {
+          return sessionStorage.getItem('vc_sso_retried') !== '1'
+        } catch {
+          return false
+        }
+      })()
+  )
+
   useEffect(() => {
-    if (ssoSession.checked && !ssoSession.authenticated && !ssoError) startSsoLogin()
+    if (ssoSession.authenticated) {
+      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      return
+    }
+    if (!ssoSession.checked) return
+    if (!ssoError) {
+      startSsoLogin()
+      return
+    }
+    try {
+      if (sessionStorage.getItem('vc_sso_retried') !== '1') {
+        const t = setTimeout(() => {
+          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          startSsoLogin()
+        }, 1200)
+        return () => clearTimeout(t)
+      }
+    } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ssoSession.checked, ssoSession.authenticated, ssoError])
 
@@ -387,7 +415,7 @@ function Shell() {
     }
   }
 
-  if (!ssoSession.checked || (!ssoSession.authenticated && !ssoError)) {
+  if (!ssoSession.checked || (!ssoSession.authenticated && (!ssoError || ssoRetrying))) {
     return (
       <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 24, textAlign: 'center' }}>
         <div style={{ fontSize: 15, fontWeight: 600 }}>Đang đồng bộ phiên đăng nhập tập trung MiniSSO...</div>
@@ -403,8 +431,7 @@ function Shell() {
           <div className="muted" style={{ marginBottom: 6 }}>Đăng nhập MiniSSO không hoàn tất: {ssoError}</div>
           <div className="muted" style={{ marginBottom: 16 }}>Vui lòng đăng nhập tập trung để tiếp tục.</div>
           <div className="row" style={{ justifyContent: 'center' }}>
-            <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập tập trung qua MiniSSO</button>
-            <a className="btn ghost" href={`${ssoAuthority}/register`} target="_blank" rel="noreferrer">Đăng ký tài khoản mới</a>
+            <button type="button" className="btn" onClick={startSsoLogin}>Đăng nhập qua MiniSSO</button>
           </div>
         </div>
       </div>
