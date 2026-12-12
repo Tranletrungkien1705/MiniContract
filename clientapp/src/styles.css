@@ -390,11 +390,19 @@ tbody tr.clickable { cursor: pointer; }
   .mc-topbar .vc-tb-icon { width: 36px; padding: 0; }
   .mc-subbar { padding: 10px 12px; gap: 8px; }
   .mc-subbar .row { width: 100%; flex-wrap: wrap; }
-  .content-body, .content { padding: 12px 12px 76px; }
-  .card { padding: 14px 12px; }
+  .content-body, .content { padding: 12px 12px 76px; min-width: 0; max-width: 100%; }
+  .card { padding: 14px 12px; min-width: 0; max-width: 100%; }
+  .section-h { flex-wrap: wrap; gap: 8px; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .form-grid, .dl { grid-template-columns: 1fr; }
-  input, select, textarea { font-size: 16px; }
+  .form-grid, .dl { grid-template-columns: minmax(0, 1fr); }
+  .dl-item { min-width: 0; max-width: 100%; }
+  .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tabs { flex-wrap: wrap; gap: 6px; }
+  .stepper { flex-wrap: wrap; gap: 8px 12px; overflow-x: visible; padding: 10px 12px; }
+  .step-node { flex: 1 1 130px; min-width: 0; }
+  .step-label { white-space: normal; line-height: 1.25; font-size: 11.5px; }
+  .step-line { display: none; }
+  input, select, textarea { font-size: 16px; min-width: 0; max-width: 100%; }
   .modal-bg { padding: 10px; }
   .modal, .modal.wide, .modal.xl { width: calc(100vw - 20px); max-width: calc(100vw - 20px); max-height: 90dvh; }
   .drawer, .drawer.wide { width: 100vw; }
@@ -402,7 +410,7 @@ tbody tr.clickable { cursor: pointer; }
 
 @media (max-width: 480px) {
   .mc-brand-name { display: none; }
-  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media print {
@@ -421,10 +429,11 @@ tbody tr.clickable { cursor: pointer; }
 .mc-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .mc-link-code { color: var(--brand); font-weight: 700; text-decoration: none; }
 .mc-link-code:hover { text-decoration: underline; }
+.mc-contract-split > *, .mc-two-col > * { min-width: 0; max-width: 100%; }
 @media (max-width: 1120px) {
-  .mc-contract-split { grid-template-columns: 1fr; }
+  .mc-contract-split { grid-template-columns: minmax(0, 1fr); }
   .mc-contract-sticky { position: static; }
 }
 @media (max-width: 860px) {
-  .mc-two-col { grid-template-columns: 1fr; }
+  .mc-two-col { grid-template-columns: minmax(0, 1fr); }
 }
