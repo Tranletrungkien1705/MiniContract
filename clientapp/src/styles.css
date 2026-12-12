@@ -414,3 +414,17 @@ tbody tr.clickable { cursor: pointer; }
 }
 
 .mc-tier-head, .mc-master-toggle { min-height: 38px; }
+
+/* Full-Page Contract Workspace (Wave 2 Tier-A) */
+.mc-contract-split { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(340px, 0.98fr); gap: 18px; align-items: start; }
+.mc-contract-sticky { position: sticky; top: 70px; }
+.mc-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.mc-link-code { color: var(--brand); font-weight: 700; text-decoration: none; }
+.mc-link-code:hover { text-decoration: underline; }
+@media (max-width: 1120px) {
+  .mc-contract-split { grid-template-columns: 1fr; }
+  .mc-contract-sticky { position: static; }
+}
+@media (max-width: 860px) {
+  .mc-two-col { grid-template-columns: 1fr; }
+}

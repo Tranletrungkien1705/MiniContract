@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { NavLink, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../api'
 import { Icon } from '../components/EnterprisePrimitives'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, StatusBadge } from '../components/UiKit'
@@ -10,6 +10,7 @@ const CATEGORIES = ['PAYMENT', 'CONFIDENTIALITY', 'SLA', 'FORCE_MAJEURE', 'DISPU
 
 export default function ContractGovernancePage() {
   const [sp] = useSearchParams()
+  const nav = useNavigate()
   const initTab = sp.get('tab') || 'workflow'
   const [tab, setTab] = useState(['workflow', 'renewals', 'bulk', 'clauses'].includes(initTab) ? initTab : 'workflow')
   const [msg, setMsg] = useState(null)
@@ -318,8 +319,8 @@ export default function ContractGovernancePage() {
               <button type="button" className="btn gray sm" onClick={() => { const f = { workflowStage: '', signingMode: '', q: '' }; setWfFilters(f); setWfPage(0); loadWorkflows(f) }}>Làm mới</button>
             </div>
 
-            <div className="table-wrap">
-              <table>
+            <div className="table-wrap" data-no-row-detail="true">
+              <table data-no-row-detail="true">
                 <thead>
                   <tr>
                     <th>Mã HĐ</th>
@@ -333,13 +334,19 @@ export default function ContractGovernancePage() {
                 </thead>
                 <tbody>
                   {pagedWf.map(c => (
-                    <tr key={c.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => openWorkflowDetail(c)}>
+                    <tr key={c.id} className="clickable" title="Nhấp đúp để mở không gian chi tiết hợp đồng" onDoubleClick={() => nav(`/contracts/${c.id}`)}>
                       <td className="mono">
-                        <b>{c.code}</b>
+                        <Link to={`/contracts/${c.id}`} className="mc-link-code" onClick={e => e.stopPropagation()}>
+                          {c.code}
+                        </Link>
                         {c.amendmentNo > 0 && <div className="muted">Phụ lục #{c.amendmentNo}</div>}
                       </td>
                       <td>
-                        <div><b>{c.title}</b></div>
+                        <div>
+                          <Link to={`/contracts/${c.id}`} style={{ color: 'var(--text)', textDecoration: 'none', fontWeight: 700 }} onClick={e => e.stopPropagation()}>
+                            {c.title}
+                          </Link>
+                        </div>
                         <div className="muted" style={{ fontSize: 11.5 }}>
                           {c.legalReviewedBy ? `Pháp chế duyệt: ${c.legalReviewedBy}` : c.typeName}
                         </div>
@@ -358,6 +365,9 @@ export default function ContractGovernancePage() {
                       <td className="right tnum">{fmtMoney(c.value, c.currencyCode)}</td>
                       <td onClick={e => e.stopPropagation()}>
                         <div className="row">
+                          <button type="button" className="btn ghost xs" onClick={() => nav(`/contracts/${c.id}`)}>
+                            Xem chi tiết
+                          </button>
                           {c.workflowStage === 'Draft' && (
                             <button type="button" className="btn sm" onClick={() => doTransition(c, 'LegalReview', c.signingMode)}>
                               Trình Pháp chế
@@ -380,14 +390,7 @@ export default function ContractGovernancePage() {
                               </button>
                             ))}
                           {c.workflowStage !== 'Terminated' && c.workflowStage !== 'Expired' && (
-                            <button type="button" className="btn ghost xs" onClick={() => setAmendModal({
-                              contractId: c.id,
-                              code: c.code,
-                              title: `Phụ lục sửa đổi — ${c.title}`,
-                              bodyAppend: 'Điều chỉnh đơn giá và thời hạn cung cấp dịch vụ theo thỏa thuận.',
-                              newValue: c.value,
-                              reason: 'Cập nhật phạm vi nghiệm thu',
-                            })}>+ Phụ lục</button>
+                            <button type="button" className="btn ghost xs" onClick={() => nav(`/contracts/${c.id}?tab=annexes`)}>+ Phụ lục</button>
                           )}
                         </div>
                       </td>
@@ -416,8 +419,8 @@ export default function ContractGovernancePage() {
               <button type="button" className="btn sm" onClick={() => loadRenewals(horizonDays)}>Làm mới cảnh báo</button>
             </div>
 
-            <div className="table-wrap">
-              <table>
+            <div className="table-wrap" data-no-row-detail="true">
+              <table data-no-row-detail="true">
                 <thead>
                   <tr>
                     <th>Mã HĐ</th>
@@ -432,10 +435,16 @@ export default function ContractGovernancePage() {
                 </thead>
                 <tbody>
                   {pagedRen.map(a => (
-                    <tr key={a.contractId} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow({ title: `Hợp đồng sắp hết hạn — ${a.code}`, row: a })}>
-                      <td className="mono">{a.code}</td>
+                    <tr key={a.contractId} className="clickable" title="Nhấp đúp để mở không gian chi tiết hợp đồng" onDoubleClick={() => nav(`/contracts/${a.contractId}`)}>
+                      <td className="mono">
+                        <Link to={`/contracts/${a.contractId}`} className="mc-link-code" onClick={e => e.stopPropagation()}>
+                          {a.code}
+                        </Link>
+                      </td>
                       <td>
-                        <b>{a.title}</b>
+                        <Link to={`/contracts/${a.contractId}`} style={{ color: 'var(--text)', textDecoration: 'none', fontWeight: 700 }} onClick={e => e.stopPropagation()}>
+                          {a.title}
+                        </Link>
                         <div className="muted" style={{ fontSize: 11.5 }}>{(a.partyNames || []).join(' · ')}</div>
                       </td>
                       <td><StatusBadge value={a.workflowStage} /></td>
@@ -444,14 +453,10 @@ export default function ContractGovernancePage() {
                       <td><StatusBadge value={a.bucket} /></td>
                       <td className="right tnum">{fmtMoney(a.value, a.currencyCode)}</td>
                       <td onClick={e => e.stopPropagation()}>
-                        <button type="button" className="btn success xs" onClick={() => setRenewModal({
-                          contractId: a.contractId,
-                          code: a.code,
-                          start: new Date().toISOString().slice(0, 10),
-                          end: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
-                          newValue: a.value,
-                          note: `Gia hạn tự động 12 tháng từ HĐ ${a.code}`,
-                        })}>Gia hạn (+1 năm)</button>
+                        <div className="row" style={{ gap: 4 }}>
+                          <button type="button" className="btn ghost xs" onClick={() => nav(`/contracts/${a.contractId}`)}>Xem chi tiết</button>
+                          <button type="button" className="btn success xs" onClick={() => nav(`/contracts/${a.contractId}?tab=annexes`)}>Gia hạn (+1 năm)</button>
+                        </div>
                       </td>
                     </tr>
                   ))}

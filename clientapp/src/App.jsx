@@ -26,6 +26,7 @@ import {
 } from './vinacore-ui/index.js'
 import DashboardPage from './pages/DashboardPage'
 import ContractsPage from './pages/ContractsPage'
+import ContractDetailPage from './pages/ContractDetailPage'
 import CreateMultiPage from './pages/CreateMultiPage'
 import SignMultiPage from './pages/SignMultiPage'
 import ContractPartiesPage from './pages/ContractPartiesPage'
@@ -333,6 +334,12 @@ function Shell() {
   }, [tiers])
 
   const activeBreadcrumb = useMemo(() => {
+    if (loc.pathname === '/contracts/new') {
+      return { group: 'Tầng 1 · Soạn thảo & Mẫu Hợp đồng', page: 'Lập Hợp đồng Điện tử mới' }
+    }
+    if (/^\/contracts\/\d+/.test(loc.pathname)) {
+      return { group: 'Tầng 1 · Soạn thảo & Mẫu Hợp đồng', page: 'Không gian Hợp đồng Điện tử' }
+    }
     for (const tier of tiers) {
       for (const it of tier.items) {
         if (isLinkMatched(it.to, loc)) return { group: tier.title, page: it.label }
@@ -651,7 +658,7 @@ function Shell() {
                   <span>{exportBusy ? 'Đang tải...' : 'In / Tải PDF'}</span>
                 </button>
               )}
-              <NavLink to="/contracts?new=1" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
+              <NavLink to="/contracts/new" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
               <NavLink to="/contracts/sign-multi" className="btn sm">
                 <Icon name="signature" size={14} />
                 <span>Ký nhiều HĐ</span>
@@ -766,9 +773,11 @@ export default function App() {
         <Route element={<Shell />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/contracts" element={<ContractsPage />} />
-          <Route path="/governance" element={<ContractGovernancePage />} />
+          <Route path="/contracts/new" element={<ContractDetailPage mode="create" />} />
           <Route path="/contracts/create-multi" element={<CreateMultiPage />} />
           <Route path="/contracts/sign-multi" element={<SignMultiPage />} />
+          <Route path="/contracts/:id" element={<ContractDetailPage />} />
+          <Route path="/governance" element={<ContractGovernancePage />} />
           <Route path="/contract-parties" element={<ContractPartiesPage />} />
           <Route path="/temp-contracts" element={<TempContractsPage />} />
           <Route path="/service-templates" element={<ContractTemplatesLibraryPage />} />

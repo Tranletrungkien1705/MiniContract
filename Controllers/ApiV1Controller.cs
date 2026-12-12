@@ -1519,6 +1519,8 @@ public class ApiV1Controller(
         c.ContractFinishReasonFilePath, c.ContractFinishReasonFilePathVersion, c.FinishFileDesc,
         c.NNTFullName, c.ContactName, c.UserNameCreate, c.PositionCreate, c.PhoneNoCreate, c.EMailCreate,
         c.SignType, c.SolutionCodeSignature, c.BatchGuid, c.ContractNoGenMode, c.TypefixCode, c.TypefixInput, c.SeqNumberLength,
+        c.WorkflowStage, c.SigningMode, c.LegalReviewedBy, c.LegalReviewedAt, c.LegalReviewNote,
+        c.AmendedFromContractId, c.AmendmentNo, c.TerminationReason,
         parties = c.Parties.OrderBy(p => p.SignOrder).Select(p => new
         {
             p.Id, p.PartyCode, p.CustomerCodeSys, p.CustomerCode, p.CustomerName,

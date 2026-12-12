@@ -221,7 +221,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="row">
-            <button type="button" className="btn sm" onClick={() => nav('/contracts?new=1')}>+ Lập Hợp đồng mới</button>
+            <button type="button" className="btn sm" onClick={() => nav('/contracts/new')}>+ Lập Hợp đồng mới</button>
             <button type="button" className="btn ghost sm" onClick={() => nav('/governance')}>
               Quy trình &amp; Gia hạn ({(renewalDash?.within30DaysCount || 0) + (renewalDash?.expiredCount || 0)})
             </button>
@@ -294,14 +294,14 @@ export default function DashboardPage() {
             </div>
             <button type="button" className="btn ghost sm" onClick={() => nav('/contracts/sign-multi')}>Ký hàng loạt →</button>
           </div>
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap" data-no-row-detail="true">
+            <table data-no-row-detail="true">
               <thead>
                 <tr><th>Mã HĐ</th><th>Tiêu đề hợp đồng</th><th>Phương thức</th><th className="right">Đã ký</th><th>Trạng thái</th><th>PDF</th></tr>
               </thead>
               <tbody>
                 {pendingInbox.map(item => (
-                  <tr key={item.contractId} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => nav(`/contracts?open=${item.contractId}`)}>
+                  <tr key={item.contractId} className="clickable" title="Nhấp đúp để mở không gian chi tiết hợp đồng" onDoubleClick={() => nav(`/contracts/${item.contractId}`)}>
                     <td className="mono">{item.code}</td>
                     <td><b>{item.title}</b><div className="muted" style={{ fontSize: 11 }}>{item.contractNo || 'Chưa cấp số'} · {fmtMoney(item.value, item.currencyCode)}</div></td>
                     <td><span className="pill">{item.signType}</span></td>
@@ -361,14 +361,14 @@ export default function DashboardPage() {
           <h2 className="card-title">Hợp đồng gần đây</h2>
           <button type="button" className="btn ghost sm" onClick={() => nav('/contracts')}>Xem tất cả →</button>
         </div>
-        <div className="table-wrap">
-          <table>
+        <div className="table-wrap" data-no-row-detail="true">
+          <table data-no-row-detail="true">
             <thead>
               <tr><th>Mã HĐ</th><th>Số HĐ</th><th>Tiêu đề</th><th>Loại</th><th className="right">Giá trị</th><th className="right">Đã ký</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thao tác</th></tr>
             </thead>
             <tbody>
               {recent.map(c => (
-                <tr key={c.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => nav(`/contracts?open=${c.id}`)}>
+                <tr key={c.id} className="clickable" title="Nhấp đúp để mở không gian chi tiết hợp đồng" onDoubleClick={() => nav(`/contracts/${c.id}`)}>
                   <td className="mono">{c.code}</td>
                   <td className="mono">{c.contractNo || '—'}</td>
                   <td><b>{c.title}</b></td>

@@ -222,6 +222,7 @@ export const api = {
   modalData: (id) => reqData(`/contracts/${id}/modal-data`),
   saveUsers: (id, users) => reqData(`/contracts/${id}/users`, { method: 'PUT', body: users }),
   saveChecker: (id, b) => reqData(`/contracts/${id}/checkers`, { method: 'POST', body: b }),
+  acceptChecker: (id, cid, remark = '') => reqData(`/contracts/${id}/checkers/${cid}/accept`, { method: 'POST', body: { remark } }),
   deleteChecker: (id, cid) => reqData(`/contracts/${id}/checkers/${cid}`, { method: 'DELETE' }),
   updateAttribute: (id, b) => reqData(`/contracts/${id}/attributes`, { method: 'PUT', body: b }),
   sendHistPopup: (id, p = {}) => reqData(`/contracts/${id}/send-hist-popup` + buildQs(p)),
