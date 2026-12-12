@@ -1,6 +1,6 @@
 /**
- * App.jsx — Khung ứng dụng QContract eSign Pro (Single Clean Left Sidebar + Mobile Drawer + Top Context Bar).
- * - Một menu điều hướng trái thống nhất 4 tầng quy trình & Danh mục Master (không lặp menu ngang trên Topbar).
+ * App.jsx — Khung ứng dụng QContract eSign Pro (SkyCS Horizontal Priority+ Topbar + Full-Width 100%).
+ * - Điều hướng ngang VinaSkyTopbar 5 nhóm nghiệp vụ & Danh mục Master.
  * - Nút Xuất Excel (.xlsx) & In / Tải PDF động theo từng màn hình qua VinaPageExportContext.
  * - Tích hợp Đăng nhập tập trung MiniSSO (OAuth2/OIDC); NĐ 13/2023 tách riêng khỏi màn hình Đăng nhập.
  */
@@ -13,7 +13,6 @@ import { CommandPalette, Icon } from './components/EnterprisePrimitives'
 import { PdfPreviewHost } from './components/PdfPreviewModal'
 import { Flash, Modal } from './components/UiKit'
 import {
-  VinaAppSwitcherButton,
   VinaConsentCheckbox,
   VinaCopilotDrawer,
   VinaI18nProvider,
@@ -24,6 +23,7 @@ import {
   submitVinaConsent,
   useVinaPageExportContext,
 } from './vinacore-ui/index.js'
+import { VinaSkyTopbar } from './vinacore-ui/components/VinaSkyTopbar.jsx'
 import DashboardPage from './pages/DashboardPage'
 import ContractsPage from './pages/ContractsPage'
 import ContractDetailPage from './pages/ContractDetailPage'
@@ -156,7 +156,7 @@ function resolveCanonicalTabKey(pathname, search, tiers) {
 }
 
 /**
- * Khung giao diện Doanh nghiệp 1-Sidebar + Topbar Hub chuẩn VinaCore UI/UX Pro Max.
+ * Khung giao diện Doanh nghiệp ngang SkyCS Priority+ (VinaSkyTopbar) + Full-Width 100%.
  * @returns {JSX.Element}
  */
 function Shell() {
@@ -166,11 +166,6 @@ function Shell() {
   const { exportConfig } = useVinaPageExportContext()
 
   const [activeTabKey, setActiveTabKey] = useState(() => resolveCanonicalTabKey(loc.pathname, loc.search, tiers))
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [navQuery, setNavQuery] = useState('')
-  const [openGroups, setOpenGroups] = useState({}) // mặc định đóng tất cả nhóm
-  const [masterOpen, setMasterOpen] = useState(() => loc.pathname.startsWith('/catalog/'))
   const [cmdOpen, setCmdOpen] = useState(false)
   const [operator, setOperator] = useState(() => {
     try {
@@ -253,11 +248,9 @@ function Shell() {
   }, [])
 
   useEffect(() => {
-    setMobileNavOpen(false)
     setExportErr(null)
     const key = resolveCanonicalTabKey(loc.pathname, loc.search, tiers)
     setActiveTabKey(key)
-    if (loc.pathname.startsWith('/catalog/')) setMasterOpen(true)
   }, [loc.pathname, loc.search, tiers])
 
   const ssoRetrying = Boolean(
@@ -300,7 +293,6 @@ function Shell() {
         setCmdOpen(v => !v)
       } else if (e.key === 'Escape') {
         setCmdOpen(false)
-        setMobileNavOpen(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -333,6 +325,56 @@ function Shell() {
     return list
   }, [tiers])
 
+  const skyGroups = useMemo(() => {
+    const mapItems = (items, prefix) =>
+      items.map(it => ({
+        id: `${prefix}-${it.to}`,
+        label: it.label,
+        to: it.to,
+        end: it.end,
+        badge: it.count,
+        active: isLinkMatched(it.to, loc),
+      }))
+    return [
+      {
+        id: 'tier1',
+        label: 'Soạn thảo & Mẫu HĐ',
+        items: mapItems(tiers[0].items, 't1'),
+      },
+      {
+        id: 'tier2',
+        label: 'Trình duyệt & Đối tác',
+        items: mapItems(tiers[1].items, 't2'),
+      },
+      {
+        id: 'tier3',
+        label: 'Ký số & Gia hạn',
+        items: [
+          ...mapItems(tiers[2].items, 't3'),
+          { id: 't3-public-sign', label: 'Cổng Ký Khách hàng', to: '/ESign/CustomerSign', active: loc.pathname.toLowerCase() === '/esign/customersign' },
+        ],
+      },
+      {
+        id: 'tier4',
+        label: 'Lưu trữ & Báo cáo',
+        items: [
+          ...mapItems(tiers[3].items, 't4'),
+          { id: 't4-nd13', label: 'Quyền riêng tư NĐ 13/2023', onClick: () => setConsentModal(true) },
+        ],
+      },
+      {
+        id: 'master',
+        label: 'Danh mục Master',
+        items: (tiers[3].masterItems || []).map(it => ({
+          id: `mst-${it.to}`,
+          label: it.label,
+          to: it.to,
+          active: loc.pathname === it.to,
+        })),
+      },
+    ]
+  }, [tiers, loc])
+
   const activeBreadcrumb = useMemo(() => {
     if (loc.pathname === '/contracts/new') {
       return { group: 'Tầng 1 · Soạn thảo & Mẫu Hợp đồng', page: 'Lập Hợp đồng Điện tử mới' }
@@ -351,20 +393,6 @@ function Shell() {
     const foundTier = tiers.find(t => t.key === activeTabKey)
     return { group: foundTier?.title || 'Tổng quan điều hành', page: 'Chi tiết phân hệ' }
   }, [tiers, activeTabKey, loc])
-
-  const q = navQuery.trim().toLowerCase()
-  const filterItems = (items) => {
-    if (!q) return items
-    return items.filter(it =>
-      it.label.toLowerCase().includes(q) ||
-      (it.sub || '').toLowerCase().includes(q) ||
-      it.to.toLowerCase().includes(q)
-    )
-  }
-
-  const toggleTier = (tierKey) => {
-    setOpenGroups(prev => ({ ...prev, [tierKey]: !prev[tierKey] }))
-  }
 
   // Chỉ các màn hình dạng bảng/báo cáo/phiếu đã đăng ký export mới hiển thị nút Xuất; màn hình cấu hình/thiết kế/quy trình thì không.
   const EXPORT_BLOCKED = ['/pdf-templates', '/system-ops', '/network-provisioning', '/screens-1-1', '/esign-portal', '/esign-workbench', '/surveys', '/governance']
@@ -446,233 +474,99 @@ function Shell() {
   }
 
   return (
-    <div className="mc-shell">
+    <div className="vsky-shell">
       <VinaRowDetailHost />
-      <header className="mc-topbar vc-topbar">
-        <div className="mc-topbar-left vc-topbar-left">
-          <button
-            type="button"
-            className="vc-hamburger-btn"
-            onClick={() => setMobileNavOpen(v => !v)}
-            aria-label="Mở menu điều hướng"
-            aria-expanded={mobileNavOpen}
-          >
-            <Icon name="menu" size={18} />
-          </button>
-          <button
-            type="button"
-            className="mc-desktop-toggle vc-tb-btn vc-tb-icon"
-            onClick={() => setSidebarCollapsed(v => !v)}
-            title={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-            aria-label={sidebarCollapsed ? 'Mở rộng menu trái' : 'Thu gọn menu trái'}
-          >
-            <Icon name={sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'} size={18} />
-          </button>
-          <VinaAppSwitcherButton />
-          <NavLink to="/" className="mc-brand" onClick={() => { setActiveTabKey('overview'); setMobileNavOpen(false) }}>
-            <div className="mc-brand-mark">HD</div>
-            <div style={{ minWidth: 0 }}>
-              <div className="mc-brand-name">Hợp đồng Điện tử</div>
-              <div className="mc-brand-sub">Hệ thống quản lý</div>
-            </div>
-          </NavLink>
-          <div className="mc-top-context" aria-label="Ngữ cảnh màn hình hiện tại">
-            <span className="mc-top-crumb-group">{activeBreadcrumb.group.replace(/^Tầng \d+ · /, '')}</span>
-            <span className="mc-top-crumb-page">{activeBreadcrumb.page}</span>
+      <VinaSkyTopbar
+        brandName="Hợp đồng Điện tử"
+        brandSub="VinaCore"
+        brandMark="HD"
+        onBrandClick={() => { setActiveTabKey('overview'); nav('/') }}
+        groups={skyGroups}
+        activePath={loc.pathname}
+        onNavigate={(item) => { if (item?.to) nav(item.to) }}
+        showAppSwitcher={true}
+        rightSlot={
+          <>
+            <button type="button" className="mc-top-btn mc-hide-md" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
+              <Icon name="search" size={14} />
+              <span>Tìm nhanh</span>
+              <span className="mc-kbd">Ctrl+K</span>
+            </button>
+            <a
+              className="mc-top-btn mc-hide-lg"
+              href={`${ssoAuthority}/customer`}
+              target="_blank"
+              rel="noreferrer"
+              title="Mở Cổng khách hàng"
+            >
+              <Icon name="qr" size={14} />
+              <span>Cổng khách hàng</span>
+            </a>
+            <VinaNotifBell />
+            <VinaLanguageSwitcher />
+            <button
+              type="button"
+              className="mc-top-btn mc-user-btn"
+              onClick={() => setSessionModal(true)}
+              title="Thông tin phiên đăng nhập"
+            >
+              <Icon name="users" size={14} />
+              <span className="mc-user-label">{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
+            </button>
+            <button type="button" className="mc-top-btn mc-logout-btn" onClick={doSignOut} title="Đăng xuất">
+              <Icon name="logOut" size={15} />
+              <span className="mc-logout-label">Đăng xuất</span>
+            </button>
+          </>
+        }
+      />
+
+      <main className="vsky-main is-flush">
+        <div className="mc-subbar">
+          <div className="breadcrumb">
+            <span>{activeBreadcrumb.group}</span>
+            <span>/</span>
+            <strong>{exportConfig?.title || activeBreadcrumb.page}</strong>
+          </div>
+          <div className="row">
+            {excelFn && (
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={exportBusy}
+                onClick={() => triggerExport('excel')}
+                title={exportConfig?.excelLabel ? `Xuất Excel: ${exportConfig.excelLabel}` : 'Xuất Excel màn hình hiện tại'}
+              >
+                <Icon name="excel" size={14} />
+                <span>{exportBusy ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
+              </button>
+            )}
+            {pdfFn && (
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={exportBusy}
+                onClick={() => triggerExport('pdf')}
+                title={exportConfig?.pdfLabel ? `In / Tải PDF: ${exportConfig.pdfLabel}` : 'In / Tải PDF màn hình hiện tại'}
+              >
+                <Icon name="printer" size={14} />
+                <span>{exportBusy ? 'Đang tải...' : 'In / Tải PDF'}</span>
+              </button>
+            )}
+            <NavLink to="/contracts/new" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
+            <NavLink to="/contracts/sign-multi" className="btn sm">
+              <Icon name="signature" size={14} />
+              <span>Ký nhiều HĐ</span>
+            </NavLink>
           </div>
         </div>
 
-        <div className="mc-top-right vc-topbar-actions">
-          <button type="button" className="mc-top-btn mc-hide-md" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
-            <Icon name="search" size={14} />
-            <span>Tìm nhanh</span>
-            <span className="mc-kbd">Ctrl+K</span>
-          </button>
-          <a
-            className="mc-top-btn mc-hide-lg"
-            href={`${ssoAuthority}/customer`}
-            target="_blank"
-            rel="noreferrer"
-            title="Mở Cổng khách hàng"
-          >
-            <Icon name="qr" size={14} />
-            <span>Cổng khách hàng</span>
-          </a>
-          <VinaNotifBell />
-          <VinaLanguageSwitcher />
-          <button
-            type="button"
-            className="mc-top-btn mc-user-btn"
-            onClick={() => setSessionModal(true)}
-            title="Thông tin phiên đăng nhập"
-          >
-            <Icon name="users" size={14} />
-            <span className="mc-user-label">{ssoSession.tenant ? `[${ssoSession.tenant}] ` : ''}{ssoSession.name || ssoSession.email || 'MiniSSO'}</span>
-          </button>
-          <button type="button" className="mc-top-btn mc-logout-btn" onClick={doSignOut} title="Đăng xuất">
-            <Icon name="logOut" size={15} />
-            <span className="mc-logout-label">Đăng xuất</span>
-          </button>
+        <div className="content-body">
+          {ssoBanner && <Flash msg={ssoBanner} onClose={() => setSsoBanner(null)} />}
+          {exportErr && <Flash msg={{ ok: false, text: exportErr }} onClose={() => setExportErr(null)} />}
+          <Outlet />
         </div>
-      </header>
-
-      <div className="mc-body">
-        {mobileNavOpen && (
-          <div
-            className="mobile-nav-backdrop vc-mobile-backdrop"
-            onClick={() => setMobileNavOpen(false)}
-            aria-hidden="true"
-          />
-        )}
-        <aside className={`mc-sidebar ${sidebarCollapsed ? 'collapsed' : ''} ${mobileNavOpen ? 'mobile-open' : ''}`}>
-          <div className="mc-sidebar-head">
-            <span className="mc-sidebar-title">Quy trình 4 Tầng · HĐĐT</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <button
-                  type="button"
-                  className="vc-sidebar-close"
-                  onClick={() => setMobileNavOpen(false)}
-                  aria-label="Đóng menu"
-                  style={{ background: '#f1f5f9', color: '#0f172a', border: '1px solid var(--border)' }}
-                >
-                  <Icon name="x" size={16} />
-                </button>
-            </div>
-          </div>
-
-          <div className="mc-sidebar-search">
-            <input
-              placeholder="Lọc chức năng & Master..."
-              value={navQuery}
-              onChange={e => setNavQuery(e.target.value)}
-            />
-          </div>
-
-          <nav className="mc-subnav" aria-label="Chức năng phân hệ">
-            {tiers.map(tier => {
-              const visible = filterItems(tier.items)
-              const mVis = filterItems(tier.masterItems || [])
-              const showMaster = tier.key === 'tier4' && (masterOpen || Boolean(q) || loc.pathname.startsWith('/catalog/'))
-              if (visible.length === 0 && mVis.length === 0) return null
-              const isTierActive = activeTabKey === tier.key
-              const isTierOpen = Boolean(q) || Boolean(openGroups[tier.key])
-              return (
-                <div key={tier.key} className={`mc-tier-block ${isTierActive ? 'tier-active' : ''}`}>
-                  <button
-                    type="button"
-                    className={`mc-tier-head tier-phase-${tier.phase}`}
-                    title={tier.title}
-                    onClick={() => toggleTier(tier.key)}
-                    aria-expanded={isTierOpen}
-                  >
-                    <span className="mc-tier-no">{tier.tierNo}</span>
-                    <span className="mc-tier-name" style={{ flex: 1 }}>{tier.title.replace(/^Tầng \d+ · /, '')}</span>
-                    <span className="mc-chevron" aria-hidden="true">
-                      <Icon name={isTierOpen ? 'chevronDown' : 'chevronRight'} size={15} />
-                    </span>
-                  </button>
-                  {isTierOpen && visible.map(it => {
-                    const active = isLinkMatched(it.to, loc)
-                    return (
-                      <NavLink
-                        key={it.to}
-                        to={it.to}
-                        end={it.end}
-                        title={sidebarCollapsed ? it.label : undefined}
-                        onClick={() => setMobileNavOpen(false)}
-                        className={() => `mc-sublink ${active ? 'active' : ''}`}
-                      >
-                        <Icon name={it.icon || 'order'} size={15} />
-                        <span className="mc-sublink-label">{it.label}</span>
-                        {it.count !== undefined && <span className="nav-badge">{it.count}</span>}
-                      </NavLink>
-                    )
-                  })}
-                  {isTierOpen && tier.key === 'tier4' && (tier.masterItems?.length || 0) > 0 && (
-                    <>
-                      <button
-                        type="button"
-                        className="mc-master-toggle"
-                        onClick={() => setMasterOpen(o => !o)}
-                        aria-expanded={showMaster}
-                      >
-                        <span>Danh mục Master ({CATALOG_REGISTRY.length})</span>
-                        <span className="mc-chevron" aria-hidden="true">
-                          <Icon name={showMaster ? 'chevronDown' : 'chevronRight'} size={15} />
-                        </span>
-                      </button>
-                      {showMaster && mVis.map(it => (
-                        <NavLink
-                          key={it.to}
-                          to={it.to}
-                          title={sidebarCollapsed ? it.label : undefined}
-                          onClick={() => setMobileNavOpen(false)}
-                          className={({ isActive }) => `mc-sublink ${isActive ? 'active' : ''}`}
-                        >
-                          <Icon name={it.icon || 'layers'} size={14} />
-                          <span className="mc-sublink-label">{it.label}</span>
-                        </NavLink>
-                      ))}
-                    </>
-                  )}
-                </div>
-              )
-            })}
-          </nav>
-
-          <div className="mc-sidebar-foot">
-            <button type="button" onClick={() => { setConsentModal(true); setMobileNavOpen(false) }}>Quyền riêng tư NĐ 13/2023</button>
-            <NavLink to="/ESign/CustomerSign" onClick={() => setMobileNavOpen(false)}>Cổng Ký</NavLink>
-          </div>
-        </aside>
-
-        <div className="mc-main">
-          <div className="mc-subbar">
-            <div className="breadcrumb">
-              <span>{activeBreadcrumb.group}</span>
-              <span>/</span>
-              <strong>{exportConfig?.title || activeBreadcrumb.page}</strong>
-            </div>
-            <div className="row">
-              {excelFn && (
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  disabled={exportBusy}
-                  onClick={() => triggerExport('excel')}
-                  title={exportConfig?.excelLabel ? `Xuất Excel: ${exportConfig.excelLabel}` : 'Xuất Excel màn hình hiện tại'}
-                >
-                  <Icon name="excel" size={14} />
-                  <span>{exportBusy ? 'Đang xuất...' : 'Xuất Excel (.xlsx)'}</span>
-                </button>
-              )}
-              {pdfFn && (
-                <button
-                  type="button"
-                  className="btn ghost sm"
-                  disabled={exportBusy}
-                  onClick={() => triggerExport('pdf')}
-                  title={exportConfig?.pdfLabel ? `In / Tải PDF: ${exportConfig.pdfLabel}` : 'In / Tải PDF màn hình hiện tại'}
-                >
-                  <Icon name="printer" size={14} />
-                  <span>{exportBusy ? 'Đang tải...' : 'In / Tải PDF'}</span>
-                </button>
-              )}
-              <NavLink to="/contracts/new" className="btn ghost sm">+ Lập Hợp đồng</NavLink>
-              <NavLink to="/contracts/sign-multi" className="btn sm">
-                <Icon name="signature" size={14} />
-                <span>Ký nhiều HĐ</span>
-              </NavLink>
-            </div>
-          </div>
-
-          <main className="content-body">
-            {ssoBanner && <Flash msg={ssoBanner} onClose={() => setSsoBanner(null)} />}
-            {exportErr && <Flash msg={{ ok: false, text: exportErr }} onClose={() => setExportErr(null)} />}
-            <Outlet />
-          </main>
-        </div>
-      </div>
+      </main>
 
       <CommandPalette
         open={cmdOpen}
