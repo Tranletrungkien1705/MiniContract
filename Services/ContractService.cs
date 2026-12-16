@@ -738,7 +738,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
     public async Task<List<Contract>> SearchContractsAsync(ContractSearchFilter filter)
     {
-        var query = db.Contracts.Include(c => c.Type).Include(c => c.Parties).AsQueryable();
+        var query = db.Contracts.AsNoTracking().Include(c => c.Type).Include(c => c.Parties).AsQueryable();
         if (filter.Status.HasValue) query = query.Where(c => c.Status == filter.Status.Value);
         if (filter.TypeId.HasValue) query = query.Where(c => c.TypeId == filter.TypeId.Value);
 
@@ -805,7 +805,11 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var items = all.Skip(page * pageSize).Take(pageSize).ToList();
         var itemIds = items.Select(x => x.Id).ToList();
         if (itemIds.Count > 0)
-            await db.ContractElements.Where(e => itemIds.Contains(e.ContractId)).LoadAsync();
+        {
+            var elements = await db.ContractElements.AsNoTracking().Where(e => itemIds.Contains(e.ContractId)).ToListAsync();
+            var byContract = elements.ToLookup(e => e.ContractId);
+            foreach (var it in items) it.Elements = byContract[it.Id].ToList();
+        }
         return new ContractListPage(items, page, pageSize, totalCount, totalPages);
     }
 
@@ -919,7 +923,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
           .Include(c => c.Elements)
           .FirstOrDefaultAsync(c => c.Id == id);
 
-    public Task<List<ContractType>> TypesAsync() => db.ContractTypes.OrderBy(t => t.Name).ToListAsync();
+    public Task<List<ContractType>> TypesAsync() => db.ContractTypes.AsNoTracking().OrderBy(t => t.Name).ToListAsync();
 
     public async Task<int> CreateAsync(Contract c, List<ContractParty> parties)
     {
@@ -1096,7 +1100,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
     public async Task<ContractDash> DashboardAsync()
     {
-        var all = await db.Contracts.ToListAsync();
+        var all = await db.Contracts.AsNoTracking().ToListAsync();
         var byStatus = all.GroupBy(c => c.Status).Select(g => (g.Key.ToString(), g.Count())).ToList();
         return new ContractDash(
             all.Count,
@@ -2106,7 +2110,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     // ── Màn 2: SignMulti (BỎ BYPASS OTP + BỌC TRANSACTION) ───────────
     public async Task<List<Contract>> ListForSignMultiAsync(string? q, ContractStatus? status)
     {
-        var query = db.Contracts
+        var query = db.Contracts.AsNoTracking()
             .Include(c => c.Type)
             .Include(c => c.Parties)
             .Include(c => c.Elements)
@@ -2289,14 +2293,14 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         if (string.IsNullOrWhiteSpace(clean)) return (false, null);
         var lower = clean.ToLower();
         var ex = (excludeCode ?? "").Trim();
-        var match = await db.Contracts
+        var match = await db.Contracts.AsNoTracking()
             .FirstOrDefaultAsync(x => x.ContractNo != null && x.ContractNo.ToLower() == lower && (ex == "" || x.Code != ex));
         return (match != null, match);
     }
 
     public async Task<List<Contract>> SearchContractRefNoAsync(string? contractNo, string? contractName, string? contractCode)
     {
-        var q = db.Contracts.Include(c => c.Type).Include(c => c.Parties)
+        var q = db.Contracts.AsNoTracking().Include(c => c.Type).Include(c => c.Parties)
             .Where(c => c.Status == ContractStatus.Completed && !c.FlagContractAnnex && (c.ContractRefNo == null || c.ContractRefNo == ""))
             .AsQueryable();
 
@@ -2320,17 +2324,17 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
     public async Task<ContractModalDataVm> GetModalDataAsync(int? contractId)
     {
-        var allContracts = await db.Contracts.Include(c => c.Type).Include(c => c.Parties).OrderByDescending(c => c.CreatedAt).ToListAsync();
+        var allContracts = await db.Contracts.AsNoTracking().Include(c => c.Type).Include(c => c.Parties).OrderByDescending(c => c.CreatedAt).ToListAsync();
         Contract? current = contractId.HasValue
             ? await GetAsync(contractId.Value)
             : (allContracts.Count > 0 ? await GetAsync(allContracts[0].Id) : null);
 
-        var attrs = await db.ContractAttributes.Where(x => x.FlagActive).OrderBy(x => x.AttributeName).ToListAsync();
-        var reasons = await db.FinishedContractReasons.Where(x => x.FlagActive).OrderBy(x => x.ContractFinishReasonCode).ToListAsync();
-        var types = await db.ContractTypes.OrderBy(x => x.Name).ToListAsync();
-        var checkers = current == null ? [] : await db.ContractCheckers.Where(x => x.ContractId == current.Id).OrderBy(x => x.Idx).ToListAsync();
-        var users = current == null ? [] : await db.ContractUserAccesses.Where(x => x.ContractId == current.Id).OrderBy(x => x.UserName).ToListAsync();
-        var hists = current == null ? [] : await db.ContractSendHists.Where(x => x.ContractId == current.Id).OrderByDescending(x => x.DTimeSend).ToListAsync();
+        var attrs = await db.ContractAttributes.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.AttributeName).ToListAsync();
+        var reasons = await db.FinishedContractReasons.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.ContractFinishReasonCode).ToListAsync();
+        var types = await db.ContractTypes.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+        var checkers = current == null ? [] : await db.ContractCheckers.AsNoTracking().Where(x => x.ContractId == current.Id).OrderBy(x => x.Idx).ToListAsync();
+        var users = current == null ? [] : await db.ContractUserAccesses.AsNoTracking().Where(x => x.ContractId == current.Id).OrderBy(x => x.UserName).ToListAsync();
+        var hists = current == null ? [] : await db.ContractSendHists.AsNoTracking().Where(x => x.ContractId == current.Id).OrderByDescending(x => x.DTimeSend).ToListAsync();
         var refs = await SearchContractRefNoAsync(null, null, null);
         var customers = await SearchCustomersAsync(null);
 
@@ -2556,7 +2560,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     }
 
     public Task<List<ContractSendHist>> GetSendHistAsync(int contractId) =>
-        db.ContractSendHists
+        db.ContractSendHists.AsNoTracking()
           .Where(x => x.ContractId == contractId)
           .OrderByDescending(x => x.DTimeSend)
           .ToListAsync();
@@ -2649,7 +2653,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
     public async Task<List<CustomerDirectoryItem>> SearchCustomersAsync(string? q)
     {
-        var query = db.Parties.AsQueryable();
+        var query = db.Parties.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(q))
         {
             var pat = $"%{q.Trim()}%";
@@ -2976,7 +2980,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     // ═══════════════════════════════════════════════════════════════════
 
     public Task<List<ParamContractElement>> GetParamContractElementsAsync() =>
-        db.ParamContractElements
+        db.ParamContractElements.AsNoTracking()
             .Where(x => x.FlagActive)
             .OrderBy(x => x.Id)
             .ToListAsync();
@@ -3125,7 +3129,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var bt = string.IsNullOrWhiteSpace(bulletinType) ? "" : bulletinType.Trim().ToUpperInvariant();
         if (bt == "OTP") canSend = false;
 
-        var query = db.ContractSendHists.Where(x => x.ContractId == contractId);
+        var query = db.ContractSendHists.AsNoTracking().Where(x => x.ContractId == contractId);
         if (!string.IsNullOrWhiteSpace(bt))
             query = query.Where(x => x.BulletinType == bt);
 
@@ -3620,7 +3624,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         TempContract? tpl = null;
         if (tempContractId.HasValue && tempContractId.Value > 0)
         {
-            tpl = await db.TempContracts
+            tpl = await db.TempContracts.AsNoTracking()
                 .Include(t => t.Parties)
                 .Include(t => t.Users)
                 .Include(t => t.Elements)
@@ -3628,7 +3632,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         }
         else
         {
-            tpl = await db.TempContracts
+            tpl = await db.TempContracts.AsNoTracking()
                 .Include(t => t.Parties)
                 .Include(t => t.Users)
                 .Include(t => t.Elements)
@@ -3695,7 +3699,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         page = Math.Max(0, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var q = db.Contracts
+        var q = db.Contracts.AsNoTracking()
             .Include(c => c.Type)
             .Include(c => c.Parties)
             .Where(c => c.Status == ContractStatus.Completed && !c.FlagContractAnnex && (c.ContractRefNo == null || c.ContractRefNo == ""))
@@ -4066,7 +4070,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
     {
         var g = (batchGuid ?? "").Trim();
         if (string.IsNullOrEmpty(g)) return Task.FromResult(new List<ContractBatchResult>());
-        return db.ContractBatchResults
+        return db.ContractBatchResults.AsNoTracking()
             .Where(x => x.BatchGuid == g)
             .OrderBy(x => x.Id)
             .ToListAsync();
@@ -4252,27 +4256,27 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         else if (!string.IsNullOrWhiteSpace(contractCode))
         {
             var codeExact = contractCode.Trim();
-            c = await db.Contracts
+            c = await db.Contracts.AsNoTracking()
                 .Include(x => x.Type).Include(x => x.Parties).Include(x => x.Signatures).Include(x => x.Files).Include(x => x.Elements)
                 .FirstOrDefaultAsync(x => x.Code == codeExact);
         }
         else if (!string.IsNullOrWhiteSpace(userToken))
         {
             var tokExact = userToken.Trim();
-            var matchParty = await db.Parties.FirstOrDefaultAsync(p => p.UserToken == tokExact);
+            var matchParty = await db.Parties.AsNoTracking().FirstOrDefaultAsync(p => p.UserToken == tokExact);
             if (matchParty != null)
                 c = await GetAsync(matchParty.ContractId);
         }
         else
         {
-            c = await db.Contracts
+            c = await db.Contracts.AsNoTracking()
                 .Include(x => x.Type).Include(x => x.Parties).Include(x => x.Signatures).Include(x => x.Files).Include(x => x.Elements)
                 .Where(x => x.Status == ContractStatus.Sent || x.Status == ContractStatus.PartiallySigned)
                 .OrderByDescending(x => x.Id)
                 .FirstOrDefaultAsync();
             if (c == null)
             {
-                var firstId = await db.Contracts.OrderBy(x => x.Id).Select(x => x.Id).FirstOrDefaultAsync();
+                var firstId = await db.Contracts.AsNoTracking().OrderBy(x => x.Id).Select(x => x.Id).FirstOrDefaultAsync();
                 if (firstId > 0) c = await GetAsync(firstId);
             }
         }
@@ -4293,7 +4297,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             party = OrderPartiesForSigning(c).FirstOrDefault(p => !p.HasSigned) ?? c.Parties.OrderBy(p => p.SignOrder).FirstOrDefault();
         }
 
-        var remoteCfg = await db.OrgSignConfigs
+        var remoteCfg = await db.OrgSignConfigs.AsNoTracking()
             .Where(x => x.FlagActive && x.SignType == "REMOTE")
             .OrderByDescending(x => x.Id)
             .FirstOrDefaultAsync();

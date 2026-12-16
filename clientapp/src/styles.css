@@ -286,3 +286,13 @@ tbody tr.clickable { cursor: pointer; }
 @media (max-width: 860px) {
   .mc-two-col { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* VinaCore Zero-Overflow Responsive Guard (feat-006) */
+html, body, #root, .vsky-shell, .vsky-main, .content-body, .wrap {
+  max-width: 100%;
+  overflow-x: clip;
+}
+.table-scroll, .vc-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
