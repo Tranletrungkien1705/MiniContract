@@ -1,0 +1,58 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd clientapp && npm install --legacy-peer-deps && npm run build",
+  "outputDirectory": "wwwroot",
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://minicontract-512u.onrender.com/api/:path*"
+    },
+    {
+      "source": "/sso-signin",
+      "destination": "https://minicontract-512u.onrender.com/sso-signin"
+    },
+    {
+      "source": "/sso-handoff",
+      "destination": "https://minicontract-512u.onrender.com/sso-handoff"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "https://minicontract-512u.onrender.com/auth/:path*"
+    },
+    {
+      "source": "/oauth/:path*",
+      "destination": "https://minicontract-512u.onrender.com/oauth/:path*"
+    },
+    {
+      "source": "/connect/:path*",
+      "destination": "https://minicontract-512u.onrender.com/connect/:path*"
+    },
+    {
+      "source": "/.well-known/:path*",
+      "destination": "https://minicontract-512u.onrender.com/.well-known/:path*"
+    },
+    {
+      "source": "/healthz",
+      "destination": "https://minicontract-512u.onrender.com/healthz"
+    },
+    {
+      "source": "/hubs/:path*",
+      "destination": "https://minicontract-512u.onrender.com/hubs/:path*"
+    },
+    {
+      "source": "/((?!assets/|favicon\\.ico|robots\\.txt|manifest\\.webmanifest).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
