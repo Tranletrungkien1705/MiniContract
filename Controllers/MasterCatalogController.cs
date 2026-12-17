@@ -310,7 +310,10 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
         [FromQuery] int page = 0,
         [FromQuery] int pageSize = 15)
     {
-        var query = db.Products.AsNoTracking();
+        var query = db.Products
+            .Include(x => x.Images)
+            .Include(x => x.Files)
+            .AsNoTracking();
         if (!string.IsNullOrWhiteSpace(productType))
             query = query.Where(x => x.ProductType == productType.Trim());
         if (flagActive.HasValue)
@@ -330,7 +333,11 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
     [HttpGet("products/{id:int}")]
     public async Task<IActionResult> GetProduct(int id)
     {
-        var p = await db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        var p = await db.Products
+            .Include(x => x.Images)
+            .Include(x => x.Files)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id);
         return p == null ? NotFound(new { error = $"Không tìm thấy hàng hóa #{id}." }) : Ok(ProjectProduct(p));
     }
 
@@ -367,6 +374,18 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
+        if (!string.IsNullOrWhiteSpace(input.ImagePath))
+        {
+            row.Images.Add(new ProductImage { Idx = 0, ProductCode = row.ProductCode, ProductImagePath = input.ImagePath.Trim(), ProductImageName = "product-image.png", FlagIsImagePath = true, FlagPrimaryImage = true, FlagActive = true });
+        }
+        if (!string.IsNullOrWhiteSpace(input.VideoUrl))
+        {
+            row.Files.Add(new ProductFile { Idx = 0, ProductCode = row.ProductCode, ProductFileName = "product-video.mp4", ProductFilePath = input.VideoUrl.Trim(), ProductFileSpec = "video/mp4", FlagIsFilePath = true, FlagActive = true });
+        }
+        if (!string.IsNullOrWhiteSpace(input.PdfFilePath))
+        {
+            row.Files.Add(new ProductFile { Idx = 1, ProductCode = row.ProductCode, ProductFileName = "product-spec.pdf", ProductFilePath = input.PdfFilePath.Trim(), ProductFileSpec = "application/pdf", FlagIsFilePath = true, FlagActive = true });
+        }
         db.Products.Add(row);
         await db.SaveChangesAsync();
         return Ok(new { ok = true, msg = "Đã thêm mới hàng hóa.", data = ProjectProduct(row) });
@@ -376,7 +395,7 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
     [HttpPatch("products/{id:int}")]
     public async Task<IActionResult> UpdateProduct(int id, [FromBody] MasterProductDto input)
     {
-        var row = await db.Products.FirstOrDefaultAsync(x => x.Id == id);
+        var row = await db.Products.Include(x => x.Images).Include(x => x.Files).FirstOrDefaultAsync(x => x.Id == id);
         if (row == null) return NotFound(new { error = $"Không tìm thấy hàng hóa #{id}." });
 
         if (!string.IsNullOrWhiteSpace(input.ProductName)) row.ProductName = input.ProductName.Trim();
@@ -391,6 +410,24 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
         if (input.FlagSell.HasValue) row.FlagSell = input.FlagSell.Value;
         if (input.FlagActive.HasValue) row.FlagActive = input.FlagActive.Value;
         if (input.Remark != null) row.Remark = input.Remark.Trim();
+        if (input.ImagePath != null)
+        {
+            db.ProductImages.RemoveRange(row.Images);
+            row.Images.Clear();
+            if (!string.IsNullOrWhiteSpace(input.ImagePath))
+                row.Images.Add(new ProductImage { Idx = 0, ProductCode = row.ProductCode, ProductImagePath = input.ImagePath.Trim(), ProductImageName = "product-image.png", FlagIsImagePath = true, FlagPrimaryImage = true, FlagActive = true });
+        }
+        if (input.VideoUrl != null || input.PdfFilePath != null)
+        {
+            var nextVideo = input.VideoUrl ?? row.Files.FirstOrDefault(f => (f.ProductFileSpec ?? "").Contains("video", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.EndsWith(".webm", StringComparison.OrdinalIgnoreCase))?.ProductFilePath;
+            var nextPdf = input.PdfFilePath ?? row.Files.FirstOrDefault(f => (f.ProductFileSpec ?? "").Contains("pdf", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))?.ProductFilePath;
+            db.ProductFiles.RemoveRange(row.Files);
+            row.Files.Clear();
+            if (!string.IsNullOrWhiteSpace(nextVideo))
+                row.Files.Add(new ProductFile { Idx = 0, ProductCode = row.ProductCode, ProductFileName = "product-video.mp4", ProductFilePath = nextVideo.Trim(), ProductFileSpec = "video/mp4", FlagIsFilePath = true, FlagActive = true });
+            if (!string.IsNullOrWhiteSpace(nextPdf))
+                row.Files.Add(new ProductFile { Idx = 1, ProductCode = row.ProductCode, ProductFileName = "product-spec.pdf", ProductFilePath = nextPdf.Trim(), ProductFileSpec = "application/pdf", FlagIsFilePath = true, FlagActive = true });
+        }
         row.UpdatedAt = DateTime.UtcNow;
         row.LUBy = "api";
 
@@ -967,7 +1004,10 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
         p.ProductType, p.ProductGrpCode, p.BrandCode,
         p.UnitCode, vatRateCode = p.VATRateCode,
         upBuy = p.UPBuy, upSell = p.UPSell,
-        p.FlagBuy, p.FlagSell, p.FlagActive, p.Remark
+        p.FlagBuy, p.FlagSell, p.FlagActive, p.Remark,
+        imagePath = p.Images.OrderBy(i => i.Idx).Select(i => i.ProductImagePath).FirstOrDefault() ?? "",
+        videoUrl = p.Files.OrderBy(f => f.Idx).Where(f => (f.ProductFileSpec ?? "").Contains("video", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.StartsWith("data:video/", StringComparison.OrdinalIgnoreCase)).Select(f => f.ProductFilePath).FirstOrDefault() ?? "",
+        pdfFilePath = p.Files.OrderBy(f => f.Idx).Where(f => (f.ProductFileSpec ?? "").Contains("pdf", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || f.ProductFilePath.StartsWith("data:application/pdf", StringComparison.OrdinalIgnoreCase)).Select(f => f.ProductFilePath).FirstOrDefault() ?? ""
     };
 
     private static object ProjectBom(PrdBom b) => new
@@ -1040,7 +1080,8 @@ public sealed record MasterCustomerDto(
 public sealed record MasterProductDto(
     string? ProductCodeUser, string? ProductName, string? ProductType,
     string? ProductGrpCode, string? BrandCode, string? UnitCode, string? VatRateCode,
-    decimal? UpBuy, decimal? UpSell, bool? FlagBuy, bool? FlagSell, bool? FlagActive, string? Remark);
+    decimal? UpBuy, decimal? UpSell, bool? FlagBuy, bool? FlagSell, bool? FlagActive, string? Remark,
+    string? ImagePath = null, string? VideoUrl = null, string? PdfFilePath = null);
 
 public sealed record MasterBomDto(
     string? ProductCodeParent, string? ProductCode, string? ProductName,

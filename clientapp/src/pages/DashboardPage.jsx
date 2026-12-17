@@ -127,6 +127,10 @@ export default function DashboardPage() {
       pendingCount: summary?.pendingForUser ?? 0,
       status: (summary?.pendingForUser ?? 0) > 0 ? 'warn' : 'ok',
       to: '/governance?tab=workflow',
+      passLabel: 'Duyệt nội bộ → Xác thực OTP',
+      passRoute: '/esign-portal?tab=otp',
+      failLabel: 'Trả về Soạn thảo / Sửa HĐ',
+      failRoute: '/contracts',
     },
     {
       id: 'b3',
@@ -140,6 +144,10 @@ export default function DashboardPage() {
       pendingCount: summary?.pendingForOther ?? 0,
       status: (summary?.pendingForOther ?? 0) > 0 ? 'warn' : 'ok',
       to: '/esign-portal?tab=otp',
+      passLabel: 'Đã xác thực → Ký số nội bộ',
+      passRoute: '/contracts/sign-multi',
+      failLabel: 'Kiểm tra lại Email/Zalo đối tác',
+      failRoute: '/contract-parties',
     },
     {
       id: 'b4',
@@ -153,6 +161,10 @@ export default function DashboardPage() {
       pendingCount: dash?.awaitingSign ?? 0,
       status: (dash?.awaitingSign ?? 0) > 0 ? 'warn' : 'ok',
       to: '/contracts/sign-multi',
+      passLabel: 'Đã ký → Gửi đối tác & CeCA',
+      passRoute: '/esign-workbench?tab=processing',
+      failLabel: 'Kiểm tra Chứng thư số / Chi nhánh',
+      failRoute: '/org-branches',
     },
     {
       id: 'b5',
@@ -165,6 +177,10 @@ export default function DashboardPage() {
       countLabel: 'chờ đối tác',
       status: pendingInbox.length > 0 ? 'warn' : 'ok',
       to: '/esign-workbench?tab=processing',
+      passLabel: 'Hoàn tất ký → Theo dõi Thanh toán',
+      passRoute: '/governance?tab=renewals',
+      failLabel: 'Từ chối / Nhắc ký lại Cổng',
+      failRoute: '/esign-portal?tab=portal',
     },
     {
       id: 'b6',
@@ -178,6 +194,10 @@ export default function DashboardPage() {
       pendingCount: renewalPendingCount,
       status: (renewalDash?.expiredCount ?? 0) > 0 ? 'danger' : (renewalDash?.within30DaysCount ?? 0) > 0 ? 'warn' : 'ok',
       to: '/governance?tab=renewals',
+      passLabel: 'Lưu kho & Xuất Báo cáo SLA',
+      passRoute: '/document-vault',
+      failLabel: 'Xem HĐ Quá hạn / Thanh lý',
+      failRoute: '/contracts',
     },
     {
       id: 'b7',
@@ -209,7 +229,10 @@ export default function DashboardPage() {
         subtitle="Từ Chọn mẫu & Soạn thảo → Duyệt nội bộ → eKYC/OTP → Ký số PAdES/SmartCA → Chứng thực CeCA → Thanh toán & Gia hạn → Lưu trữ & Báo cáo SLA."
         steps={workflowSteps}
         activeStepId={(renewalDash?.expiredCount ?? 0) > 0 ? 'b6' : (dash?.awaitingSign ?? 0) > 0 ? 'b4' : 'b1'}
-        onSelectStep={(step) => step?.to && nav(step.to)}
+        onSelectStep={(step) => {
+          const target = step?.route || step?.to
+          if (target) nav(target)
+        }}
       />
 
       <div className="card">

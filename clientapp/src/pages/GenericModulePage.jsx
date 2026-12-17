@@ -3,8 +3,39 @@ import { useParams } from 'react-router-dom'
 import { api, exportTablePdf, exportTableXlsx } from '../api'
 import { CATALOG_REGISTRY } from '../data/catalogRegistry'
 import { Icon } from '../components/EnterprisePrimitives'
+import { openPdfPreview } from '../components/PdfPreviewModal'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge, getPropCI } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
+
+const MEDIA_SPLIT_RX = /(?:\r?\n|;\s*(?=https?:|data:|\/)|,\s*(?=https?:|data:|\/))/i
+
+function splitMediaUrls(raw) {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw.map(x => String(x || '').trim()).filter(Boolean)
+  return String(raw).split(MEDIA_SPLIT_RX).map(x => x.trim()).filter(Boolean)
+}
+
+function buildGenericSvgFallback(row, mod) {
+  const code = String(getPropCI(row, mod?.keyParam) || getPropCI(row, 'productCodeUser') || mod?.code || 'MC').replace(/[<>&"']/g, '').slice(0, 18)
+  const title = String(getPropCI(row, 'productName') || getPropCI(row, 'customerName') || mod?.title || 'QContract').replace(/[<>&"']/g, '').slice(0, 26)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150" viewBox="0 0 240 150"><rect width="240" height="150" rx="10" fill="#0f766e"/><text x="50%" y="44%" fill="#ffffff" font-family="sans-serif" font-size="14" font-weight="700" text-anchor="middle">${code}</text><text x="50%" y="66%" fill="#ccfbf1" font-family="sans-serif" font-size="11" text-anchor="middle">${title}</text></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+function extractRowMedia(row, mod) {
+  const imgRaw = getPropCI(row, 'imagePath') || getPropCI(row, 'primaryImageUrl') || getPropCI(row, 'productImagePath') || ''
+  const videoRaw = getPropCI(row, 'videoUrl') || ''
+  const pdfRaw = getPropCI(row, 'pdfFilePath') || getPropCI(row, 'contractFilePath') || getPropCI(row, 'tContractFilePath') || getPropCI(row, 'filePath') || ''
+  const imgs = splitMediaUrls(imgRaw)
+  const fallback = buildGenericSvgFallback(row, mod)
+  return {
+    images: imgs,
+    primaryImage: imgs[0] || fallback,
+    fallback,
+    videoUrl: String(videoRaw || '').trim(),
+    pdfUrl: String(pdfRaw || '').trim(),
+  }
+}
 
 function detectPickerType(fieldName = '') {
   const n = fieldName.toLowerCase()
@@ -210,10 +241,26 @@ export default function GenericModulePage() {
               <tr key={getRowKey(row) + '_' + idx} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetailRow(row)}>
                 {cols.map(c => {
                   const val = getPropCI(row, c.key)
-                  if (typeof val === 'boolean' || c.key.toLowerCase().includes('status') || c.key.toLowerCase().startsWith('flag')) {
+                  const kl = c.key.toLowerCase()
+                  if (kl === 'imagepath' || kl === 'primaryimageurl' || kl === 'productimagepath') {
+                    const media = extractRowMedia(row, mod)
+                    return (
+                      <td key={c.key} onClick={e => e.stopPropagation()}>
+                        <img
+                          src={media.primaryImage}
+                          alt={getRowKey(row) || mod.title}
+                          data-zoomable="1"
+                          data-zoom-title={`${mod.title} — ${getRowKey(row)}`}
+                          onError={e => { if (e.currentTarget.src !== media.fallback) e.currentTarget.src = media.fallback }}
+                          style={{ width: 42, height: 30, objectFit: 'cover', borderRadius: 6, border: '1px solid #cbd5e1', cursor: 'zoom-in', background: '#f8fafc' }}
+                        />
+                      </td>
+                    )
+                  }
+                  if (typeof val === 'boolean' || kl.includes('status') || kl.startsWith('flag')) {
                     return <td key={c.key}><StatusBadge value={val} /></td>
                   }
-                  const isMono = c.key.toLowerCase().endsWith('code') || c.key.toLowerCase().endsWith('no') || c.key.toLowerCase() === 'mst'
+                  const isMono = kl.endsWith('code') || kl.endsWith('no') || kl === 'mst'
                   return <td key={c.key} className={isMono ? 'mono' : ''}>{val === null || val === undefined || val === '' ? '—' : String(val)}</td>
                 })}
                 {(mod.canEdit || mod.canDelete || (mod.actions && mod.actions.length > 0)) && (
@@ -275,6 +322,45 @@ export default function GenericModulePage() {
             </>
           }
         >
+          {(() => {
+            const media = extractRowMedia(detailRow, mod)
+            const hasAnyMedia = media.images.length > 0 || media.videoUrl || media.pdfUrl || mod.id === 'mst-products'
+            if (!hasAnyMedia) return null
+            const imgs = media.images.length > 0 ? media.images : [media.fallback]
+            return (
+              <div style={{ display: 'grid', gap: 10, marginBottom: 14, padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>Ảnh, Video &amp; Tài liệu PDF Đính kèm</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {imgs.map((u, idx) => (
+                    <img
+                      key={idx}
+                      src={u}
+                      alt={`${mod.title} (${idx + 1})`}
+                      data-zoomable="1"
+                      data-zoom-title={`${mod.title} — ${getRowKey(detailRow)}`}
+                      onError={e => { if (e.currentTarget.src !== media.fallback) e.currentTarget.src = media.fallback }}
+                      style={{ width: idx === 0 ? 176 : 84, height: idx === 0 ? 116 : 62, objectFit: 'cover', borderRadius: 8, border: '1px solid #cbd5e1', cursor: 'zoom-in', background: '#fff' }}
+                    />
+                  ))}
+                </div>
+                {media.videoUrl && (
+                  <video controls preload="metadata" src={media.videoUrl} style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: '#0f172a' }} />
+                )}
+                {media.pdfUrl && (
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn ghost xs"
+                      onClick={() => openPdfPreview({ url: media.pdfUrl, title: `${mod.title} — ${getRowKey(detailRow)}`, fileName: `${getRowKey(detailRow) || 'doc'}.pdf` })}
+                    >
+                      📄 Xem PDF trực tiếp
+                    </button>
+                    <a className="btn xs" href={media.pdfUrl} download={`${getRowKey(detailRow) || 'doc'}.pdf`} target="_blank" rel="noopener noreferrer">Tải PDF</a>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
           <DetailFieldGrid
             record={detailRow}
             labels={Object.fromEntries((mod.fields || []).map(f => [f.name, f.label]))}
@@ -373,6 +459,57 @@ function GenericEditModal({ mod, mode, initialRow, editKey, onClose, onSaved }) 
                   <select value={form[f.name] ?? ''} disabled={locked} onChange={e => setForm(p => ({ ...p, [f.name]: e.target.value }))}>
                     {f.options.map((o, i) => <option key={i} value={o.value}>{o.label}</option>)}
                   </select>
+                </div>
+              )
+            }
+            if (f.type === 'media_image' || f.type === 'media_video' || f.type === 'media_pdf') {
+              const accept = f.type === 'media_image' ? 'image/*' : f.type === 'media_video' ? 'video/mp4,video/webm,video/*' : 'application/pdf,.pdf'
+              const pickLabel = f.type === 'media_image' ? '+ Chọn ảnh' : f.type === 'media_video' ? '+ Chọn MP4' : '+ Chọn PDF'
+              return (
+                <div key={f.name} style={{ gridColumn: '1 / -1' }}>
+                  <label>{f.label}</label>
+                  <div className="row" style={{ gap: 8 }}>
+                    <input
+                      type="text"
+                      style={{ flex: 1 }}
+                      value={form[f.name] ?? ''}
+                      onChange={e => setForm(p => ({ ...p, [f.name]: e.target.value }))}
+                      placeholder={f.type === 'media_image' ? 'https://... hoặc data:image/...' : f.type === 'media_video' ? 'https://.../video.mp4 hoặc data:video/...' : '/docs/spec.pdf hoặc data:application/pdf;...'}
+                    />
+                    <label className="btn ghost sm" style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      {pickLabel}
+                      <input
+                        type="file"
+                        accept={accept}
+                        style={{ display: 'none' }}
+                        onChange={e => {
+                          const file = e.target.files?.[0]
+                          e.target.value = ''
+                          if (!file) return
+                          const reader = new FileReader()
+                          reader.onload = () => {
+                            if (typeof reader.result === 'string') {
+                              setForm(p => ({ ...p, [f.name]: reader.result }))
+                            }
+                          }
+                          reader.readAsDataURL(file)
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {f.type === 'media_image' && form[f.name] && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                      {splitMediaUrls(form[f.name]).map((u, idx) => (
+                        <img key={idx} src={u} alt={f.label} data-zoomable="1" style={{ width: 64, height: 46, objectFit: 'cover', borderRadius: 6, border: '1px solid #cbd5e1' }} />
+                      ))}
+                    </div>
+                  )}
+                  {f.type === 'media_video' && form[f.name] && (
+                    <video controls preload="metadata" src={form[f.name]} style={{ width: '100%', maxHeight: 160, borderRadius: 8, marginTop: 6, background: '#0f172a' }} />
+                  )}
+                  {f.type === 'media_pdf' && form[f.name] && (
+                    <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>✓ Đã gắn PDF ({String(form[f.name]).slice(0, 48)}…)</div>
+                  )}
                 </div>
               )
             }

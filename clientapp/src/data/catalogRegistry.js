@@ -490,6 +490,7 @@ export const CATALOG_REGISTRY = [
     canDelete: true,
     hasExport: true,
     columns: [
+      { key: 'imagePath', label: 'Ảnh SP' },
       { key: 'productCodeUser', label: 'Mã hàng' },
       { key: 'productName', label: 'Tên hàng hóa' },
       { key: 'productType', label: 'Loại hàng' },
@@ -513,6 +514,9 @@ export const CATALOG_REGISTRY = [
       { name: 'vatRateCode', label: 'Thuế VAT (%)', type: 'text', defaultVal: '10' },
       { name: 'upBuy', label: 'Giá mua', type: 'number', defaultVal: 0 },
       { name: 'upSell', label: 'Giá bán', type: 'number', defaultVal: 0 },
+      { name: 'imagePath', label: 'Ảnh sản phẩm (URL / Tệp ảnh)', type: 'media_image' },
+      { name: 'videoUrl', label: 'Video giới thiệu MP4/WebM', type: 'media_video' },
+      { name: 'pdfFilePath', label: 'Tài liệu PDF đặc tả / HDSD', type: 'media_pdf' },
       { name: 'flagBuy', label: 'Được mua', type: 'checkbox', defaultVal: true },
       { name: 'flagSell', label: 'Được bán', type: 'checkbox', defaultVal: true },
       { name: 'flagActive', label: 'Hoạt động', type: 'checkbox', defaultVal: true },

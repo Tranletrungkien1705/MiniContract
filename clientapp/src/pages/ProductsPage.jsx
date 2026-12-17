@@ -1,7 +1,48 @@
 import React, { useEffect, useState } from 'react'
 import { api, exportRowsToCsv, exportTablePdf, exportTableXlsx, fmtMoney } from '../api'
+import { openPdfPreview } from '../components/PdfPreviewModal'
 import { DetailDrawer, DetailFieldGrid, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
+
+const MEDIA_SPLIT_RX = /(?:\r?\n|;\s*(?=https?:|data:|\/)|,\s*(?=https?:|data:|\/))/i
+
+function splitMediaUrls(raw) {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw.map(x => String(x || '').trim()).filter(Boolean)
+  return String(raw).split(MEDIA_SPLIT_RX).map(x => x.trim()).filter(Boolean)
+}
+
+function buildProductFallbackSvg(p) {
+  const bg = p?.productType === 'SERVICE' ? '#0284c7' : p?.productType === 'COMBO' ? '#7c3aed' : '#0d9488'
+  const code = String(p?.productCodeUser || p?.productCode || 'SP').replace(/[<>&"']/g, '').slice(0, 18)
+  const name = String(p?.productName || 'Hàng hóa QContract').replace(/[<>&"']/g, '').slice(0, 26)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160"><rect width="240" height="160" rx="10" fill="${bg}"/><text x="50%" y="44%" fill="#ffffff" font-family="sans-serif" font-size="14" font-weight="700" text-anchor="middle">${code}</text><text x="50%" y="65%" fill="#e2e8f0" font-family="sans-serif" font-size="11" text-anchor="middle">${name}</text></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+function extractProductMedia(p) {
+  const imgs = Array.isArray(p?.images) ? p.images.map(i => i.productImagePath).filter(Boolean) : []
+  const extraImgs = splitMediaUrls(p?.imagePath || p?.primaryImageUrl)
+  const allImgs = [...new Set([...imgs, ...extraImgs])]
+  const files = Array.isArray(p?.files) ? p.files : []
+  const videoFile = files.find(f =>
+    (f.productFileSpec || '').toLowerCase().includes('video') ||
+    /\.(mp4|webm)(\?|$)/i.test(f.productFilePath || '') ||
+    String(f.productFilePath || '').startsWith('data:video/')
+  )
+  const pdfFile = files.find(f =>
+    (f.productFileSpec || '').toLowerCase().includes('pdf') ||
+    /\.pdf(\?|$)/i.test(f.productFilePath || '') ||
+    String(f.productFilePath || '').startsWith('data:application/pdf')
+  )
+  return {
+    images: allImgs,
+    primaryImage: allImgs[0] || buildProductFallbackSvg(p),
+    videoUrl: p?.videoUrl ?? (videoFile?.productFilePath || ''),
+    pdfUrl: p?.pdfFilePath ?? (pdfFile?.productFilePath || ''),
+    pdfName: pdfFile?.productFileName || 'spec.pdf',
+  }
+}
 
 export default function ProductsPage() {
   const [rows, setRows] = useState([])
@@ -55,11 +96,38 @@ export default function ProductsPage() {
   const save = async (e) => {
     e.preventDefault()
     try {
+      const imageUrls = splitMediaUrls(modal.imagePath)
+      const files = []
+      if (modal.videoUrl && modal.videoUrl.trim()) {
+        files.push({
+          productFileName: 'intro-video.mp4',
+          productFilePath: modal.videoUrl.trim(),
+          productFileSpec: 'video/mp4',
+          productFileDesc: 'Video giới thiệu hàng hóa',
+          flagIsFilePath: true,
+        })
+      }
+      if (modal.pdfFilePath && modal.pdfFilePath.trim()) {
+        files.push({
+          productFileName: modal.pdfFileName || 'spec-doc.pdf',
+          productFilePath: modal.pdfFilePath.trim(),
+          productFileSpec: 'application/pdf',
+          productFileDesc: 'Tài liệu đặc tả PDF',
+          flagIsFilePath: true,
+        })
+      }
       const payload = {
         ...modal,
         upBuy: Number(modal.upBuy || 0),
         upSell: Number(modal.upSell || 0),
         valConvert: Number(modal.valConvert || 1),
+        images: imageUrls.map((u, idx) => ({
+          productImagePath: u,
+          productImageName: `product-${idx + 1}.png`,
+          flagIsImagePath: true,
+          flagPrimaryImage: idx === 0,
+        })),
+        files,
       }
       if (modal.id) await api.updateProduct(modal.id, payload)
       else await api.createProduct(payload)
@@ -67,6 +135,52 @@ export default function ProductsPage() {
       flash(true, 'Đã lưu hàng hóa!')
       load(page, kw)
     } catch (err) { flash(false, err.message) }
+  }
+
+  const openEditProduct = async (p) => {
+    let source = p
+    try {
+      const full = await api.product(p.id)
+      if (full) source = full
+    } catch { /* fallback to row */ }
+    const media = extractProductMedia(source)
+    setModal({
+      ...source,
+      imagePath: media.images.join('\n'),
+      videoUrl: media.videoUrl,
+      pdfFilePath: media.pdfUrl,
+      pdfFileName: media.pdfName,
+    })
+  }
+
+  const openDetailProduct = async (p) => {
+    setDetail(p)
+    try {
+      const full = await api.product(p.id)
+      if (full) setDetail(full)
+    } catch { /* keep row summary */ }
+  }
+
+  const handleModalMediaFile = (field, file, append = false) => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : ''
+      if (!dataUrl) return
+      setModal(prev => {
+        if (!prev) return prev
+        if (append) {
+          const cur = (prev[field] || '').trim()
+          return { ...prev, [field]: cur ? `${cur}\n${dataUrl}` : dataUrl }
+        }
+        return {
+          ...prev,
+          [field]: dataUrl,
+          ...(field === 'pdfFilePath' ? { pdfFileName: file.name || 'spec-doc.pdf' } : {}),
+        }
+      })
+    }
+    reader.readAsDataURL(file)
   }
 
   const openBom = async (p) => {
@@ -117,10 +231,30 @@ export default function ProductsPage() {
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Mã HH</th><th>Tên hàng hóa</th><th>Loại</th><th>Nhóm</th><th>ĐVT</th><th className="right">Giá bán</th><th>VAT</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <thead><tr><th>Ảnh / Media</th><th>Mã HH</th><th>Tên hàng hóa</th><th>Loại</th><th>Nhóm</th><th>ĐVT</th><th className="right">Giá bán</th><th>VAT</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>
-            {rows.map(p => (
-              <tr key={p.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => setDetail(p)}>
+            {rows.map(p => {
+              const media = extractProductMedia(p)
+              const fallbackSvg = buildProductFallbackSvg(p)
+              return (
+              <tr key={p.id} className="clickable" title="Nhấp đúp để xem chi tiết" onDoubleClick={() => openDetailProduct(p)}>
+                <td onClick={e => e.stopPropagation()}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <img
+                      src={media.primaryImage}
+                      alt={p.productName}
+                      data-zoomable="1"
+                      data-zoom-title={`${p.productCodeUser || p.productCode} — ${p.productName}`}
+                      onError={e => { if (e.currentTarget.src !== fallbackSvg) e.currentTarget.src = fallbackSvg }}
+                      style={{ width: 44, height: 32, objectFit: 'cover', borderRadius: 6, border: '1px solid #cbd5e1', cursor: 'zoom-in', background: '#f8fafc' }}
+                    />
+                    {(media.videoUrl || media.pdfUrl) && (
+                      <span className="muted" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+                        {media.videoUrl ? '🎬' : ''}{media.pdfUrl ? ' 📄' : ''}
+                      </span>
+                    )}
+                  </div>
+                </td>
                 <td className="mono">{p.productCodeUser || p.productCode}</td>
                 <td><b>{p.productName}</b></td>
                 <td>{p.productTypeName || p.productType}</td>
@@ -131,14 +265,15 @@ export default function ProductsPage() {
                 <td><StatusBadge value={p.flagActive} /></td>
                 <td onClick={e => e.stopPropagation()}>
                   <div className="row">
-                    <button type="button" className="btn ghost xs" onClick={() => setModal({ ...p })}>Sửa</button>
+                    <button type="button" className="btn ghost xs" onClick={() => openEditProduct(p)}>Sửa</button>
                     <button type="button" className="btn ghost xs" onClick={() => openBom(p)}>BOM</button>
                     <button type="button" className="btn danger xs" onClick={async () => { await api.deleteProducts([p.id]); flash(true, 'Đã xóa hàng hóa!'); load(page, kw) }}>Xóa</button>
                   </div>
                 </td>
               </tr>
-            ))}
-            {rows.length === 0 && <tr><td colSpan={9} className="center muted">Chưa có hàng hóa.</td></tr>}
+              )
+            })}
+            {rows.length === 0 && <tr><td colSpan={10} className="center muted">Chưa có hàng hóa.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -158,6 +293,46 @@ export default function ProductsPage() {
             <div><label>ĐVT</label><input value={modal.unitCode || ''} onChange={e => setModal(p => ({ ...p, unitCode: e.target.value }))} /></div>
             <div><label>Giá mua</label><input type="number" value={modal.upBuy ?? 0} onChange={e => setModal(p => ({ ...p, upBuy: e.target.value }))} /></div>
             <div><label>Giá bán</label><input type="number" value={modal.upSell ?? 0} onChange={e => setModal(p => ({ ...p, upSell: e.target.value }))} /></div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label>Ảnh sản phẩm (URL hoặc data:image — mỗi dòng 1 ảnh)</label>
+              <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+                <textarea rows={2} style={{ flex: 1 }} value={modal.imagePath || ''} onChange={e => setModal(p => ({ ...p, imagePath: e.target.value }))} placeholder="https://... hoặc data:image/svg+xml;utf8,..." />
+                <label className="btn ghost sm" style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  + Chọn ảnh
+                  <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { handleModalMediaFile('imagePath', e.target.files?.[0], true); e.target.value = '' }} />
+                </label>
+              </div>
+              {splitMediaUrls(modal.imagePath).length > 0 && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                  {splitMediaUrls(modal.imagePath).map((u, i) => (
+                    <img key={i} src={u} alt={`Preview ${i + 1}`} data-zoomable="1" style={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 6, border: '1px solid #cbd5e1' }} />
+                  ))}
+                </div>
+              )}
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label>Video giới thiệu sản phẩm (MP4 / WebM URL hoặc tải tệp)</label>
+              <div className="row" style={{ gap: 8 }}>
+                <input style={{ flex: 1 }} value={modal.videoUrl || ''} onChange={e => setModal(p => ({ ...p, videoUrl: e.target.value }))} placeholder="https://.../intro.mp4 hoặc data:video/mp4;..." />
+                <label className="btn ghost sm" style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  + Chọn MP4
+                  <input type="file" accept="video/mp4,video/webm,video/*" style={{ display: 'none' }} onChange={e => { handleModalMediaFile('videoUrl', e.target.files?.[0], false); e.target.value = '' }} />
+                </label>
+              </div>
+              {modal.videoUrl && (
+                <video controls preload="metadata" src={modal.videoUrl} style={{ width: '100%', maxHeight: 180, borderRadius: 8, marginTop: 8, background: '#0f172a' }} />
+              )}
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label>Tài liệu PDF đặc tả / HDSD (URL hoặc tải tệp PDF)</label>
+              <div className="row" style={{ gap: 8 }}>
+                <input style={{ flex: 1 }} value={modal.pdfFilePath || ''} onChange={e => setModal(p => ({ ...p, pdfFilePath: e.target.value }))} placeholder="/docs/HDSD.pdf hoặc data:application/pdf;..." />
+                <label className="btn ghost sm" style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  + Chọn PDF
+                  <input type="file" accept="application/pdf,.pdf" style={{ display: 'none' }} onChange={e => { handleModalMediaFile('pdfFilePath', e.target.files?.[0], false); e.target.value = '' }} />
+                </label>
+              </div>
+            </div>
           </form>
         </Modal>
       )}
@@ -196,10 +371,48 @@ export default function ProductsPage() {
             <>
               <button type="button" className="btn gray sm" onClick={() => setDetail(null)}>Đóng</button>
               <button type="button" className="btn ghost sm" onClick={() => { const p = detail; setDetail(null); openBom(p) }}>Xem BOM</button>
-              <button type="button" className="btn sm" onClick={() => { const p = detail; setDetail(null); setModal({ ...p }) }}>Chỉnh sửa</button>
+              <button type="button" className="btn sm" onClick={() => { const p = detail; setDetail(null); openEditProduct(p) }}>Chỉnh sửa</button>
             </>
           }
         >
+          {(() => {
+            const media = extractProductMedia(detail)
+            const fallbackSvg = buildProductFallbackSvg(detail)
+            const imgs = media.images.length > 0 ? media.images : [fallbackSvg]
+            return (
+              <div style={{ display: 'grid', gap: 12, marginBottom: 14, padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>Hình ảnh, Video &amp; Tài liệu PDF Sản phẩm</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {imgs.map((u, idx) => (
+                    <img
+                      key={idx}
+                      src={u}
+                      alt={`${detail.productName} (${idx + 1})`}
+                      data-zoomable="1"
+                      data-zoom-title={`${detail.productCodeUser || detail.productCode} — ${detail.productName}`}
+                      onError={e => { if (e.currentTarget.src !== fallbackSvg) e.currentTarget.src = fallbackSvg }}
+                      style={{ width: idx === 0 ? 180 : 88, height: idx === 0 ? 120 : 66, objectFit: 'cover', borderRadius: 8, border: '1px solid #cbd5e1', cursor: 'zoom-in', background: '#fff' }}
+                    />
+                  ))}
+                </div>
+                {media.videoUrl && (
+                  <video controls preload="metadata" src={media.videoUrl} style={{ width: '100%', maxHeight: 220, borderRadius: 8, background: '#0f172a' }} />
+                )}
+                {media.pdfUrl && (
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn ghost xs"
+                      onClick={() => openPdfPreview({ url: media.pdfUrl, title: `${detail.productName} — ${media.pdfName}`, fileName: media.pdfName })}
+                    >
+                      📄 Xem PDF ({media.pdfName})
+                    </button>
+                    <a className="btn xs" href={media.pdfUrl} download={media.pdfName} target="_blank" rel="noopener noreferrer">Tải PDF</a>
+                  </div>
+                )}
+              </div>
+            )
+          })()}
           <DetailFieldGrid record={detail} />
         </DetailDrawer>
       )}

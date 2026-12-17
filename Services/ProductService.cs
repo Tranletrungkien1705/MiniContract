@@ -232,7 +232,7 @@ public class ProductService(AppDbContext db) : IProductService
     private static readonly Regex SafeCodeRegex = new(@"^[A-Za-z0-9._\-]+$", RegexOptions.Compiled);
     private static readonly Regex SpecialNameRegex = new(@"[<>""';\\/*?|:!@#$%^&()=+\[\]{}]", RegexOptions.Compiled);
     private static readonly HashSet<string> AllowedTypes = new(StringComparer.OrdinalIgnoreCase) { "PRODUCT", "SERVICE", "COMBO" };
-    private static readonly Regex AllowedFileExtRegex = new(@"\.(doc|docx|xls|xlsx|ppt|pptx|pdf|gif|jpg|jpeg|png|bmp|rar|zip|7z)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex AllowedFileExtRegex = new(@"\.(doc|docx|xls|xlsx|ppt|pptx|pdf|gif|jpg|jpeg|png|bmp|svg|webp|mp4|webm|rar|zip|7z)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public async Task<ProductLookupsVm> GetLookupsAsync() => new(
         await db.ProductTypeMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync(),
@@ -249,6 +249,8 @@ public class ProductService(AppDbContext db) : IProductService
 
         var query = db.Products
             .Include(p => p.Attributes)
+            .Include(p => p.Images)
+            .Include(p => p.Files)
             .Where(p => p.ProductLevelSys == "ROOTPRD")
             .AsQueryable();
 

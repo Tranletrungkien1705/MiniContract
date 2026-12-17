@@ -735,6 +735,34 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
+        // Bảo đảm mọi Product đều có ít nhất 1 ảnh SVG data URI hợp lệ để <img> không bao giờ 404
+        var productsMissingImage = await db.Products
+            .Where(p => !db.ProductImages.Any(img => img.ProductId == p.Id && img.FlagActive))
+            .ToListAsync();
+        if (productsMissingImage.Count > 0)
+        {
+            foreach (var prod in productsMissingImage)
+            {
+                var bg = prod.ProductType == "SERVICE" ? "%230284c7" : prod.ProductType == "COMBO" ? "%237c3aed" : "%230d9488";
+                var label = System.Net.WebUtility.HtmlEncode(prod.ProductCodeUser.Length > 20 ? prod.ProductCodeUser[..20] : prod.ProductCodeUser);
+                var name = System.Net.WebUtility.HtmlEncode(prod.ProductName.Length > 26 ? prod.ProductName[..26] : prod.ProductName);
+                var svgData = $"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='160'><rect width='240' height='160' rx='10' fill='{bg}'/><text x='50%25' y='44%25' fill='white' font-size='14' font-weight='bold' text-anchor='middle'>{label}</text><text x='50%25' y='64%25' fill='%23e2e8f0' font-size='11' text-anchor='middle'>{name}</text></svg>";
+                db.ProductImages.Add(new ProductImage
+                {
+                    OrgId = prod.OrgId,
+                    ProductId = prod.Id,
+                    Idx = 0,
+                    ProductCode = prod.ProductCode,
+                    ProductImageName = $"{prod.ProductCodeUser}.svg",
+                    ProductImagePath = svgData,
+                    FlagIsImagePath = true,
+                    FlagPrimaryImage = true,
+                    FlagActive = true
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
         if (!await db.FinishedContractReasons.AnyAsync())
         {
             db.FinishedContractReasons.AddRange(

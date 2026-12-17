@@ -1467,6 +1467,10 @@ public class ApiV1Controller(
         p.ProductCodeBase, p.ProductCodeRoot, p.ProductType, p.ProductTypeName, p.ProductGrpCode, p.ProductGrpName,
         p.BrandCode, p.BrandName, p.ProductName, p.ProductBarCode, p.UnitCode, p.ValConvert,
         p.FlagBuy, p.FlagSell, p.UPBuy, p.UPSell, p.VATRateCode, p.VATRate, p.FlagActive,
+        p.ProductMnfUrl, p.ProductDrawing, p.ProductUserGuide,
+        primaryImageUrl = p.Images.OrderBy(i => i.Idx).Select(i => i.ProductImagePath).FirstOrDefault(),
+        images = p.Images.OrderBy(i => i.Idx).Select(i => new { i.Id, i.Idx, i.ProductImagePath, i.ProductImageName, i.ProductImageDesc, i.FlagIsImagePath, i.FlagPrimaryImage, i.FlagActive }),
+        files = p.Files.OrderBy(f => f.Idx).Select(f => new { f.Id, f.Idx, f.ProductFileName, f.ProductFilePath, f.ProductFileSpec, f.ProductFileDesc, f.FlagIsFilePath, f.FlagActive }),
         countPrdBase, subUnitCount, p.CreatedAt, p.UpdatedAt
     };
 
