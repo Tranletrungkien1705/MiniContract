@@ -184,7 +184,7 @@ export default function DashboardPage() {
       stepNo: 7,
       phase: 'done',
       title: 'Lưu trữ Số, Tra cứu & Báo cáo SLA',
-      subtitle: 'Lưu kho hồ sơ đã ký, truy xuất Audit Trail & xuất báo cáo SLA/BI.',
+      subtitle: 'Lưu kho hồ sơ đã ký, truy xuất Nhật ký theo dõi thay đổi & xuất báo cáo SLA/BI.',
       role: 'Quản lý',
       count: dash?.completed ?? 0,
       countLabel: 'hoàn tất',

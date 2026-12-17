@@ -15,6 +15,7 @@ export default function ESignPortalPage() {
   const [otpInput, setOtpInput] = useState('')
   const [signingReason, setSigningReason] = useState('Đồng ý ký xác nhận hợp đồng điện tử')
   const [contractCode, setContractCode] = useState(sp.get('contractCode') || '')
+  const [contractsList, setContractsList] = useState([])
   const [otps, setOtps] = useState([])
   const [genForm, setGenForm] = useState({ contractCode: '', partyCode: 'PARTY_B', channelType: 'EMAIL', recipient: '' })
   const [notifs, setNotifs] = useState([])
@@ -24,14 +25,27 @@ export default function ESignPortalPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
-  const loadPortal = async (tok = token) => {
+  const loadPortal = async (tok = token, explicit = false) => {
+    const cleanTok = String(tok || '').trim()
+    if (!cleanTok) {
+      setSignVm(null)
+      if (explicit) flash(false, 'Vui lòng chọn hợp đồng hoặc nhập mã phiên ký để tải hồ sơ ký.')
+      return
+    }
     try {
-      const r = await api.customerSign(tok || undefined)
+      const r = await api.customerSign(cleanTok)
       setSignVm(r)
       if (r?.contractCode) {
         setGenForm(p => ({ ...p, contractCode: p.contractCode || r.contractCode }))
       }
     } catch (e) { flash(false, e.message) }
+  }
+
+  const loadContractsList = async () => {
+    try {
+      const r = await api.contracts({ page: 0, pageSize: 20 })
+      setContractsList(r.items || [])
+    } catch { /* ignore */ }
   }
 
   const toArr = (r) => Array.isArray(r)
@@ -57,7 +71,8 @@ export default function ESignPortalPage() {
     if (t && ['portal', 'otp', 'notif'].includes(t)) setTab(t)
     const qTok = sp.get('token') || sp.get('contractCode') || ''
     if (qTok && qTok !== token) setToken(qTok)
-    loadPortal(qTok || token)
+    loadPortal(qTok || token, false)
+    loadContractsList()
     loadOtps()
     loadNotifs()
   }, [sp])
@@ -144,12 +159,40 @@ export default function ESignPortalPage() {
       {tab === 'portal' && (
         <>
           <div className="filter-bar">
+            {contractsList.length > 0 && (
+              <div className="f-item" style={{ minWidth: 220 }}>
+                <label>Chọn nhanh hợp đồng</label>
+                <select
+                  value={contractsList.some(c => c.code === token) ? token : ''}
+                  onChange={e => {
+                    const nextCode = e.target.value
+                    setToken(nextCode)
+                    if (nextCode) loadPortal(nextCode, true)
+                  }}
+                >
+                  <option value="">-- Chọn hợp đồng cần ký --</option>
+                  {contractsList.map(c => (
+                    <option key={c.id || c.code} value={c.code}>
+                      {c.code} — {c.title || c.contractNo || 'Hợp đồng'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="f-item" style={{ flex: 1 }}>
               <label>Mã phiên ký hoặc Mã hợp đồng</label>
-              <input value={token} placeholder="Nhập mã phiên ký hoặc để trống lấy hợp đồng đang chờ ký..." onChange={e => setToken(e.target.value)} />
+              <input value={token} placeholder="Nhập mã phiên ký hoặc chọn hợp đồng..." onChange={e => setToken(e.target.value)} />
             </div>
-            <button type="button" className="btn sm" onClick={() => loadPortal(token)}>Tải hồ sơ ký</button>
+            <button type="button" className="btn sm" onClick={() => loadPortal(token, true)}>Tải hồ sơ ký</button>
           </div>
+          {!signVm && (
+            <div className="card" style={{ background: '#f8fafc' }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>Chưa chọn hồ sơ phiên ký</div>
+              <div className="muted">
+                Chọn một hợp đồng từ danh sách phía trên hoặc nhập Mã phiên ký (Token) / Mã hợp đồng và bấm <strong>Tải hồ sơ ký</strong> để mở giao diện ký đối tác.
+              </div>
+            </div>
+          )}
           {signVm && (
             <div className="card" style={{ background: '#f8fafc' }}>
               {isCompleted && (

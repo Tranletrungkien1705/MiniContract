@@ -33,15 +33,21 @@ export function CustomerSignPublicPage() {
   const drawingRef = useRef(false)
   const lastPtRef = useRef(null)
 
-  const load = async (tok = token) => {
+  const load = async (tok = token, explicit = false) => {
+    const cleanTok = String(tok || '').trim()
+    if (!cleanTok) {
+      setVm(null)
+      if (explicit) setMsg({ ok: false, text: 'Vui lòng nhập mã phiên ký (Token) hoặc Mã hợp đồng để tải hồ sơ.' })
+      return
+    }
     try {
-      const r = await api.customerSign(tok || undefined)
+      const r = await api.customerSign(cleanTok)
       setVm(r)
       if (r?.userNameSign) setTypedName(prev => prev || r.userNameSign)
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
 
-  useEffect(() => { load(initialTok) }, [initialTok])
+  useEffect(() => { load(initialTok, false) }, [initialTok])
 
   useEffect(() => {
     if (signMode === 'TYPE') {
@@ -151,10 +157,19 @@ export function CustomerSignPublicPage() {
           <div className="filter-bar">
             <div className="f-item" style={{ flex: 1 }}>
               <label>Mã phiên ký (Token) hoặc Mã Hợp đồng</label>
-              <input value={token} onChange={e => setToken(e.target.value)} placeholder="Nhập mã token hoặc để trống lấy phiên đang chờ ký..." />
+              <input value={token} onChange={e => setToken(e.target.value)} placeholder="Nhập mã phiên ký (Token) hoặc Mã hợp đồng..." />
             </div>
-            <button type="button" className="btn sm" onClick={() => load(token)}>Tải hồ sơ ký</button>
+            <button type="button" className="btn sm" onClick={() => load(token, true)}>Tải hồ sơ ký</button>
           </div>
+
+          {!vm && (
+            <div className="card" style={{ background: '#f8fafc', marginTop: 8 }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>Hướng dẫn truy cập Cổng Ký Khách hàng</div>
+              <div className="muted">
+                Vui lòng truy cập từ liên kết mời ký được gửi qua Email/Zalo (chứa tham số <code>?token=...</code>), hoặc nhập Mã phiên ký / Mã hợp đồng ở trên và bấm <strong>Tải hồ sơ ký</strong>.
+              </div>
+            </div>
+          )}
 
           {vm && (
             <>

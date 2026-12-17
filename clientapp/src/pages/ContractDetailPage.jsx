@@ -2551,18 +2551,18 @@ function ContractAuthoringFullPage({ mode, initial, loadingInitial, onCancel, on
           </button>
         </div>
         <div className="table-wrap" data-no-row-detail="true" style={{ marginBottom: 10 }}>
-          <table>
+          <table style={{ tableLayout: 'fixed', width: '100%' }}>
             <thead>
               <tr>
-                <th style={{ width: 40 }}>TT</th>
-                <th style={{ width: 135 }}>Vai trò</th>
-                <th>Tên đơn vị / Cá nhân *</th>
-                <th>MST / CCCD</th>
-                <th>Email</th>
-                <th>SĐT</th>
-                <th>Người đại diện</th>
-                <th style={{ width: 110 }}>Giá trị</th>
-                <th style={{ width: 120 }}>Chọn KH / Xóa</th>
+                <th style={{ width: '4%' }}>TT</th>
+                <th style={{ width: '12%' }}>Vai trò</th>
+                <th style={{ width: '17%' }}>Tên đơn vị / Cá nhân *</th>
+                <th style={{ width: '12%' }}>MST / CCCD</th>
+                <th style={{ width: '14%' }}>Email</th>
+                <th style={{ width: '11%' }}>SĐT</th>
+                <th style={{ width: '12%' }}>Người đại diện</th>
+                <th style={{ width: '9%' }}>Giá trị</th>
+                <th style={{ width: '9%' }}>Chọn KH / Xóa</th>
               </tr>
             </thead>
             <tbody>
