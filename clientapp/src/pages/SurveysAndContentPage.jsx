@@ -34,7 +34,7 @@ export default function SurveysAndContentPage() {
   useEffect(() => {
     loadSurvey(dealer)
     loadEmail(tplType)
-    api.homeAbout().then(setAbout).catch(() => {})
+    api.homeAbout().then(setAbout).catch(e => flash(false, e?.message || 'Không tải được thông tin giới thiệu.'))
   }, [])
 
   const buildSurveyPayload = () => ({

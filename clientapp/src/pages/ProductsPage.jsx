@@ -66,7 +66,7 @@ export default function ProductsPage() {
   }
 
   useEffect(() => {
-    api.productLookups().then(setLookups).catch(() => {})
+    api.productLookups().then(setLookups).catch(e => flash(false, e?.message || 'Không tải được danh mục nhóm hàng.'))
     load(page, kw, pageSize)
   }, [page, pageSize])
 
@@ -287,6 +287,7 @@ export default function ProductsPage() {
             <div><label>Tên hàng hóa *</label><input required value={modal.productName || ''} onChange={e => setModal(p => ({ ...p, productName: e.target.value }))} /></div>
             <div><label>Nhóm hàng</label>
               <select value={modal.productGrpCode || ''} onChange={e => setModal(p => ({ ...p, productGrpCode: e.target.value }))}>
+                <option value="">-- Chọn nhóm hàng --</option>
                 {(lookups?.groups || []).map(g => <option key={g.productGrpCode} value={g.productGrpCode}>{g.productGrpName}</option>)}
               </select>
             </div>

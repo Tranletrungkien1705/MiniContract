@@ -173,7 +173,9 @@ function Shell() {
     try {
       const saved = JSON.parse(localStorage.getItem('mc_operator') || 'null')
       if (saved && saved.userCode) return saved
-    } catch {}
+    } catch (err) {
+      console.warn('Không đọc được phiên người dùng cục bộ:', err?.message || err)
+    }
     return { userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false }
   })
   const [ssoSession, setSsoSession] = useState({ authenticated: false, loading: true, checked: false, ssoLoginUrl: '/api/auth/sso/login', authority: getSsoAuthority() })
@@ -246,7 +248,9 @@ function Shell() {
           localStorage.setItem('mc_operator', JSON.stringify(next))
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        console.warn('Không kiểm tra được phiên /api/v1/auth/me:', err?.message || err)
+      })
   }, [])
 
   useEffect(() => {
@@ -268,7 +272,11 @@ function Shell() {
 
   useEffect(() => {
     if (ssoSession.authenticated) {
-      try { sessionStorage.removeItem('vc_sso_retried') } catch {}
+      try {
+        sessionStorage.removeItem('vc_sso_retried')
+      } catch (err) {
+        console.warn('Không thể xóa cờ vc_sso_retried:', err?.message || err)
+      }
       return
     }
     if (!ssoSession.checked) return
@@ -279,12 +287,19 @@ function Shell() {
     try {
       if (sessionStorage.getItem('vc_sso_retried') !== '1') {
         const t = setTimeout(() => {
-          try { sessionStorage.setItem('vc_sso_retried', '1') } catch {}
+          try {
+            sessionStorage.setItem('vc_sso_retried', '1')
+          } catch (err) {
+            console.warn('Không thể lưu cờ vc_sso_retried:', err?.message || err)
+          }
           startSsoLogin()
         }, 1200)
         return () => clearTimeout(t)
       }
-    } catch {}
+    } catch (err) {
+      console.warn('Không thể kiểm tra trạng thái thử lại SSO:', err?.message || err)
+      setSsoBanner({ ok: false, text: 'Trình duyệt đang chặn sessionStorage, vui lòng bấm Đăng nhập SSO thủ công.' })
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ssoSession.checked, ssoSession.authenticated, ssoError])
 

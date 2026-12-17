@@ -117,7 +117,15 @@ export default function PdfPreviewModal({ url, fetchBlob, title = 'Xem trước 
     } catch { /* fallback below */ }
     if (blobUrl) {
       const w = window.open(blobUrl, '_blank', 'noopener')
-      if (w) setTimeout(() => { try { w.print() } catch {} }, 600)
+      if (w) {
+        setTimeout(() => {
+          try {
+            w.print()
+          } catch (err) {
+            setError(err?.message || 'Trình duyệt chặn hộp thoại in tự động, vui lòng bấm In hoặc Tải PDF.')
+          }
+        }, 600)
+      }
     }
   }
 

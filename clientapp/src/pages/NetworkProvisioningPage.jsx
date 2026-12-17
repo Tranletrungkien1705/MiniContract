@@ -356,19 +356,21 @@ export default function NetworkProvisioningPage() {
             <div>
               <label>Gói hạn mức hợp đồng</label>
               <select
-                value={formModal.packageCode}
+                value={formModal.packageCode || ''}
                 onChange={e => {
                   const pk = packages.find(x => x.code === e.target.value)
                   setFormModal(p => ({ ...p, packageCode: e.target.value, quotaTotal: pk?.defaultQuota || p.quotaTotal }))
                 }}
               >
+                {packages.length === 0 && <option value={formModal.packageCode || ''}>{formModal.packageCode || '-- Chọn gói hạn mức --'}</option>}
                 {packages.map(pk => <option key={pk.code} value={pk.code}>{pk.name}</option>)}
               </select>
             </div>
             <div><label>Hạn mức Hợp đồng (Số lượng)</label><input type="number" value={formModal.quotaTotal} onChange={e => setFormModal(p => ({ ...p, quotaTotal: e.target.value }))} /></div>
             <div>
               <label>Gói Mẫu Hợp đồng phân phối</label>
-              <select value={formModal.templateBundleCode} onChange={e => setFormModal(p => ({ ...p, templateBundleCode: e.target.value }))}>
+              <select value={formModal.templateBundleCode || ''} onChange={e => setFormModal(p => ({ ...p, templateBundleCode: e.target.value }))}>
+                {bundles.length === 0 && <option value={formModal.templateBundleCode || ''}>{formModal.templateBundleCode || '-- Chọn gói mẫu --'}</option>}
                 {bundles.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
               </select>
             </div>
@@ -447,7 +449,8 @@ export default function NetworkProvisioningPage() {
           <div className="card" style={{ background: '#f8fafc', marginBottom: 12 }}>
             <div className="section-h" style={{ marginTop: 0 }}>1. Cấp thêm hạn mức hợp đồng</div>
             <div className="row">
-              <select value={quotaForm.packageCode} onChange={e => setQuotaForm(p => ({ ...p, packageCode: e.target.value }))} style={{ maxWidth: 240 }}>
+              <select value={quotaForm.packageCode || ''} onChange={e => setQuotaForm(p => ({ ...p, packageCode: e.target.value }))} style={{ maxWidth: 240 }}>
+                {packages.length === 0 && <option value={quotaForm.packageCode || ''}>{quotaForm.packageCode || '-- Chọn gói hạn mức --'}</option>}
                 {packages.map(pk => <option key={pk.code} value={pk.code}>{pk.name}</option>)}
               </select>
               <input type="number" value={quotaForm.addQuota} onChange={e => setQuotaForm(p => ({ ...p, addQuota: Number(e.target.value) }))} style={{ width: 130 }} />
@@ -460,7 +463,8 @@ export default function NetworkProvisioningPage() {
           <div className="card" style={{ background: '#f8fafc', marginBottom: 12 }}>
             <div className="section-h" style={{ marginTop: 0 }}>2. Phân phối Gói Mẫu &amp; Bộ đếm Số Hợp đồng</div>
             <div className="row">
-              <select value={tplForm.templateBundleCode} onChange={e => setTplForm(p => ({ ...p, templateBundleCode: e.target.value }))} style={{ maxWidth: 260 }}>
+              <select value={tplForm.templateBundleCode || ''} onChange={e => setTplForm(p => ({ ...p, templateBundleCode: e.target.value }))} style={{ maxWidth: 260 }}>
+                {bundles.length === 0 && <option value={tplForm.templateBundleCode || ''}>{tplForm.templateBundleCode || '-- Chọn gói mẫu --'}</option>}
                 {bundles.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
               </select>
               <input value={tplForm.seqPrefix} onChange={e => setTplForm(p => ({ ...p, seqPrefix: e.target.value }))} style={{ width: 130 }} placeholder="Tiền tố số HĐ" />

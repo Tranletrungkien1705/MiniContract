@@ -243,7 +243,7 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
   useEffect(() => {
     if (!isCreateRoute && contractId) {
       loadDetail(contractId)
-      lookups.sysUsers('').then(r => setSysUsers(r.items || [])).catch(() => {})
+      lookups.sysUsers('').then(r => setSysUsers(r.items || [])).catch(e => flash(false, e?.message || 'Không tải được danh sách người dùng hệ thống.'))
     }
   }, [contractId, isCreateRoute])
 
