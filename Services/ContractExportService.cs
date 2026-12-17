@@ -1011,7 +1011,10 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
                     if (!string.IsNullOrWhiteSpace(v)) return v;
                 }
             }
-            catch { }
+            catch (JsonException ex)
+            {
+                Console.Error.WriteLine($"[ContractExportService] Invalid SignDetailJson for party {party.Id}: {ex.Message}");
+            }
         }
         if (elemImgByParty != null && elemImgByParty.TryGetValue(party.Id, out var img) && !string.IsNullOrWhiteSpace(img))
             return img;

@@ -132,9 +132,10 @@ public sealed class PdfLayoutWriter : IDisposable
             {
                 GlobalFontSettings.FontResolver = new MiniContractFontResolver();
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException ex)
             {
                 // FontResolver đã được thiết lập và sử dụng trước đó trong tiến trình.
+                Console.Error.WriteLine($"[PdfLayoutWriter] GlobalFontSettings.FontResolver already set: {ex.Message}");
             }
             _fontResolverInitialized = true;
         }

@@ -109,6 +109,7 @@ public class ContractEnterpriseService(AppDbContext db, IContractService contrac
     public async Task<List<object>> ListWorkflowContractsAsync(string? workflowStage, string? signingMode, string? q)
     {
         var list = await db.Contracts
+            .AsNoTracking()
             .Include(c => c.Parties)
             .Include(c => c.Type)
             .OrderByDescending(c => c.Id)
@@ -579,7 +580,7 @@ public class ContractEnterpriseService(AppDbContext db, IContractService contrac
                 || (a.CertSerial != null && a.CertSerial.Contains(kw))
                 || (a.ContractCodesSummary != null && a.ContractCodesSummary.Contains(kw)));
         }
-        return await query.OrderByDescending(a => a.ExecutedAtUtc).Take(200).ToListAsync();
+        return await query.AsNoTracking().OrderByDescending(a => a.ExecutedAtUtc).Take(200).ToListAsync();
     }
 
     public async Task<List<ContractClauseTemplate>> ListClauseTemplatesAsync(string? category, string? q, bool currentOnly = false)
@@ -593,7 +594,7 @@ public class ContractEnterpriseService(AppDbContext db, IContractService contrac
             var kw = q.Trim();
             query = query.Where(c => c.ClauseCode.Contains(kw) || c.Title.Contains(kw) || c.Body.Contains(kw));
         }
-        return await query.OrderBy(c => c.ClauseCode).ThenByDescending(c => c.VersionNo).ToListAsync();
+        return await query.AsNoTracking().OrderBy(c => c.ClauseCode).ThenByDescending(c => c.VersionNo).ToListAsync();
     }
 
     public async Task<(bool ok, string msg, ContractClauseTemplate? data)> CreateClauseVersionAsync(ClauseVersionCreateReq req, string actor)

@@ -193,6 +193,7 @@ public sealed class NetworkProvisioningService(AppDbContext db) : INetworkProvis
 
         var total = await query.CountAsync();
         var rows = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .Skip(page * pageSize)
             .Take(pageSize)

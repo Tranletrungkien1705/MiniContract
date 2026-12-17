@@ -310,7 +310,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.Code ?? "").ThenBy(x => x.Name).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.Code ?? "").ThenBy(x => x.Name).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<ContractType>(items, total, page, pageSize);
     }
 
@@ -388,7 +388,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.ProvinceCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.ProvinceCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<ProvinceMaster>(items, total, page, pageSize);
     }
 
@@ -460,7 +460,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<DistrictMaster>(items, total, page, pageSize);
     }
 
@@ -550,7 +550,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).ThenBy(x => x.WardCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.ProvinceCode).ThenBy(x => x.DistrictCode).ThenBy(x => x.WardCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<WardMaster>(items, total, page, pageSize);
     }
 
@@ -642,7 +642,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.AreaBUPattern ?? x.AreaCode).ThenBy(x => x.AreaCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.AreaBUPattern ?? x.AreaCode).ThenBy(x => x.AreaCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<AreaMaster>(items, total, page, pageSize);
     }
 
@@ -781,7 +781,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.CustomerCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.CustomerCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<Customer>(items, total, page, pageSize);
     }
 
@@ -800,7 +800,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.CustomerGrpBUPattern ?? x.CustomerGrpCode).ThenBy(x => x.CustomerGrpCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.CustomerGrpBUPattern ?? x.CustomerGrpCode).ThenBy(x => x.CustomerGrpCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<CustomerGroup>(items, total, page, pageSize);
     }
 
@@ -923,7 +923,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.CustomerSourceBUPattern ?? x.CustomerSourceCode).ThenBy(x => x.CustomerSourceCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.CustomerSourceBUPattern ?? x.CustomerSourceCode).ThenBy(x => x.CustomerSourceCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<CustomerSource>(items, total, page, pageSize);
     }
 
@@ -1045,7 +1045,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
         }
         if (flagActive.HasValue) q = q.Where(x => x.FlagActive == flagActive.Value);
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.GovIDType).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.GovIDType).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<GovIdTypeMaster>(items, total, page, pageSize);
     }
 
@@ -1123,7 +1123,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             var p = $"%{EscapeLike(keyword.Trim())}%";
             q = q.Where(x => EF.Functions.Like(x.GroupCode, p, "\\"));
         }
-        var accesses = await q.OrderBy(x => x.GroupCode).ToListAsync();
+        var accesses = await q.AsNoTracking().OrderBy(x => x.GroupCode).ToListAsync();
         var allGroups = await db.SysGroups.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.GroupCode).ToListAsync();
 
         return new SysAccessDetailVm
@@ -1265,7 +1265,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             var p = $"%{EscapeLike(keyword.Trim())}%";
             userQ = userQ.Where(x => EF.Functions.Like(x.UserCode, p, "\\") || EF.Functions.Like(x.UserName, p, "\\"));
         }
-        var allUsers = await userQ.OrderBy(x => x.UserCode).ToListAsync();
+        var allUsers = await userQ.AsNoTracking().OrderBy(x => x.UserCode).ToListAsync();
         var inGroup = await db.SysUserInGroups.AsNoTracking().Where(x => x.GroupCode == code).OrderBy(x => x.UserCode).ToListAsync();
 
         return new SysGroupUsersVm
@@ -1352,7 +1352,7 @@ public class TurboBWave2Service(AppDbContext db, ITenantContext tenant) : ITurbo
             var p = $"%{EscapeLike(keyword.Trim())}%";
             uq = uq.Where(x => EF.Functions.Like(x.UserCode, p, "\\") || EF.Functions.Like(x.UserName, p, "\\"));
         }
-        var users = await uq.OrderBy(x => x.UserCode).ToListAsync();
+        var users = await uq.AsNoTracking().OrderBy(x => x.UserCode).ToListAsync();
         var types = await db.NotifyTypeMasters.AsNoTracking().OrderBy(x => x.NotifyType).ToListAsync();
         var mappings = await db.UserInNotifyTypes.AsNoTracking().ToListAsync();
 

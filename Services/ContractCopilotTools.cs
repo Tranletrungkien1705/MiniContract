@@ -180,7 +180,7 @@ public sealed class ContractCheckSigningStatusTool(IServiceScopeFactory scopeFac
                 || c.Title.ToLower().Contains(cLower));
         }
 
-        var list = await q.Take(10).ToListAsync(ct);
+        var list = await q.AsNoTracking().Take(10).ToListAsync(ct);
         var rows = list.Select(c =>
         {
             var signedCount = c.Parties.Count(p => p.HasSigned);

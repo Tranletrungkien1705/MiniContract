@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniContract.Data;
+using MiniContract.Endpoints;
 using MiniContract.Models;
 using MiniContract.Services;
 using Serilog;
@@ -218,6 +219,7 @@ app.MapPost("/api/import/contracts", async (List<ImportContractDto> rows, AppDbC
 }).RequireAuthorization();
 
 app.UseVinaCorePlatform();
+app.MapBulkEnvelopeEndpoints(conn);
 app.MapControllers();
 app.MapFallbackToFile("index.html");
 app.Run();

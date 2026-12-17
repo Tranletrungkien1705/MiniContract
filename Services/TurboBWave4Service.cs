@@ -411,7 +411,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
     // ── 3-5. Mst_Customer (MainInformation, AdditionalInformation, Modals) ─
     public async Task<CustomerWave4Vm> GetCustomerWave4Async(string? customerCodeSys = null, string? customerCode = null)
     {
-        var customers = await db.Customers.OrderBy(x => x.Id).ToListAsync();
+        var customers = await db.Customers.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
         Customer? selected = null;
         var sysKey = (customerCodeSys ?? "").Trim();
         var codeKey = (customerCode ?? "").Trim();
@@ -438,16 +438,16 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
             Extended = ext,
             CustomDataDict = dict,
             Customers = customers,
-            CustomerTypes = await db.CustomerTypeMasters.Where(x => x.FlagActive).OrderBy(x => x.CustomerTypeName).ToListAsync(),
-            CustomerGroups = await db.CustomerGroups.Where(x => x.FlagActive).OrderBy(x => x.CustomerGrpName).ToListAsync(),
-            CustomerSources = await db.CustomerSources.Where(x => x.FlagActive).OrderBy(x => x.CustomerSourceName).ToListAsync(),
-            Provinces = await db.ProvinceMasters.Where(x => x.FlagActive).OrderBy(x => x.ProvinceName).ToListAsync(),
-            Districts = await db.DistrictMasters.Where(x => x.FlagActive).OrderBy(x => x.DistrictName).ToListAsync(),
-            Wards = await db.WardMasters.Where(x => x.FlagActive).OrderBy(x => x.WardName).ToListAsync(),
-            Areas = await db.AreaMasters.Where(x => x.FlagActive).OrderBy(x => x.AreaName).ToListAsync(),
-            GovIdTypes = await db.GovIdTypeMasters.Where(x => x.FlagActive).OrderBy(x => x.GovIDTypeName).ToListAsync(),
-            DynamicFields = await db.CustomerDynamicFields.Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync(),
-            ZaloCustomers = await db.ZaloCustomerInfos.Where(x => x.FlagActive).OrderBy(x => x.display_name).ToListAsync(),
+            CustomerTypes = await db.CustomerTypeMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerTypeName).ToListAsync(),
+            CustomerGroups = await db.CustomerGroups.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerGrpName).ToListAsync(),
+            CustomerSources = await db.CustomerSources.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerSourceName).ToListAsync(),
+            Provinces = await db.ProvinceMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.ProvinceName).ToListAsync(),
+            Districts = await db.DistrictMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.DistrictName).ToListAsync(),
+            Wards = await db.WardMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.WardName).ToListAsync(),
+            Areas = await db.AreaMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.AreaName).ToListAsync(),
+            GovIdTypes = await db.GovIdTypeMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.GovIDTypeName).ToListAsync(),
+            DynamicFields = await db.CustomerDynamicFields.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync(),
+            ZaloCustomers = await db.ZaloCustomerInfos.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.display_name).ToListAsync(),
             IsCreate = isCreate
         };
     }
@@ -681,7 +681,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
     }
 
     public Task<List<CustomerDynamicField>> ListCustomerDynamicFieldsAsync()
-        => db.CustomerDynamicFields.OrderBy(x => x.Id).ToListAsync();
+        => db.CustomerDynamicFields.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
 
     public async Task<(bool ok, string msg, CustomerDynamicField? data)> CreateCustomerDynamicFieldAsync(CustomerDynamicFieldInput input)
     {
@@ -746,6 +746,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
             return new CustomerCheckResultVm { Success = true, Action = "0" };
 
         var candidates = await db.Customers
+            .AsNoTracking()
             .Where(x => (!string.IsNullOrEmpty(phone) && x.CustomerMobilePhone == phone)
                      || (!string.IsNullOrEmpty(email) && x.ContactEmail == email)
                      || (!string.IsNullOrEmpty(mst) && x.MST == mst))
@@ -904,7 +905,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
     // ── 6-7. Mst_Product (GetBOM, ProductOtherInformation) ───────────────
     public async Task<ProductBomPageVm> GetBomPageAsync(string? productCodeParent = null, string? keyword = null)
     {
-        var allProducts = await db.Products.Where(x => x.ProductLevelSys == "ROOTPRD").OrderBy(x => x.Id).ToListAsync();
+        var allProducts = await db.Products.AsNoTracking().Where(x => x.ProductLevelSys == "ROOTPRD").OrderBy(x => x.Id).ToListAsync();
         var parentKey = (productCodeParent ?? "").Trim();
         Product? parent = !string.IsNullOrEmpty(parentKey)
             ? allProducts.FirstOrDefault(x => x.ProductCode == parentKey)
@@ -913,9 +914,9 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         var selectedParentCode = parent?.ProductCode ?? "";
         var bomItems = string.IsNullOrEmpty(selectedParentCode)
             ? []
-            : await db.PrdBoms.Where(x => x.ProductCodeParent == selectedParentCode).OrderBy(x => x.Id).ToListAsync();
+            : await db.PrdBoms.AsNoTracking().Where(x => x.ProductCodeParent == selectedParentCode).OrderBy(x => x.Id).ToListAsync();
 
-        var candidatesQuery = db.Products.Where(x => x.ProductLevelSys == "ROOTPRD" && !x.FlagFG && x.ProductCode != selectedParentCode);
+        var candidatesQuery = db.Products.AsNoTracking().Where(x => x.ProductLevelSys == "ROOTPRD" && !x.FlagFG && x.ProductCode != selectedParentCode);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var pat = $"%{keyword.Trim()}%";
@@ -924,7 +925,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
                 EF.Functions.Like(x.ProductCodeUser, pat) ||
                 EF.Functions.Like(x.ProductName, pat));
         }
-        var candidates = await candidatesQuery.OrderBy(x => x.ProductName).Take(50).ToListAsync();
+        var candidates = await candidatesQuery.AsNoTracking().OrderBy(x => x.ProductName).Take(50).ToListAsync();
 
         return new ProductBomPageVm
         {
@@ -1013,7 +1014,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
 
     public async Task<ProductOtherInfoVm> GetProductOtherInfoAsync(string? productCode = null)
     {
-        var products = await db.Products.Where(x => x.ProductLevelSys == "ROOTPRD").OrderBy(x => x.Id).ToListAsync();
+        var products = await db.Products.AsNoTracking().Where(x => x.ProductLevelSys == "ROOTPRD").OrderBy(x => x.Id).ToListAsync();
         var key = (productCode ?? "").Trim();
         var selected = !string.IsNullOrEmpty(key)
             ? products.FirstOrDefault(x => x.ProductCode == key)
@@ -1024,7 +1025,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         {
             Product = selected,
             Products = products,
-            DynamicFields = await db.ProductDynamicFields.Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync(),
+            DynamicFields = await db.ProductDynamicFields.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync(),
             DynamicValues = ParseDynamicDict(selected.ListOfPrdDynamicFieldValue)
         };
     }
@@ -1135,10 +1136,10 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         string? finishCustomerName = null)
     {
         var normType = NormalizeTemplateType(templateType);
-        var contracts = await db.Contracts.Include(x => x.Parties).OrderByDescending(x => x.Id).Take(30).ToListAsync();
+        var contracts = await db.Contracts.AsNoTracking().Include(x => x.Parties).OrderByDescending(x => x.Id).Take(30).ToListAsync();
         var key = (contractCode ?? "").Trim();
         var contract = !string.IsNullOrEmpty(key)
-            ? contracts.FirstOrDefault(x => x.Code == key) ?? await db.Contracts.Include(x => x.Parties).FirstOrDefaultAsync(x => x.Code == key)
+            ? contracts.FirstOrDefault(x => x.Code == key) ?? await db.Contracts.AsNoTracking().Include(x => x.Parties).FirstOrDefaultAsync(x => x.Code == key)
             : contracts.FirstOrDefault();
 
         var emailCfg = await db.ChannelEmailConfigs.FirstOrDefaultAsync();
@@ -1149,6 +1150,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
 
         var cCode = contract?.Code ?? "HD-2026-0001";
         var logs = await db.EmailContentDispatchLogs
+            .AsNoTracking()
             .Where(x => x.TemplateType == normType)
             .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Take(20).ToListAsync();
@@ -1249,6 +1251,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
         var code = string.IsNullOrWhiteSpace(messageCode) ? "session-expired" : messageCode.Trim();
         var (msgText, subText, sev) = ResolveNotificationTexts(code);
         var records = await db.ESignNotificationRecords
+            .AsNoTracking()
             .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Take(30).ToListAsync();
 

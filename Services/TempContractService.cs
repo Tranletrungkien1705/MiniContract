@@ -188,6 +188,7 @@ public class TempContractService(AppDbContext db) : ITempContractService
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
 
         var items = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .Skip(page * pageSize)

@@ -89,7 +89,6 @@ body {
 .kpi-val, .kpi .v { font-size: 23px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .kpi-sub, .kpi .s { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .delta-up { color: var(--ok); background: var(--ok-bg); padding: 1px 6px; border-radius: 99px; font-weight: 700; font-size: 11px; }
-.delta-down { color: var(--err); background: var(--err-bg); padding: 1px 6px; border-radius: 99px; font-weight: 700; font-size: 11px; }
 .charts-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; margin-bottom: 18px; }
 @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
 
@@ -178,13 +177,6 @@ tbody tr.clickable { cursor: pointer; }
 .step-node.done .step-label, .step-node.active .step-label { color: var(--text); }
 .step-line { flex: 1; height: 2px; background: #e2e8f0; margin: 0 10px; min-width: 18px; }
 .step-node.done .step-line { background: var(--ok); }
-
-/* ── Legacy Funnel, Progress Bar, Legal Print Sheet & Skeleton ─────────────── */
-.funnel .bar { display: flex; align-items: center; gap: 10px; margin: 7px 0; }
-.funnel .lbl { width: 140px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
-.funnel .track { flex: 1; background: var(--brand-soft); border-radius: 6px; height: 18px; overflow: hidden; }
-.funnel .fill { height: 100%; background: linear-gradient(90deg, var(--brand), var(--accent)); border-radius: 6px; transition: width .25s; }
-.funnel .n { width: 42px; text-align: right; font-weight: 700; font-size: 13px; }
 
 .progress-track { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
 .progress-fill { height: 100%; background: linear-gradient(90deg, var(--brand), var(--accent)); border-radius: 999px; transition: width .25s; }

@@ -235,12 +235,12 @@ public class ProductService(AppDbContext db) : IProductService
     private static readonly Regex AllowedFileExtRegex = new(@"\.(doc|docx|xls|xlsx|ppt|pptx|pdf|gif|jpg|jpeg|png|bmp|rar|zip|7z)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public async Task<ProductLookupsVm> GetLookupsAsync() => new(
-        await db.ProductTypeMasters.Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync(),
-        await db.ProductGroups.Where(x => x.FlagActive).OrderBy(x => x.ProductGrpLevel).ThenBy(x => x.ProductGrpName).ToListAsync(),
-        await db.ProductBrands.Where(x => x.FlagActive).OrderBy(x => x.BrandName).ToListAsync(),
-        (await db.VatRates.Where(x => x.FlagActive).ToListAsync()).OrderBy(x => x.VATRate).ToList(),
-        await db.ProductAttributes.Where(x => x.FlagActive).OrderBy(x => x.AttributeName).ToListAsync(),
-        await db.ProductDynamicFields.Where(x => x.FlagActive).OrderBy(x => x.Title).ToListAsync());
+        await db.ProductTypeMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync(),
+        await db.ProductGroups.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.ProductGrpLevel).ThenBy(x => x.ProductGrpName).ToListAsync(),
+        await db.ProductBrands.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.BrandName).ToListAsync(),
+        (await db.VatRates.AsNoTracking().Where(x => x.FlagActive).ToListAsync()).OrderBy(x => x.VATRate).ToList(),
+        await db.ProductAttributes.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.AttributeName).ToListAsync(),
+        await db.ProductDynamicFields.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.Title).ToListAsync());
 
     public async Task<ProductListPage> SearchAsync(ProductSearchFilter filter)
     {
@@ -298,6 +298,7 @@ public class ProductService(AppDbContext db) : IProductService
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
 
         var roots = await query
+            .AsNoTracking()
             .OrderByDescending(p => p.CreatedAt)
             .ThenByDescending(p => p.Id)
             .Skip(page * pageSize)
@@ -308,6 +309,7 @@ public class ProductService(AppDbContext db) : IProductService
         var children = rootCodes.Count == 0
             ? []
             : await db.Products
+                .AsNoTracking()
                 .Where(p => p.ProductCodeRoot != null && rootCodes.Contains(p.ProductCodeRoot) && p.ProductLevelSys != "ROOTPRD")
                 .ToListAsync();
 
@@ -324,6 +326,7 @@ public class ProductService(AppDbContext db) : IProductService
     public async Task<ProductDetailVm?> GetDetailAsync(int id)
     {
         var p = await db.Products
+            .AsNoTracking()
             .Include(x => x.Images.OrderBy(i => i.Idx))
             .Include(x => x.Files.OrderBy(f => f.Idx))
             .Include(x => x.Attributes)
@@ -334,6 +337,7 @@ public class ProductService(AppDbContext db) : IProductService
         var baseCode = string.IsNullOrWhiteSpace(p.ProductCodeBase) ? p.ProductCode : p.ProductCodeBase;
 
         var subUnits = (await db.Products
+            .AsNoTracking()
             .Where(x => x.ProductCodeBase == baseCode && x.ProductLevelSys == "L2PRD" && x.Id != p.Id)
             .ToListAsync())
             .OrderBy(x => x.ValConvert)
@@ -341,6 +345,7 @@ public class ProductService(AppDbContext db) : IProductService
             .ToList();
 
         var sameKind = await db.Products
+            .AsNoTracking()
             .Where(x => x.ProductCodeRoot == rootCode && x.Id != p.Id)
             .OrderBy(x => x.ProductLevelSys)
             .ThenBy(x => x.Id)
@@ -349,7 +354,7 @@ public class ProductService(AppDbContext db) : IProductService
         string? unitCodeBase = p.UnitCode;
         if (string.Equals(p.ProductLevelSys, "L2PRD", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(p.ProductCodeBase))
         {
-            var basePrd = await db.Products.FirstOrDefaultAsync(x => x.ProductCode == p.ProductCodeBase);
+            var basePrd = await db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.ProductCode == p.ProductCodeBase);
             if (basePrd != null) unitCodeBase = basePrd.UnitCode;
         }
 
@@ -1038,7 +1043,7 @@ public class ProductService(AppDbContext db) : IProductService
 
         if (!skipAttributes && input.Attributes != null)
         {
-            var masters = await db.ProductAttributes.ToListAsync();
+            var masters = await db.ProductAttributes.AsNoTracking().ToListAsync();
             foreach (var a in input.Attributes.Where(x => !string.IsNullOrWhiteSpace(x.AttributeCode) && !string.IsNullOrWhiteSpace(x.AttributeValue)))
             {
                 var code = a.AttributeCode.Trim();
@@ -1103,10 +1108,11 @@ public class ProductService(AppDbContext db) : IProductService
     // ── Wave 5: Thành phần hàng hóa (Prd_BOM) ────────────────────────
     public async Task<ProductBomVm?> GetBomAsync(int parentProductId)
     {
-        var parent = await db.Products.FirstOrDefaultAsync(x => x.Id == parentProductId);
+        var parent = await db.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == parentProductId);
         if (parent == null) return null;
 
         var items = await db.ProductBoms
+            .AsNoTracking()
             .Where(x => x.ParentProductId == parentProductId && x.FlagActive)
             .OrderBy(x => x.Id)
             .ToListAsync();

@@ -351,6 +351,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
     public async Task<ProductLoadDataVm> GetProductLoadDataAsync(string? prcode, string? prbscode, string? prlv, string? prroot, string? idx)
     {
         var roots = await db.Products
+            .AsNoTracking()
             .Where(x => x.ProductLevelSys == "ROOTPRD")
             .OrderBy(x => x.Id)
             .ToListAsync();
@@ -371,15 +372,18 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
 
         // Exact == cho ProductCodeRoot / ProductCodeBase / ProductCode
         var allRelated = await db.Products
+            .AsNoTracking()
             .Where(x => x.ProductCodeRoot == selectedRoot || x.ProductCode == selectedRoot || (!string.IsNullOrEmpty(prbscode) && x.ProductCodeBase == prbscode.Trim()))
             .OrderBy(x => x.Id)
             .ToListAsync();
 
         var codes = allRelated.Select(x => x.ProductCode).ToList();
         var exts = await db.ProductVariantExtensions
+            .AsNoTracking()
             .Where(x => codes.Contains(x.ProductCode))
             .ToDictionaryAsync(x => x.ProductCode, StringComparer.Ordinal);
         var attrs = await db.ProductAttributeValues
+            .AsNoTracking()
             .Where(x => codes.Contains(x.ProductCode))
             .ToListAsync();
 
@@ -607,7 +611,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
     // ── 2. Contract_Contract/LoadContract_ContractParty ─────────────────
     public async Task<ContractPartyPageVm> GetContractPartyPageAsync(string? contractCode, string? partyCode, string? status, string? keyword)
     {
-        var contracts = await db.Contracts.OrderByDescending(x => x.Id).Take(100).ToListAsync();
+        var contracts = await db.Contracts.AsNoTracking().OrderByDescending(x => x.Id).Take(100).ToListAsync();
         var cc = contractCode?.Trim();
         var pc = partyCode?.Trim();
         var st = status?.Trim();
@@ -633,7 +637,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
                 || EF.Functions.Like(p.Email ?? "", pat));
         }
 
-        var parties = await q.OrderBy(x => x.ContractId).ThenBy(x => x.SignOrder).ThenBy(x => x.Id).ToListAsync();
+        var parties = await q.AsNoTracking().OrderBy(x => x.ContractId).ThenBy(x => x.SignOrder).ThenBy(x => x.Id).ToListAsync();
         var partyIds = parties.Select(x => x.Id).ToList();
         var exts = await db.ContractPartyExtendedInfos
             .Where(x => partyIds.Contains(x.ContractPartyId))
@@ -665,7 +669,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             uq = uq.Where(u => u.ContractCode == cc);
         if (!string.IsNullOrEmpty(pc))
             uq = uq.Where(u => u.PartyCode == pc);
-        var users = await uq.OrderBy(x => x.Idx).ThenBy(x => x.Id).ToListAsync();
+        var users = await uq.AsNoTracking().OrderBy(x => x.Idx).ThenBy(x => x.Id).ToListAsync();
 
         return new ContractPartyPageVm
         {
@@ -978,13 +982,13 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         if (recordCount <= 0) recordCount = 10;
         if (page < 0) page = 0;
 
-        var contracts = await db.Contracts.OrderByDescending(x => x.Id).Take(100).ToListAsync();
+        var contracts = await db.Contracts.AsNoTracking().OrderByDescending(x => x.Id).Take(100).ToListAsync();
         var selectedCode = !string.IsNullOrWhiteSpace(contractCode)
             ? contractCode.Trim()
             : contracts.FirstOrDefault()?.Code ?? "";
 
-        var types = await db.CustomerTypeMasters.Where(x => x.FlagActive).OrderBy(x => x.CustomerType).ToListAsync();
-        var groups = await db.CustomerGroups.Where(x => x.FlagActive).OrderBy(x => x.CustomerGrpCode).ToListAsync();
+        var types = await db.CustomerTypeMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerType).ToListAsync();
+        var groups = await db.CustomerGroups.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerGrpCode).ToListAsync();
 
         var q = db.Customers.Where(x => x.FlagActive);
         if (!string.IsNullOrWhiteSpace(customerCode))
@@ -1009,7 +1013,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         }
 
         var total = await q.CountAsync();
-        var rows = await q.OrderBy(x => x.Id).Skip(page * recordCount).Take(recordCount).ToListAsync();
+        var rows = await q.AsNoTracking().OrderBy(x => x.Id).Skip(page * recordCount).Take(recordCount).ToListAsync();
         var sysCodes = rows.Select(x => x.CustomerCodeSys).ToList();
         var exts = await db.CustomerExtendedInfos
             .Where(x => sysCodes.Contains(x.CustomerCodeSys))
@@ -1197,9 +1201,9 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
     // ── 4. Contract_Contract/Scripts_Pdf_Multi ──────────────────────────
     public async Task<PdfMultiPageVm> GetPdfMultiPageAsync(string? contractCode, string? batchGuid, int currentPdfDataIdx)
     {
-        var contracts = await db.Contracts.OrderByDescending(x => x.Id).Take(100).ToListAsync();
+        var contracts = await db.Contracts.AsNoTracking().OrderByDescending(x => x.Id).Take(100).ToListAsync();
         var selectedContract = !string.IsNullOrWhiteSpace(contractCode)
-            ? contracts.FirstOrDefault(x => x.Code == contractCode.Trim()) ?? await db.Contracts.FirstOrDefaultAsync(x => x.Code == contractCode.Trim())
+            ? contracts.FirstOrDefault(x => x.Code == contractCode.Trim()) ?? await db.Contracts.AsNoTracking().FirstOrDefaultAsync(x => x.Code == contractCode.Trim())
             : contracts.FirstOrDefault();
 
         var cc = selectedContract?.Code ?? contractCode?.Trim() ?? "HD-2026-0001";
@@ -1207,15 +1211,17 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
             ? batchGuid.Trim()
             : selectedContract?.BatchGuid ?? "BATCH-DEMO-W5";
 
-        var tbody = await db.ContractTBodyRecords.FirstOrDefaultAsync(x => x.ContractCode == cc);
-        var paramElements = await db.ParamContractElements.Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync();
-        var pdfConfigs = await db.ContractElementPdfConfigs.Where(x => x.ContractCode == cc && x.FlagActive).OrderBy(x => x.Id).ToListAsync();
+        var tbody = await db.ContractTBodyRecords.AsNoTracking().FirstOrDefaultAsync(x => x.ContractCode == cc);
+        var paramElements = await db.ParamContractElements.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.Id).ToListAsync();
+        var pdfConfigs = await db.ContractElementPdfConfigs.AsNoTracking().Where(x => x.ContractCode == cc && x.FlagActive).OrderBy(x => x.Id).ToListAsync();
         var sigUsers = await db.ContractPartyUsers
+            .AsNoTracking()
             .Where(x => x.ContractCode == cc && x.PartyCode != "PARTY_A")
             .OrderBy(x => x.Idx).ThenBy(x => x.Id)
             .ToListAsync();
 
         var batchRows = await db.ContractPdfMultiRows
+            .AsNoTracking()
             .Where(x => (x.BatchGuid == bg || x.ContractCode == cc) && x.FlagActive)
             .OrderBy(x => x.RowIdx).ThenBy(x => x.Id)
             .ToListAsync();
@@ -1474,9 +1480,9 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         {
             ContractCode = contractCode?.Trim(),
             ElementType = elementType?.Trim(),
-            SignatureTemplates = await sigsQ.OrderByDescending(x => x.FlagDefault).ThenBy(x => x.Id).ToListAsync(),
-            ParamElements = await db.ParamContractElements.OrderBy(x => x.Id).ToListAsync(),
-            ElementConfigs = await cfgsQ.OrderBy(x => x.Id).ToListAsync()
+            SignatureTemplates = await sigsQ.AsNoTracking().OrderByDescending(x => x.FlagDefault).ThenBy(x => x.Id).ToListAsync(),
+            ParamElements = await db.ParamContractElements.AsNoTracking().OrderBy(x => x.Id).ToListAsync(),
+            ElementConfigs = await cfgsQ.AsNoTracking().OrderBy(x => x.Id).ToListAsync()
         };
     }
 
@@ -1609,7 +1615,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
     public async Task<IdealerSurveyPageVm> GetIdealerSurveyPageAsync(string dealerCode, string? surveyId, string? contractCode, string? customerCodeSys)
     {
         var code = dealerCode.Trim().ToUpperInvariant();
-        var all = await db.IdealerSurveyConfigs.OrderBy(x => x.Id).ToListAsync();
+        var all = await db.IdealerSurveyConfigs.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
         var cfg = all.FirstOrDefault(x => x.DealerCode == code)
             ?? new IdealerSurveyConfig
             {
@@ -1622,6 +1628,7 @@ public class TurboBWave5Service(AppDbContext db) : ITurboBWave5Service
         var sid = (surveyId ?? "").Trim();
         var redirectUrl = BuildSafeSurveyUrl(cfg.SurveyDomainUrl, sid);
         var logs = await db.IdealerSurveyDispatchLogs
+            .AsNoTracking()
             .Where(x => x.DealerCode == code)
             .OrderByDescending(x => x.Id)
             .Take(25)

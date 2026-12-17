@@ -29,6 +29,7 @@ import ContractsPage from './pages/ContractsPage'
 import ContractDetailPage from './pages/ContractDetailPage'
 import CreateMultiPage from './pages/CreateMultiPage'
 import SignMultiPage from './pages/SignMultiPage'
+import BulkEnvelopePage from './pages/BulkEnvelopePage'
 import ContractPartiesPage from './pages/ContractPartiesPage'
 import TempContractsPage from './pages/TempContractsPage'
 import PdfTemplatesPage from './pages/PdfTemplatesPage'
@@ -115,6 +116,7 @@ function buildProcessTiers() {
         phase: 'process',
         title: 'Tầng 3 · Ký số điện tử & Gia hạn',
         items: [
+          { to: '/bulk-envelope', label: 'Ký Hàng loạt theo Lô', icon: 'layers' },
           { to: '/contracts/sign-multi', label: 'Ký số & Gửi nhiều HĐ', icon: 'signature' },
           { to: '/esign-portal?tab=portal', label: 'Cổng ký trực tuyến', icon: 'qr' },
           { to: '/esign-workbench?tab=processing', label: 'Theo dõi tiến trình ký', icon: 'activity' },
@@ -149,7 +151,7 @@ function resolveCanonicalTabKey(pathname, search, tiers) {
     }
   }
   if (pathname.startsWith('/screens-1-1') || pathname.startsWith('/catalog/') || pathname.startsWith('/reports')) return 'tier4'
-  if (pathname.startsWith('/contracts/sign-multi')) return 'tier3'
+  if (pathname.startsWith('/contracts/sign-multi') || pathname.startsWith('/bulk-envelope')) return 'tier3'
   if (pathname.startsWith('/contracts') || pathname.startsWith('/temp') || pathname.startsWith('/service-templates')) return 'tier1'
   if (pathname.startsWith('/governance') || pathname.startsWith('/esign')) return 'tier2'
   return 'overview'
@@ -670,6 +672,7 @@ export default function App() {
           <Route path="/contracts/new" element={<ContractDetailPage mode="create" />} />
           <Route path="/contracts/create-multi" element={<CreateMultiPage />} />
           <Route path="/contracts/sign-multi" element={<SignMultiPage />} />
+          <Route path="/bulk-envelope" element={<BulkEnvelopePage />} />
           <Route path="/contracts/:id" element={<ContractDetailPage />} />
           <Route path="/governance" element={<ContractGovernancePage />} />
           <Route path="/contract-parties" element={<ContractPartiesPage />} />

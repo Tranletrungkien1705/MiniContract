@@ -121,9 +121,9 @@ public class CustomerService(AppDbContext db) : ICustomerService
     private static readonly Regex EmailRegex = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled);
 
     public async Task<CustomerLookupsVm> GetLookupsAsync() => new(
-        await db.CustomerGroups.Where(x => x.FlagActive).OrderBy(x => x.CustomerGrpName).ToListAsync(),
-        await db.CustomerTypeMasters.Where(x => x.FlagActive).OrderBy(x => x.CustomerTypeName).ToListAsync(),
-        await db.CustomerSources.Where(x => x.FlagActive).OrderBy(x => x.CustomerSourceName).ToListAsync()
+        await db.CustomerGroups.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerGrpName).ToListAsync(),
+        await db.CustomerTypeMasters.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerTypeName).ToListAsync(),
+        await db.CustomerSources.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerSourceName).ToListAsync()
     );
 
     public async Task<CustomerListPage> SearchAsync(CustomerSearchFilter filter)
@@ -184,6 +184,7 @@ public class CustomerService(AppDbContext db) : ICustomerService
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
 
         var items = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
             .Skip(page * pageSize)
@@ -231,6 +232,7 @@ public class CustomerService(AppDbContext db) : ICustomerService
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
 
         var items = await query
+            .AsNoTracking()
             .OrderBy(x => x.CustomerCode)
             .Skip(page * pageSize)
             .Take(pageSize)
@@ -267,7 +269,7 @@ public class CustomerService(AppDbContext db) : ICustomerService
                 (x.ContactEmail != null && EF.Functions.Like(x.ContactEmail, pat)));
         }
 
-        return await query.OrderBy(x => x.CustomerCode).Take(50).ToListAsync();
+        return await query.AsNoTracking().OrderBy(x => x.CustomerCode).Take(50).ToListAsync();
     }
 
     public Task<Customer?> GetAsync(int id) => db.Customers.FirstOrDefaultAsync(x => x.Id == id);

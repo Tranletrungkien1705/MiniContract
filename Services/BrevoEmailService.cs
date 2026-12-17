@@ -251,7 +251,10 @@ public sealed class BrevoEmailService(
                 if (doc.RootElement.TryGetProperty("message", out var em) && em.ValueKind == JsonValueKind.String)
                     errMsg = em.GetString();
             }
-            catch { }
+            catch (JsonException ex)
+            {
+                logger.LogWarning(ex, "Không phân tích được phản hồi JSON từ Cloudflare Edge Email Relay (HTTP {StatusCode})", (int)resp.StatusCode);
+            }
 
             if (resp.IsSuccessStatusCode)
             {
@@ -396,7 +399,10 @@ public sealed class BrevoEmailService(
                     if (doc.RootElement.TryGetProperty("messageId", out var mid))
                         messageId = mid.GetString();
                 }
-                catch { }
+                catch (JsonException ex)
+                {
+                    logger.LogWarning(ex, "Không phân tích được phản hồi JSON từ Brevo API v3 (HTTP {StatusCode})", (int)res.StatusCode);
+                }
 
                 logger.LogInformation("Brevo API v3 gửi email thành công tới {ToEmail}, HTTP {StatusCode}, MessageId={MessageId}",
                     req.ToEmail, (int)res.StatusCode, messageId);
@@ -498,9 +504,10 @@ public sealed class BrevoEmailService(
                 .OrderByDescending(x => x.Id)
                 .FirstOrDefaultAsync(ct);
         }
-        catch
+        catch (Exception ex)
         {
             // Bảng chưa tồn tại ở một số test tối giản -> rơi về env vars
+            logger.LogWarning(ex, "Không đọc được EmailGatewayConfigs từ DB; sử dụng cấu hình môi trường dự phòng.");
         }
 
         var envBrevoKey = Environment.GetEnvironmentVariable("BREVO_API_KEY")
@@ -578,7 +585,10 @@ public sealed class BrevoEmailService(
             if (!string.IsNullOrWhiteSpace(msg))
                 return string.IsNullOrWhiteSpace(code) ? msg : $"[{code}] {msg}";
         }
-        catch { }
+        catch (JsonException ex)
+        {
+            Console.Error.WriteLine($"[BrevoEmailService] ParseBrevoError JSON parse fallback: {ex.Message}");
+        }
         return body.Length > 220 ? body[..220] + "…" : body;
     }
 

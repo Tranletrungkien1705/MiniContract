@@ -622,7 +622,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             var m = mst.Trim();
             licensesQ = licensesQ.Where(x => x.MST == m);
         }
-        var licenses = await licensesQ.OrderBy(x => x.MST).ToListAsync();
+        var licenses = await licensesQ.AsNoTracking().OrderBy(x => x.MST).ToListAsync();
 
         // Đồng bộ công thức khớp V10 Biz/Report.cs:439,468,486:
         // TotalQtyUsed = COUNT(Status != Draft/Pending) (đã bao gồm Cancelled);
@@ -912,7 +912,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         }
 
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.ProductCodeUser).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.ProductCodeUser).Skip(page * pageSize).Take(pageSize).ToListAsync();
 
         var groups = await db.ProductGroups.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.ProductGrpCode).ToListAsync();
         var attrs = await db.ProductAttributes.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.AttributeCode).ToListAsync();
@@ -948,7 +948,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             q = q.Where(x => x.OrdStatus == st);
         }
 
-        var allFiltered = await q.OrderByDescending(x => x.OrderDate).ThenBy(x => x.OrderPONo).ToListAsync();
+        var allFiltered = await q.AsNoTracking().OrderByDescending(x => x.OrderDate).ThenBy(x => x.OrderPONo).ToListAsync();
         var pagedItems = allFiltered.Skip(page * pageSize).Take(pageSize).ToList();
 
         return new OrderPOPageVm
@@ -1100,7 +1100,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
                           || EF.Functions.Like(x.user_id, pat, "\\")
                           || (x.PhoneNo != null && EF.Functions.Like(x.PhoneNo, pat, "\\")));
         }
-        var users = await q.OrderBy(x => x.display_name).ToListAsync();
+        var users = await q.AsNoTracking().OrderBy(x => x.display_name).ToListAsync();
         var customers = await db.Customers.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.CustomerCode).ToListAsync();
 
         return new ZaloCustomerPageVm

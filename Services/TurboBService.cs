@@ -304,11 +304,11 @@ public class TurboBService(AppDbContext db) : ITurboBService
 
     public async Task<ChannelBundleVm> GetChannelBundleAsync()
     {
-        var ch = await db.ChannelConfigs.FirstOrDefaultAsync() ?? new ChannelConfig();
-        var em = await db.ChannelEmailConfigs.FirstOrDefaultAsync() ?? new ChannelEmailConfig();
-        var sm = await db.ChannelSmsConfigs.FirstOrDefaultAsync() ?? new ChannelSmsConfig();
-        var za = await db.ChannelZaloConfigs.FirstOrDefaultAsync() ?? new ChannelZaloConfig();
-        var forms = await db.SubmissionForms.Where(x => x.FlagActive).OrderBy(x => x.SubFormCode).ToListAsync();
+        var ch = await db.ChannelConfigs.AsNoTracking().FirstOrDefaultAsync() ?? new ChannelConfig();
+        var em = await db.ChannelEmailConfigs.AsNoTracking().FirstOrDefaultAsync() ?? new ChannelEmailConfig();
+        var sm = await db.ChannelSmsConfigs.AsNoTracking().FirstOrDefaultAsync() ?? new ChannelSmsConfig();
+        var za = await db.ChannelZaloConfigs.AsNoTracking().FirstOrDefaultAsync() ?? new ChannelZaloConfig();
+        var forms = await db.SubmissionForms.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.SubFormCode).ToListAsync();
 
         return new ChannelBundleVm
         {
@@ -538,7 +538,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
                           || (x.ColumnGrpDesc != null && EF.Functions.Like(x.ColumnGrpDesc, pat, "\\")));
         }
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.ColumnConfigGrpCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.ColumnConfigGrpCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<ColumnConfigGroup>(items, total, page, pageSize);
     }
 
@@ -628,7 +628,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
         else if (flagActive == "0") q = q.Where(x => !x.FlagActive);
 
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.ContractFinishReasonCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.ContractFinishReasonCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<FinishedContractReason>(items, total, page, pageSize);
     }
 
@@ -773,12 +773,12 @@ public class TurboBService(AppDbContext db) : ITurboBService
         }
 
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.SubFormCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.SubFormCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<SubmissionForm>(items, total, page, pageSize);
     }
 
     public async Task<List<ParamContractSubmissForm>> GetParamContractSubmissFormsAsync()
-        => await db.ParamContractSubmissForms.Where(x => x.FlagActive).OrderBy(x => x.ParamContractCode).ToListAsync();
+        => await db.ParamContractSubmissForms.AsNoTracking().Where(x => x.FlagActive).OrderBy(x => x.ParamContractCode).ToListAsync();
 
     public async Task<ZaloTemplateDtlVm> GetZnsTemplateDtlAsync(string idZns, string? subFormCode = null)
     {
@@ -802,7 +802,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             if (!string.IsNullOrWhiteSpace(subFormCode))
             {
                 var sc = NormCode(subFormCode);
-                var existing = await db.SubmissionFormZnsItems.Where(x => x.SubFormCode == sc).ToListAsync();
+                var existing = await db.SubmissionFormZnsItems.AsNoTracking().Where(x => x.SubFormCode == sc).ToListAsync();
                 specs.AddRange(existing.Select(x => new ZaloParamSpecDto { Name = x.ParamContractCodeZNS }));
             }
             if (specs.Count == 0)
@@ -1060,7 +1060,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             var pat = $"%{EscapeLike(keyword)}%";
             q = q.Where(x => EF.Functions.Like(x.ObjectCode, pat, "\\") || EF.Functions.Like(x.ObjectName, pat, "\\"));
         }
-        var menus = await q.OrderBy(x => x.ObjectCode).ToListAsync();
+        var menus = await q.AsNoTracking().OrderBy(x => x.ObjectCode).ToListAsync();
         var targetMenu = !string.IsNullOrWhiteSpace(selectedMenuCode)
             ? NormCode(selectedMenuCode)
             : menus.FirstOrDefault()?.ObjectCode;
@@ -1071,14 +1071,14 @@ public class TurboBService(AppDbContext db) : ITurboBService
     public async Task<List<SysAccess>> GetMenuAccessDetailsAsync(string menuObjectCode)
     {
         var code = NormCode(menuObjectCode);
-        return await db.SysAccesses.Where(x => x.ObjectCode == code).OrderBy(x => x.GroupCode).ToListAsync();
+        return await db.SysAccesses.AsNoTracking().Where(x => x.ObjectCode == code).OrderBy(x => x.GroupCode).ToListAsync();
     }
 
     public async Task<MenuFunctionsVm> GetMenuFunctionAssignmentAsync(string menuObjectCode)
     {
         var code = NormCode(menuObjectCode);
-        var menu = await db.SysObjects.FirstOrDefaultAsync(x => x.ObjectCode == code);
-        var funcs = await db.SysObjects.Where(x => x.ObjectType == "FUNC" && x.FlagActive).OrderBy(x => x.ObjectCode).ToListAsync();
+        var menu = await db.SysObjects.AsNoTracking().FirstOrDefaultAsync(x => x.ObjectCode == code);
+        var funcs = await db.SysObjects.AsNoTracking().Where(x => x.ObjectType == "FUNC" && x.FlagActive).OrderBy(x => x.ObjectCode).ToListAsync();
         var selected = await db.SysObjectFunctions
             .Where(x => x.MenuObjectCode == code)
             .Select(x => x.FunctionObjectCode)
@@ -1183,7 +1183,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
             q = q.Where(x => EF.Functions.Like(x.GroupName, pat, "\\") || EF.Functions.Like(x.GroupCode, pat, "\\"));
         }
         var total = await q.CountAsync();
-        var items = await q.OrderBy(x => x.GroupCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var items = await q.AsNoTracking().OrderBy(x => x.GroupCode).Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new PagedResult<SysGroup>(items, total, page, pageSize);
     }
 
@@ -1250,9 +1250,9 @@ public class TurboBService(AppDbContext db) : ITurboBService
     public async Task<GroupObjectsVm> GetGroupObjectsAssignmentAsync(string groupCode)
     {
         var c = NormCode(groupCode);
-        var grp = await db.SysGroups.FirstOrDefaultAsync(x => x.GroupCode == c);
-        var objs = await db.SysObjects.Where(x => x.FlagActive && x.ObjectType != "FUNC").OrderBy(x => x.ObjectType).ThenBy(x => x.ObjectCode).ToListAsync();
-        var accesses = await db.SysAccesses.Where(x => x.GroupCode == c).OrderBy(x => x.ObjectCode).ToListAsync();
+        var grp = await db.SysGroups.AsNoTracking().FirstOrDefaultAsync(x => x.GroupCode == c);
+        var objs = await db.SysObjects.AsNoTracking().Where(x => x.FlagActive && x.ObjectType != "FUNC").OrderBy(x => x.ObjectType).ThenBy(x => x.ObjectCode).ToListAsync();
+        var accesses = await db.SysAccesses.AsNoTracking().Where(x => x.GroupCode == c).OrderBy(x => x.ObjectCode).ToListAsync();
         return new GroupObjectsVm
         {
             GroupCode = c,

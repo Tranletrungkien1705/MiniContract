@@ -790,7 +790,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 c.Parties.Any(p => EF.Functions.Like(p.Name, pattern) ||
                     (p.CustomerName != null && EF.Functions.Like(p.CustomerName, pattern))));
         }
-        var list = await query.ToListAsync();
+        var list = await query.AsNoTracking().ToListAsync();
         return list.OrderByDescending(c => c.CreatedAt).ToList();
     }
 
@@ -1005,6 +1005,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
         // Kiểm tra điều kiện người kiểm tra (CheckerAccept) trước khi gửi ký
         var pendingCheckers = await db.ContractCheckers
+            .AsNoTracking()
             .Where(x => x.ContractId == c.Id && x.FlagActive && x.FlagChecker && !x.FlagCheck)
             .OrderBy(x => x.Idx)
             .ToListAsync();
@@ -2128,7 +2129,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 EF.Functions.Like(c.Code, pattern) ||
                 (c.ContractNo != null && EF.Functions.Like(c.ContractNo, pattern)));
         }
-        var list = await query.ToListAsync();
+        var list = await query.AsNoTracking().ToListAsync();
         return list.OrderByDescending(c => c.CreatedAt).ToList();
     }
 
@@ -2319,7 +2320,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
             var codeExact = contractCode.Trim();
             q = q.Where(c => c.Code == codeExact);
         }
-        return await q.OrderByDescending(c => c.CreatedAt).Take(50).ToListAsync();
+        return await q.AsNoTracking().OrderByDescending(c => c.CreatedAt).Take(50).ToListAsync();
     }
 
     public async Task<ContractModalDataVm> GetModalDataAsync(int? contractId)
@@ -2665,7 +2666,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
                 (p.Phone != null && EF.Functions.Like(p.Phone, pat)) ||
                 (p.ZaloUserID != null && EF.Functions.Like(p.ZaloUserID, pat)));
         }
-        var raw = await query.OrderByDescending(p => p.Id).Take(100).ToListAsync();
+        var raw = await query.AsNoTracking().OrderByDescending(p => p.Id).Take(100).ToListAsync();
         return raw
             .GroupBy(p => (p.TaxCode ?? p.CustomerName ?? p.Name).ToLowerInvariant())
             .Select(g => g.First())
@@ -3726,7 +3727,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
 
         var totalCount = await q.CountAsync();
         var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
-        var ordered = await q.OrderByDescending(c => c.CompletedAt ?? c.CreatedAt).ToListAsync();
+        var ordered = await q.AsNoTracking().OrderByDescending(c => c.CompletedAt ?? c.CreatedAt).ToListAsync();
         var totalVal = ordered.Sum(c => c.Value);
         var totalPay = ordered.Sum(c => c.ValPaymented);
         var items = ordered.Skip(page * pageSize).Take(pageSize).ToList();

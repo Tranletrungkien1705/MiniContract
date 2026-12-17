@@ -264,7 +264,10 @@ public sealed class OtpService
                     _store[k] = v;
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[SignatureService] Failed to load OTP store from disk: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private void SaveToDiskLocked()
@@ -276,6 +279,9 @@ public sealed class OtpService
             var json = JsonSerializer.Serialize(_store);
             File.WriteAllText(_storePath, json);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[SignatureService] Failed to persist OTP store to disk: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 }

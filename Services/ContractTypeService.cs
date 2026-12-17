@@ -93,6 +93,7 @@ public class ContractTypeService(AppDbContext db) : IContractTypeService
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
 
         var rows = await query
+            .AsNoTracking()
             .OrderBy(x => x.Name)
             .ThenBy(x => x.Id)
             .Skip(page * pageSize)

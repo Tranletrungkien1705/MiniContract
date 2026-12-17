@@ -91,6 +91,7 @@ public class UserService(AppDbContext db) : IUserService
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
 
         var items = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.CreatedAt)
             .ThenBy(x => x.Id)
             .Skip(page * pageSize)

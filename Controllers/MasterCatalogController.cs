@@ -22,13 +22,13 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
         IQueryable<T> query,
         int page,
         int pageSize,
-        Func<T, TDto> projector)
+        Func<T, TDto> projector) where T : class
     {
         page = Math.Max(0, page);
         pageSize = Math.Clamp(pageSize, 1, 200);
         var totalCount = await query.CountAsync();
         var totalPages = totalCount == 0 ? 1 : (int)Math.Ceiling(totalCount / (double)pageSize);
-        var rows = await query.Skip(page * pageSize).Take(pageSize).ToListAsync();
+        var rows = await query.AsNoTracking().Skip(page * pageSize).Take(pageSize).ToListAsync();
         return new
         {
             page,

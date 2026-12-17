@@ -42,6 +42,7 @@ public sealed class EnterpriseClosureService(AppDbContext db, ITenantContext ten
         var pageSize = filter.PageSize <= 0 ? 20 : Math.Min(100, filter.PageSize);
         var total = await query.CountAsync();
         var items = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .Skip(page * pageSize)
             .Take(pageSize)
@@ -140,7 +141,7 @@ public sealed class EnterpriseClosureService(AppDbContext db, ITenantContext ten
             var pattern = $"%{contractCode.Trim()}%";
             q = q.Where(x => EF.Functions.Like(x.ContractCode, pattern));
         }
-        return await q.OrderByDescending(x => x.Id).Take(50).ToListAsync();
+        return await q.AsNoTracking().OrderByDescending(x => x.Id).Take(50).ToListAsync();
     }
 
     /// <inheritdoc />
