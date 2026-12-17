@@ -55,13 +55,13 @@ body {
 
 /* ── Topbar Right-Slot Utility Buttons & Full-Width Workspace ─────────────── */
 .mc-top-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 10px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 9px;
   border-radius: 9px; border: 1px solid var(--border); background: #ffffff;
-  color: #0f172a; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
-  text-decoration: none; transition: background .14s, color .14s, border-color .14s; white-space: nowrap;
+  color: #0f172a; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  text-decoration: none; transition: background .14s, color .14s, border-color .14s; white-space: nowrap; flex-shrink: 0;
 }
 .mc-top-btn:hover { background: var(--brand-soft); color: var(--brand); border-color: var(--brand-border); }
-.mc-user-label { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-user-label { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mc-kbd { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: #f1f5f9; color: #334155; }
 
 /* Full-Width Workspace Subbar & Body */
@@ -223,6 +223,9 @@ tbody tr.clickable { cursor: pointer; }
 @media (max-width: 960px) {
   .mc-split-grid { grid-template-columns: 1fr; }
   .mc-split-aside { position: static; max-height: 280px; }
+}
+@media (max-width: 1580px) {
+  .mc-hide-xl { display: none; }
 }
 @media (max-width: 1200px) {
   .mc-hide-lg { display: none; }

@@ -491,7 +491,7 @@ function Shell() {
           <>
             <button type="button" className="mc-top-btn mc-hide-md" onClick={() => setCmdOpen(true)} title="Tìm nhanh phân hệ (Ctrl+K)">
               <Icon name="search" size={14} />
-              <span>Tìm nhanh</span>
+              <span className="mc-hide-xl">Tìm nhanh</span>
               <span className="mc-kbd">Ctrl+K</span>
             </button>
             <a
@@ -502,7 +502,7 @@ function Shell() {
               title="Mở Cổng khách hàng"
             >
               <Icon name="qr" size={14} />
-              <span>Cổng khách hàng</span>
+              <span className="mc-hide-xl">Khách hàng</span>
             </a>
             <VinaNotifBell />
             <VinaLanguageSwitcher />
@@ -517,7 +517,7 @@ function Shell() {
             </button>
             <button type="button" className="mc-top-btn mc-logout-btn" onClick={doSignOut} title="Đăng xuất">
               <Icon name="logOut" size={15} />
-              <span className="mc-logout-label">Đăng xuất</span>
+              <span className="mc-logout-label mc-hide-xl">Đăng xuất</span>
             </button>
           </>
         }
