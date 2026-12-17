@@ -1112,3 +1112,32 @@ public class EmailGatewayConfig : IOrgOwned
     public string? UpdatedBy { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
+
+// ── Tọa độ Ô Chữ ký Chuẩn hóa (Shared MiniSign <-> MiniContract PDF Coordinate Fields) ─
+public class DocumentSignatureField : IOrgOwned
+{
+    public int Id { get; set; }
+    public Guid OrgId { get; set; }
+    public int DocumentId { get; set; }                         // ContractId
+    public int? RecipientId { get; set; }                       // ContractPartyId
+    public string FieldKey { get; set; } = "";                  // ElementId / FieldId
+    public string FieldType { get; set; } = "Signature";        // Signature | Initial | Date | Text | Stamp
+    public int PageNo { get; set; } = 1;
+    public double XRatio { get; set; }                          // 0..1 relative to PDF page width
+    public double YRatio { get; set; }                          // 0..1 relative to PDF page height
+    public double WidthRatio { get; set; } = 0.30;              // 0..1 relative to PDF page width
+    public double HeightRatio { get; set; } = 0.08;             // 0..1 relative to PDF page height
+    public bool Required { get; set; } = true;
+    public string SignerRole { get; set; } = "PARTY_A";
+    public string SignerName { get; set; } = "";
+    public string Label { get; set; } = "Chữ ký điện tử";
+    public string? TextValue { get; set; }
+    public string? SignatureImageBase64 { get; set; }
+    public string? CertSerial { get; set; }
+    public DateTime? SignedAtUtc { get; set; }
+    public string? ExternalMiniSignEnvelopeId { get; set; }
+    public DateTime? SyncedToMiniSignAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public Contract Document { get; set; } = null!;
+}

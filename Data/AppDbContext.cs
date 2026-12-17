@@ -65,6 +65,7 @@ public partial class AppDbContext : DbContext
     public DbSet<ContractBulkSignAudit> ContractBulkSignAudits => Set<ContractBulkSignAudit>();
     public DbSet<ContractWorkflowAudit> ContractWorkflowAudits => Set<ContractWorkflowAudit>();
     public DbSet<EmailGatewayConfig> EmailGatewayConfigs => Set<EmailGatewayConfig>();
+    public DbSet<DocumentSignatureField> DocumentSignatureFields => Set<DocumentSignatureField>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -259,6 +260,12 @@ public partial class AppDbContext : DbContext
         b.Entity<EmailGatewayConfig>(e =>
         {
             e.HasIndex(x => x.OrgId);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<DocumentSignatureField>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.DocumentId, x.FieldKey }).IsUnique();
+            e.HasOne(x => x.Document).WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
 

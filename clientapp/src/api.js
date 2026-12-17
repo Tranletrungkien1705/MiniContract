@@ -437,6 +437,12 @@ export const api = {
   saveEmailConfig: (b) => reqData('/email/config', { method: 'POST', body: b }),
   testEmail: (b) => reqData('/email/test', { method: 'POST', body: b }),
   sendContractEmail: (contractId, b = {}) => reqData(`/email/send-contract/${contractId}`, { method: 'POST', body: b }),
+
+  // DocumentSignatureField (MiniSign <-> MiniContract Sync & PDF Stamper)
+  getEnvelopeFields: (contractId) => reqData(`/envelopes/${contractId}/fields`),
+  saveEnvelopeFields: (contractId, b) => reqData(`/envelopes/${contractId}/fields`, { method: 'PUT', body: b }),
+  applySignedFields: (contractId, b = {}) => reqData(`/envelopes/${contractId}/apply-signed-fields`, { method: 'POST', body: b }),
+  signedFieldsPdfUrl: (contractId) => `${BASE}/envelopes/${contractId}/signed-fields.pdf`,
 }
 
 export const lookups = {

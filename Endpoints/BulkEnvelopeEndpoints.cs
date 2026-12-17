@@ -15,7 +15,7 @@ public static class BulkEnvelopeEndpoints
     private static readonly ConcurrentDictionary<string, byte> InitializedConnections = new(StringComparer.OrdinalIgnoreCase);
     private static readonly SemaphoreSlim InitGate = new(1, 1);
 
-    private static readonly JsonSerializerOptions JsonOpts = new()
+    internal static readonly JsonSerializerOptions JsonOpts = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = false
@@ -26,11 +26,16 @@ public static class BulkEnvelopeEndpoints
         string? TemplateCode,
         string? Category,
         string CsvText,
-        string? CreatedBy);
+        string? CreatedBy,
+        int? ReminderIntervalHours = null,
+        string? ExpiresAt = null,
+        int? ExpiresInDays = null);
 
     public sealed record DispatchBatchRequest(
         string? DispatchedBy,
-        string? Note);
+        string? Note,
+        int? ReminderIntervalHours = null,
+        string? ExpiresAt = null);
 
     public sealed record BatchRemindRequest(
         List<long> RecipientIds,
@@ -38,7 +43,35 @@ public static class BulkEnvelopeEndpoints
         string? Channel,
         string? Message);
 
-    private sealed class AuditDiffEntry
+    public sealed record UpdateJobScheduleRequest(
+        int? ReminderIntervalHours,
+        string? ExpiresAt,
+        bool? AutoExpireEnabled);
+
+    public sealed record RunWorkerCycleRequest(
+        string? SimulatedUtcNow = null);
+
+    public sealed class BulkEnvelopeJobDto
+    {
+        public long Id { get; set; }
+        public long BatchId { get; set; }
+        public string BatchCode { get; set; } = "";
+        public string TemplateId { get; set; } = "";
+        public int TotalRows { get; set; }
+        public int SentCount { get; set; }
+        public int SignedCount { get; set; }
+        public int FailedCount { get; set; }
+        public int ReminderIntervalHours { get; set; } = 24;
+        public string ExpiresAt { get; set; } = "";
+        public string NextReminderAtUtc { get; set; } = "";
+        public string LastRunAtUtc { get; set; } = "";
+        public bool AutoExpireEnabled { get; set; } = true;
+        public string Status { get; set; } = "Queued";
+        public string CreatedAtUtc { get; set; } = "";
+        public string UpdatedAtUtc { get; set; } = "";
+    }
+
+    internal sealed class AuditDiffEntry
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..10];
         public string ActionLabel { get; set; } = "Cập nhật lô ký hàng loạt";
@@ -50,7 +83,7 @@ public static class BulkEnvelopeEndpoints
         public Dictionary<string, object?> After { get; set; } = new();
     }
 
-    private sealed class BulkRecipientRow
+    internal sealed class BulkRecipientRow
     {
         public long Id { get; set; }
         public long BatchId { get; set; }
@@ -70,7 +103,7 @@ public static class BulkEnvelopeEndpoints
         public List<AuditDiffEntry> AuditEntries { get; set; } = [];
     }
 
-    private sealed class BulkBatchRow
+    internal sealed class BulkBatchRow
     {
         public long Id { get; set; }
         public string BatchCode { get; set; } = "";
@@ -98,6 +131,7 @@ public static class BulkEnvelopeEndpoints
     public static void MapBulkEnvelopeEndpoints(this WebApplication app, string connectionString)
     {
         var group = app.MapGroup("/api/v1/bulk-envelope").RequireAuthorization();
+        var envBulkGroup = app.MapGroup("/api/v1/envelopes/bulk-send").RequireAuthorization();
 
         group.MapGet("/summary", async (CancellationToken ct) =>
         {
@@ -265,11 +299,161 @@ public static class BulkEnvelopeEndpoints
             batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
 
             var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
+            var reminderHours = dto.ReminderIntervalHours is 24 or 72 ? dto.ReminderIntervalHours.Value : 24;
+            var expiresAtIso = ResolveExpiresAtIso(dto.ExpiresAt, dto.ExpiresInDays ?? 7);
+            var job = new BulkEnvelopeJobDto
+            {
+                BatchId = batchId,
+                BatchCode = batch.BatchCode,
+                TemplateId = batch.TemplateCode,
+                TotalRows = batch.TotalRecipients,
+                SentCount = 0,
+                SignedCount = 0,
+                FailedCount = invalidCount,
+                ReminderIntervalHours = reminderHours,
+                ExpiresAt = expiresAtIso,
+                NextReminderAtUtc = DateTime.UtcNow.AddHours(reminderHours).ToString("O"),
+                LastRunAtUtc = "",
+                AutoExpireEnabled = true,
+                Status = "Queued",
+                CreatedAtUtc = nowIso,
+                UpdatedAtUtc = nowIso
+            };
+            await InsertJobAsync(conn, isPg, job, ct);
+
             var saved = await LoadBatchByIdAsync(conn, batchId, ct);
 
             return Results.Ok(new
             {
                 batch = ToBatchDto(saved!),
+                job,
+                importedCount = validRows.Count,
+                duplicateSkippedCount = dupCount,
+                invalidSkippedCount = invalidCount,
+                skippedDetails,
+                auditEntry = importAudit
+            });
+        });
+
+        envBulkGroup.MapPost("/import-csv", async (ImportCsvBatchRequest dto, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            if (string.IsNullOrWhiteSpace(dto.CsvText))
+                return Results.BadRequest(new { error = "Cần nội dung CSV (FullName,Email,TaxOrCccd,Position,SalaryVnd)." });
+
+            var (validRows, dupCount, invalidCount, skippedDetails) = ParseAndDeduplicateCsv(dto.CsvText);
+            if (validRows.Count == 0)
+            {
+                return Results.BadRequest(new
+                {
+                    error = "Không có dòng người nhận hợp lệ nào trong dữ liệu CSV.",
+                    duplicateSkippedCount = dupCount,
+                    invalidSkippedCount = invalidCount,
+                    skippedDetails
+                });
+            }
+
+            var isPg = DbUtil.IsPostgres(connectionString);
+            await using var conn = await OpenAndEnsureAsync(connectionString, ct);
+
+            var now = DateTime.UtcNow;
+            var nowIso = now.ToString("O");
+            var actor = !string.IsNullOrWhiteSpace(dto.CreatedBy)
+                ? dto.CreatedBy.Trim()
+                : (user.Identity?.Name ?? user.FindFirst("name")?.Value ?? user.FindFirst("email")?.Value ?? "Nhân sự / Pháp chế");
+
+            var seqNum = await NextBatchSequenceAsync(conn, ct);
+            var batchCode = $"BLK-{now:yyyy}-{seqNum:D3}";
+            var title = string.IsNullOrWhiteSpace(dto.Title) ? $"Lô ký Mail-Merge CSV ({validRows.Count} hồ sơ)" : dto.Title.Trim();
+            var templateCode = string.IsNullOrWhiteSpace(dto.TemplateCode) ? "HDLD-2026-STD" : dto.TemplateCode.Trim().ToUpperInvariant();
+            var category = string.IsNullOrWhiteSpace(dto.Category) ? "HĐLĐ" : dto.Category.Trim();
+
+            var batch = new BulkBatchRow
+            {
+                BatchCode = batchCode,
+                Title = title,
+                TemplateCode = templateCode,
+                Category = category,
+                Status = "Draft",
+                CreatedBy = actor,
+                CreatedAtUtc = nowIso,
+                UpdatedAtUtc = nowIso,
+                Recipients = []
+            };
+
+            for (var i = 0; i < validRows.Count; i++)
+            {
+                var r = validRows[i];
+                var envCode = $"{batchCode}-{(i + 1):D4}";
+                var summary = $"Trộn {templateCode}: {r.FullName} · {r.Position} · {r.SalaryVnd:N0} đ";
+                batch.Recipients.Add(new BulkRecipientRow
+                {
+                    EnvelopeCode = envCode,
+                    FullName = r.FullName,
+                    Email = r.Email,
+                    TaxOrCccd = r.TaxOrCccd,
+                    Position = r.Position,
+                    SalaryVnd = r.SalaryVnd,
+                    Status = "Draft",
+                    RemindCount = 0,
+                    MergedSummary = summary,
+                    AuditEntries =
+                    [
+                        new AuditDiffEntry
+                        {
+                            ActionLabel = "Khởi tạo phong bì ký từ CSV Mail-Merge",
+                            Actor = actor,
+                            ActorRole = "Trưởng lô ký",
+                            Timestamp = nowIso,
+                            Note = summary,
+                            Before = new Dictionary<string, object?> { ["status"] = "None" },
+                            After = new Dictionary<string, object?> { ["status"] = "Draft", ["email"] = r.Email, ["salaryVnd"] = r.SalaryVnd }
+                        }
+                    ]
+                });
+            }
+
+            RecomputeBatchMetrics(batch);
+            var importAudit = new AuditDiffEntry
+            {
+                ActionLabel = "Nhập CSV Mail-Merge tạo BulkEnvelopeJob",
+                Actor = actor,
+                ActorRole = "Nhân sự / Pháp chế",
+                Timestamp = nowIso,
+                Note = $"Hợp lệ: {validRows.Count} · Loại trùng lặp: {dupCount} · Bỏ qua lỗi: {invalidCount}",
+                Before = new Dictionary<string, object?> { ["batchStatus"] = "None", ["totalRecipients"] = 0 },
+                After = new Dictionary<string, object?> { ["batchCode"] = batch.BatchCode, ["batchStatus"] = batch.Status, ["totalRecipients"] = batch.TotalRecipients, ["duplicateSkipped"] = dupCount }
+            };
+            batch.AuditEntries.Insert(0, importAudit);
+            batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
+
+            var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
+            var reminderHours = dto.ReminderIntervalHours is 24 or 72 ? dto.ReminderIntervalHours.Value : 24;
+            var expiresAtIso = ResolveExpiresAtIso(dto.ExpiresAt, dto.ExpiresInDays ?? 7);
+            var job = new BulkEnvelopeJobDto
+            {
+                BatchId = batchId,
+                BatchCode = batch.BatchCode,
+                TemplateId = batch.TemplateCode,
+                TotalRows = batch.TotalRecipients,
+                SentCount = 0,
+                SignedCount = 0,
+                FailedCount = invalidCount,
+                ReminderIntervalHours = reminderHours,
+                ExpiresAt = expiresAtIso,
+                NextReminderAtUtc = now.AddHours(reminderHours).ToString("O"),
+                LastRunAtUtc = "",
+                AutoExpireEnabled = true,
+                Status = "Queued",
+                CreatedAtUtc = nowIso,
+                UpdatedAtUtc = nowIso
+            };
+            await InsertJobAsync(conn, isPg, job, ct);
+
+            var saved = await LoadBatchByIdAsync(conn, batchId, ct);
+            return Results.Ok(new
+            {
+                batch = ToBatchDto(saved!),
+                job,
                 importedCount = validRows.Count,
                 duplicateSkippedCount = dupCount,
                 invalidSkippedCount = invalidCount,
@@ -353,6 +537,7 @@ public static class BulkEnvelopeEndpoints
             batch.AuditEntries.Insert(0, auditEntry);
             batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
             await UpdateBatchOnlyAsync(conn, batch, ct);
+            await SyncJobFromBatchAsync(conn, batch, dto?.ReminderIntervalHours, dto?.ExpiresAt, ct);
 
             return Results.Ok(new
             {
@@ -477,6 +662,7 @@ public static class BulkEnvelopeEndpoints
                 });
                 b.AuditJson = JsonSerializer.Serialize(b.AuditEntries, JsonOpts);
                 await UpdateBatchOnlyAsync(conn, b, ct);
+                await SyncJobFromBatchAsync(conn, b, null, null, ct);
                 updatedBatches.Add(ToBatchDto(b));
             }
 
@@ -490,6 +676,62 @@ public static class BulkEnvelopeEndpoints
                 auditEntries,
                 batches = updatedBatches
             });
+        });
+
+        group.MapGet("/jobs", async (CancellationToken ct) =>
+        {
+            await using var conn = await OpenAndEnsureAsync(connectionString, ct);
+            var jobs = await LoadJobsAsync(conn, ct);
+            return Results.Ok(new
+            {
+                total = jobs.Count,
+                items = jobs,
+                workerStatus = MiniContract.Services.EnvelopeExpiryAndReminderWorker.GetSnapshot()
+            });
+        });
+
+        envBulkGroup.MapGet("/jobs", async (CancellationToken ct) =>
+        {
+            await using var conn = await OpenAndEnsureAsync(connectionString, ct);
+            var jobs = await LoadJobsAsync(conn, ct);
+            return Results.Ok(new
+            {
+                total = jobs.Count,
+                items = jobs,
+                workerStatus = MiniContract.Services.EnvelopeExpiryAndReminderWorker.GetSnapshot()
+            });
+        });
+
+        group.MapPut("/jobs/{id:long}/schedule", async (long id, UpdateJobScheduleRequest req, CancellationToken ct) =>
+        {
+            await using var conn = await OpenAndEnsureAsync(connectionString, ct);
+            var jobs = await LoadJobsAsync(conn, ct);
+            var job = jobs.FirstOrDefault(j => j.Id == id);
+            if (job is null) return Results.NotFound(new { error = "Không tìm thấy BulkEnvelopeJob." });
+
+            if (req.ReminderIntervalHours is 24 or 72)
+                job.ReminderIntervalHours = req.ReminderIntervalHours.Value;
+            if (!string.IsNullOrWhiteSpace(req.ExpiresAt) && DateTime.TryParse(req.ExpiresAt, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var parsedExp))
+                job.ExpiresAt = parsedExp.ToString("O");
+            if (req.AutoExpireEnabled.HasValue)
+                job.AutoExpireEnabled = req.AutoExpireEnabled.Value;
+            job.NextReminderAtUtc = DateTime.UtcNow.AddHours(job.ReminderIntervalHours).ToString("O");
+            job.UpdatedAtUtc = DateTime.UtcNow.ToString("O");
+
+            await UpdateJobAsync(conn, job, ct);
+            return Results.Ok(new { ok = true, job });
+        });
+
+        group.MapPost("/jobs/run-worker-cycle", async (RunWorkerCycleRequest? req, IServiceProvider sp, CancellationToken ct) =>
+        {
+            DateTime? simNow = null;
+            if (!string.IsNullOrWhiteSpace(req?.SimulatedUtcNow)
+                && DateTime.TryParse(req!.SimulatedUtcNow, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var dt))
+            {
+                simNow = dt;
+            }
+            var result = await MiniContract.Services.EnvelopeExpiryAndReminderWorker.ExecuteSweepAsync(connectionString, sp, simNow, ct);
+            return Results.Ok(result);
         });
     }
 
@@ -602,7 +844,7 @@ public static class BulkEnvelopeEndpoints
         return result;
     }
 
-    private static void RecomputeBatchMetrics(BulkBatchRow b)
+    internal static void RecomputeBatchMetrics(BulkBatchRow b)
     {
         b.TotalRecipients = b.Recipients.Count;
         b.SentCount = b.Recipients.Count(r => string.Equals(r.Status, "Sent", StringComparison.OrdinalIgnoreCase));
@@ -612,8 +854,11 @@ public static class BulkEnvelopeEndpoints
         b.TotalValueVnd = b.Recipients.Sum(r => r.SalaryVnd);
 
         var draftCount = b.Recipients.Count(r => string.Equals(r.Status, "Draft", StringComparison.OrdinalIgnoreCase));
+        var expiredCount = b.Recipients.Count(r => string.Equals(r.Status, "Expired", StringComparison.OrdinalIgnoreCase));
         if (b.TotalRecipients > 0 && b.SignedCount == b.TotalRecipients)
             b.Status = "Completed";
+        else if (b.TotalRecipients > 0 && expiredCount > 0 && (b.SignedCount + expiredCount) == b.TotalRecipients)
+            b.Status = "Expired";
         else if (draftCount == b.TotalRecipients)
             b.Status = "Draft";
         else if (b.SignedCount > 0 || b.OpenedCount > 0 || b.RemindedCount > 0)
@@ -669,7 +914,7 @@ public static class BulkEnvelopeEndpoints
         auditEntries = r.AuditEntries
     };
 
-    private static async Task<DbConnection> OpenAndEnsureAsync(string connectionString, CancellationToken ct)
+    internal static async Task<DbConnection> OpenAndEnsureAsync(string connectionString, CancellationToken ct)
     {
         var isPg = DbUtil.IsPostgres(connectionString);
         DbConnection conn = isPg
@@ -736,7 +981,25 @@ CREATE TABLE IF NOT EXISTS CtrBulkRecipients (
     MergedSummary TEXT NOT NULL DEFAULT '',
     AuditJson TEXT NOT NULL DEFAULT '[]'
 );
-CREATE INDEX IF NOT EXISTS IX_CtrBulkRecipients_BatchId ON CtrBulkRecipients (BatchId);";
+CREATE INDEX IF NOT EXISTS IX_CtrBulkRecipients_BatchId ON CtrBulkRecipients (BatchId);
+CREATE TABLE IF NOT EXISTS CtrBulkEnvelopeJobs (
+    Id {idCol},
+    BatchId BIGINT NOT NULL UNIQUE,
+    BatchCode TEXT NOT NULL,
+    TemplateId TEXT NOT NULL,
+    TotalRows INTEGER NOT NULL DEFAULT 0,
+    SentCount INTEGER NOT NULL DEFAULT 0,
+    SignedCount INTEGER NOT NULL DEFAULT 0,
+    FailedCount INTEGER NOT NULL DEFAULT 0,
+    ReminderIntervalHours INTEGER NOT NULL DEFAULT 24,
+    ExpiresAt TEXT NOT NULL DEFAULT '',
+    NextReminderAtUtc TEXT NOT NULL DEFAULT '',
+    LastRunAtUtc TEXT NOT NULL DEFAULT '',
+    AutoExpireEnabled INTEGER NOT NULL DEFAULT 1,
+    Status TEXT NOT NULL DEFAULT 'Queued',
+    CreatedAtUtc TEXT NOT NULL DEFAULT '',
+    UpdatedAtUtc TEXT NOT NULL DEFAULT ''
+);";
 
         await using (var cmd = conn.CreateCommand())
         {
@@ -751,7 +1014,11 @@ CREATE INDEX IF NOT EXISTS IX_CtrBulkRecipients_BatchId ON CtrBulkRecipients (Ba
             existingCount = Convert.ToInt64(await countCmd.ExecuteScalarAsync(ct));
         }
 
-        if (existingCount > 0) return;
+        if (existingCount > 0)
+        {
+            await BackfillMissingJobsAsync(conn, isPg, ct);
+            return;
+        }
 
         var now = DateTime.UtcNow;
         var seedBatches = new List<(string Code, string Title, string Tpl, string Cat, string By, List<(string Name, string Email, string IdNo, string Pos, decimal Sal, string Status, int Reminds)> Recs)>
@@ -862,8 +1129,179 @@ CREATE INDEX IF NOT EXISTS IX_CtrBulkRecipients_BatchId ON CtrBulkRecipients (Ba
             ];
             batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
 
-            await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
+            var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
+            var reminderHours = i % 2 == 0 ? 24 : 72;
+            var job = BuildJobFromBatch(batchId, batch, reminderHours, now.AddDays(7 + i).ToString("O"));
+            await InsertJobAsync(conn, isPg, job, ct);
         }
+    }
+
+    private static string ResolveExpiresAtIso(string? requested, int defaultDays)
+    {
+        if (!string.IsNullOrWhiteSpace(requested)
+            && DateTime.TryParse(requested, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var parsed))
+        {
+            return parsed.ToString("O");
+        }
+        return DateTime.UtcNow.AddDays(Math.Clamp(defaultDays, 1, 365)).ToString("O");
+    }
+
+    private static BulkEnvelopeJobDto BuildJobFromBatch(long batchId, BulkBatchRow batch, int reminderIntervalHours, string expiresAtIso)
+    {
+        var now = DateTime.UtcNow;
+        var sentOrProgressed = batch.Recipients.Count(r => !string.Equals(r.Status, "Draft", StringComparison.OrdinalIgnoreCase));
+        var expiredCount = batch.Recipients.Count(r => string.Equals(r.Status, "Expired", StringComparison.OrdinalIgnoreCase));
+        var jobStatus = batch.Status switch
+        {
+            "Completed" => "Completed",
+            "Expired" => "Expired",
+            "Draft" => "Queued",
+            "InProgress" when batch.RemindedCount > 0 => "Reminding",
+            _ => "Running"
+        };
+        return new BulkEnvelopeJobDto
+        {
+            BatchId = batchId,
+            BatchCode = batch.BatchCode,
+            TemplateId = batch.TemplateCode,
+            TotalRows = batch.TotalRecipients,
+            SentCount = sentOrProgressed,
+            SignedCount = batch.SignedCount,
+            FailedCount = expiredCount,
+            ReminderIntervalHours = reminderIntervalHours is 24 or 72 ? reminderIntervalHours : 24,
+            ExpiresAt = expiresAtIso,
+            NextReminderAtUtc = now.AddHours(reminderIntervalHours is 24 or 72 ? reminderIntervalHours : 24).ToString("O"),
+            LastRunAtUtc = sentOrProgressed > 0 ? now.ToString("O") : "",
+            AutoExpireEnabled = true,
+            Status = jobStatus,
+            CreatedAtUtc = string.IsNullOrWhiteSpace(batch.CreatedAtUtc) ? now.ToString("O") : batch.CreatedAtUtc,
+            UpdatedAtUtc = now.ToString("O")
+        };
+    }
+
+    private static async Task BackfillMissingJobsAsync(DbConnection conn, bool isPg, CancellationToken ct)
+    {
+        var batches = await LoadBatchesAsync(conn, ct);
+        var jobs = await LoadJobsAsync(conn, ct);
+        var existingBatchIds = jobs.Select(j => j.BatchId).ToHashSet();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < batches.Count; i++)
+        {
+            var b = batches[i];
+            if (existingBatchIds.Contains(b.Id)) continue;
+            var job = BuildJobFromBatch(b.Id, b, i % 2 == 0 ? 24 : 72, now.AddDays(7).ToString("O"));
+            await InsertJobAsync(conn, isPg, job, ct);
+        }
+    }
+
+    private static async Task InsertJobAsync(DbConnection conn, bool isPg, BulkEnvelopeJobDto j, CancellationToken ct)
+    {
+        var sql = isPg
+            ? @"INSERT INTO CtrBulkEnvelopeJobs (BatchId, BatchCode, TemplateId, TotalRows, SentCount, SignedCount, FailedCount, ReminderIntervalHours, ExpiresAt, NextReminderAtUtc, LastRunAtUtc, AutoExpireEnabled, Status, CreatedAtUtc, UpdatedAtUtc)
+VALUES (@bid, @code, @tpl, @tot, @sent, @signed, @fail, @rih, @exp, @next, @last, @auto, @st, @cre, @upd) RETURNING Id;"
+            : @"INSERT INTO CtrBulkEnvelopeJobs (BatchId, BatchCode, TemplateId, TotalRows, SentCount, SignedCount, FailedCount, ReminderIntervalHours, ExpiresAt, NextReminderAtUtc, LastRunAtUtc, AutoExpireEnabled, Status, CreatedAtUtc, UpdatedAtUtc)
+VALUES (@bid, @code, @tpl, @tot, @sent, @signed, @fail, @rih, @exp, @next, @last, @auto, @st, @cre, @upd); SELECT last_insert_rowid();";
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        AddParam(cmd, "@bid", j.BatchId);
+        AddParam(cmd, "@code", j.BatchCode);
+        AddParam(cmd, "@tpl", j.TemplateId);
+        AddParam(cmd, "@tot", j.TotalRows);
+        AddParam(cmd, "@sent", j.SentCount);
+        AddParam(cmd, "@signed", j.SignedCount);
+        AddParam(cmd, "@fail", j.FailedCount);
+        AddParam(cmd, "@rih", j.ReminderIntervalHours);
+        AddParam(cmd, "@exp", j.ExpiresAt);
+        AddParam(cmd, "@next", j.NextReminderAtUtc);
+        AddParam(cmd, "@last", j.LastRunAtUtc);
+        AddParam(cmd, "@auto", j.AutoExpireEnabled ? 1 : 0);
+        AddParam(cmd, "@st", j.Status);
+        AddParam(cmd, "@cre", j.CreatedAtUtc);
+        AddParam(cmd, "@upd", j.UpdatedAtUtc);
+        j.Id = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
+    }
+
+    internal static async Task<List<BulkEnvelopeJobDto>> LoadJobsAsync(DbConnection conn, CancellationToken ct)
+    {
+        var list = new List<BulkEnvelopeJobDto>();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"SELECT Id, BatchId, BatchCode, TemplateId, TotalRows, SentCount, SignedCount, FailedCount, ReminderIntervalHours, ExpiresAt, NextReminderAtUtc, LastRunAtUtc, AutoExpireEnabled, Status, CreatedAtUtc, UpdatedAtUtc
+FROM CtrBulkEnvelopeJobs ORDER BY Id DESC;";
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            list.Add(new BulkEnvelopeJobDto
+            {
+                Id = r.GetInt64(0),
+                BatchId = r.GetInt64(1),
+                BatchCode = r.GetString(2),
+                TemplateId = r.GetString(3),
+                TotalRows = r.GetInt32(4),
+                SentCount = r.GetInt32(5),
+                SignedCount = r.GetInt32(6),
+                FailedCount = r.GetInt32(7),
+                ReminderIntervalHours = r.GetInt32(8),
+                ExpiresAt = r.IsDBNull(9) ? "" : r.GetString(9),
+                NextReminderAtUtc = r.IsDBNull(10) ? "" : r.GetString(10),
+                LastRunAtUtc = r.IsDBNull(11) ? "" : r.GetString(11),
+                AutoExpireEnabled = Convert.ToInt32(r.GetValue(12), CultureInfo.InvariantCulture) != 0,
+                Status = r.GetString(13),
+                CreatedAtUtc = r.IsDBNull(14) ? "" : r.GetString(14),
+                UpdatedAtUtc = r.IsDBNull(15) ? "" : r.GetString(15)
+            });
+        }
+        return list;
+    }
+
+    internal static async Task UpdateJobAsync(DbConnection conn, BulkEnvelopeJobDto j, CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"UPDATE CtrBulkEnvelopeJobs
+SET TotalRows = @tot, SentCount = @sent, SignedCount = @signed, FailedCount = @fail,
+    ReminderIntervalHours = @rih, ExpiresAt = @exp, NextReminderAtUtc = @next, LastRunAtUtc = @last,
+    AutoExpireEnabled = @auto, Status = @st, UpdatedAtUtc = @upd
+WHERE Id = @id;";
+        AddParam(cmd, "@tot", j.TotalRows);
+        AddParam(cmd, "@sent", j.SentCount);
+        AddParam(cmd, "@signed", j.SignedCount);
+        AddParam(cmd, "@fail", j.FailedCount);
+        AddParam(cmd, "@rih", j.ReminderIntervalHours);
+        AddParam(cmd, "@exp", j.ExpiresAt);
+        AddParam(cmd, "@next", j.NextReminderAtUtc);
+        AddParam(cmd, "@last", j.LastRunAtUtc);
+        AddParam(cmd, "@auto", j.AutoExpireEnabled ? 1 : 0);
+        AddParam(cmd, "@st", j.Status);
+        AddParam(cmd, "@upd", j.UpdatedAtUtc);
+        AddParam(cmd, "@id", j.Id);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task SyncJobFromBatchAsync(DbConnection conn, BulkBatchRow batch, int? reminderHoursOverride, string? expiresAtOverride, CancellationToken ct)
+    {
+        var jobs = await LoadJobsAsync(conn, ct);
+        var job = jobs.FirstOrDefault(j => j.BatchId == batch.Id);
+        if (job is null) return;
+
+        if (reminderHoursOverride is 24 or 72) job.ReminderIntervalHours = reminderHoursOverride.Value;
+        if (!string.IsNullOrWhiteSpace(expiresAtOverride)
+            && DateTime.TryParse(expiresAtOverride, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var parsedExp))
+            job.ExpiresAt = parsedExp.ToString("O");
+
+        job.TotalRows = batch.TotalRecipients;
+        job.SentCount = batch.Recipients.Count(r => !string.Equals(r.Status, "Draft", StringComparison.OrdinalIgnoreCase));
+        job.SignedCount = batch.SignedCount;
+        job.FailedCount = batch.Recipients.Count(r => string.Equals(r.Status, "Expired", StringComparison.OrdinalIgnoreCase));
+        job.Status = batch.Status switch
+        {
+            "Completed" => "Completed",
+            "Expired" => "Expired",
+            "Draft" => "Queued",
+            "InProgress" when batch.RemindedCount > 0 => "Reminding",
+            _ => "Running"
+        };
+        job.UpdatedAtUtc = DateTime.UtcNow.ToString("O");
+        await UpdateJobAsync(conn, job, ct);
     }
 
     private static async Task<long> NextBatchSequenceAsync(DbConnection conn, CancellationToken ct)
@@ -931,7 +1369,7 @@ VALUES (@bid, @env, @name, @email, @idNo, @pos, @sal, @st, @rc, @ls, @lr, @sg, @
         return batchId;
     }
 
-    private static async Task<List<BulkBatchRow>> LoadBatchesAsync(DbConnection conn, CancellationToken ct)
+    internal static async Task<List<BulkBatchRow>> LoadBatchesAsync(DbConnection conn, CancellationToken ct)
     {
         var list = new List<BulkBatchRow>();
         await using (var cmd = conn.CreateCommand())
@@ -989,7 +1427,7 @@ FROM CtrBulkRecipients WHERE BatchId = @id ORDER BY Id ASC;";
         return batch;
     }
 
-    private static async Task UpdateRecipientAsync(DbConnection conn, BulkRecipientRow r, CancellationToken ct)
+    internal static async Task UpdateRecipientAsync(DbConnection conn, BulkRecipientRow r, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = @"UPDATE CtrBulkRecipients
@@ -1005,7 +1443,7 @@ WHERE Id = @id;";
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
-    private static async Task UpdateBatchOnlyAsync(DbConnection conn, BulkBatchRow b, CancellationToken ct)
+    internal static async Task UpdateBatchOnlyAsync(DbConnection conn, BulkBatchRow b, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = @"UPDATE CtrBulkBatches

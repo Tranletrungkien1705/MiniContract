@@ -2038,7 +2038,34 @@ public static class Seeder
                 "UpdatedAt" TEXT NOT NULL DEFAULT ''
             );
             """,
-            "CREATE INDEX IF NOT EXISTS \"IX_EmailGatewayConfigs_OrgId\" ON \"EmailGatewayConfigs\" (\"OrgId\");"
+            "CREATE INDEX IF NOT EXISTS \"IX_EmailGatewayConfigs_OrgId\" ON \"EmailGatewayConfigs\" (\"OrgId\");",
+            """
+            CREATE TABLE IF NOT EXISTS "DocumentSignatureFields" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_DocumentSignatureFields" PRIMARY KEY AUTOINCREMENT,
+                "OrgId" TEXT NOT NULL,
+                "DocumentId" INTEGER NOT NULL,
+                "RecipientId" INTEGER NULL,
+                "FieldKey" TEXT NOT NULL DEFAULT '',
+                "FieldType" TEXT NOT NULL DEFAULT 'Signature',
+                "PageNo" INTEGER NOT NULL DEFAULT 1,
+                "XRatio" REAL NOT NULL DEFAULT 0,
+                "YRatio" REAL NOT NULL DEFAULT 0,
+                "WidthRatio" REAL NOT NULL DEFAULT 0.3,
+                "HeightRatio" REAL NOT NULL DEFAULT 0.08,
+                "Required" INTEGER NOT NULL DEFAULT 1,
+                "SignerRole" TEXT NOT NULL DEFAULT 'PARTY_A',
+                "SignerName" TEXT NOT NULL DEFAULT '',
+                "Label" TEXT NOT NULL DEFAULT '',
+                "TextValue" TEXT NULL,
+                "SignatureImageBase64" TEXT NULL,
+                "CertSerial" TEXT NULL,
+                "SignedAtUtc" TEXT NULL,
+                "ExternalMiniSignEnvelopeId" TEXT NULL,
+                "SyncedToMiniSignAtUtc" TEXT NULL,
+                "UpdatedAtUtc" TEXT NOT NULL DEFAULT ''
+            );
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DocumentSignatureFields_OrgId_DocumentId_FieldKey\" ON \"DocumentSignatureFields\" (\"OrgId\", \"DocumentId\", \"FieldKey\");"
         };
         foreach (var ddl in createTables)
         {
@@ -2094,7 +2121,7 @@ public static class Seeder
             "OrgBranches", "OrgSignConfigs", "CustomerGroups", "CustomerTypeMasters", "CustomerSources", "Customers", "SysUsers",
             "TempContracts", "TempContractParties", "TempContractUsers", "TempContractElements", "TempContractFiles", "ProductBoms",
             "ParamContractElements", "ContractBatchResults",
-            "ContractClauseTemplates", "ContractBulkSignAudits", "ContractWorkflowAudits", "EmailGatewayConfigs"
+            "ContractClauseTemplates", "ContractBulkSignAudits", "ContractWorkflowAudits", "EmailGatewayConfigs", "DocumentSignatureFields"
         };
         var sql = new List<string>
         {
@@ -2151,7 +2178,9 @@ public static class Seeder
             "CREATE TABLE IF NOT EXISTS minicontract.\"ContractWorkflowAudits\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"ContractId\" integer NOT NULL, \"ContractCode\" text NOT NULL DEFAULT '', \"FromStage\" text NOT NULL DEFAULT 'Draft', \"ToStage\" text NOT NULL DEFAULT 'LegalReview', \"SigningMode\" text NOT NULL DEFAULT 'SEQUENTIAL', \"Action\" text NOT NULL DEFAULT 'TRANSITION', \"Actor\" text NOT NULL DEFAULT 'api', \"Note\" text NULL, \"CreatedAtUtc\" timestamp NOT NULL DEFAULT now())",
             "CREATE INDEX IF NOT EXISTS \"IX_ContractWorkflowAudits_OrgId_ContractId\" ON minicontract.\"ContractWorkflowAudits\" (\"OrgId\", \"ContractId\")",
             "CREATE TABLE IF NOT EXISTS minicontract.\"EmailGatewayConfigs\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"Provider\" text NOT NULL DEFAULT 'BREVO', \"ApiKey\" text NULL, \"SenderEmail\" text NULL, \"SenderName\" text NULL, \"ReplyToEmail\" text NULL, \"SmtpHost\" text NULL, \"SmtpPort\" integer NULL, \"SmtpUser\" text NULL, \"SmtpPass\" text NULL, \"UpdatedBy\" text NULL, \"UpdatedAt\" timestamp NOT NULL DEFAULT now())",
-            "CREATE INDEX IF NOT EXISTS \"IX_EmailGatewayConfigs_OrgId\" ON minicontract.\"EmailGatewayConfigs\" (\"OrgId\")"
+            "CREATE INDEX IF NOT EXISTS \"IX_EmailGatewayConfigs_OrgId\" ON minicontract.\"EmailGatewayConfigs\" (\"OrgId\")",
+            "CREATE TABLE IF NOT EXISTS minicontract.\"DocumentSignatureFields\" (\"Id\" serial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"DocumentId\" integer NOT NULL, \"RecipientId\" integer NULL, \"FieldKey\" text NOT NULL DEFAULT '', \"FieldType\" text NOT NULL DEFAULT 'Signature', \"PageNo\" integer NOT NULL DEFAULT 1, \"XRatio\" double precision NOT NULL DEFAULT 0, \"YRatio\" double precision NOT NULL DEFAULT 0, \"WidthRatio\" double precision NOT NULL DEFAULT 0.3, \"HeightRatio\" double precision NOT NULL DEFAULT 0.08, \"Required\" boolean NOT NULL DEFAULT true, \"SignerRole\" text NOT NULL DEFAULT 'PARTY_A', \"SignerName\" text NOT NULL DEFAULT '', \"Label\" text NOT NULL DEFAULT '', \"TextValue\" text NULL, \"SignatureImageBase64\" text NULL, \"CertSerial\" text NULL, \"SignedAtUtc\" timestamp NULL, \"ExternalMiniSignEnvelopeId\" text NULL, \"SyncedToMiniSignAtUtc\" timestamp NULL, \"UpdatedAtUtc\" timestamp NOT NULL DEFAULT now())",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_DocumentSignatureFields_OrgId_DocumentId_FieldKey\" ON minicontract.\"DocumentSignatureFields\" (\"OrgId\", \"DocumentId\", \"FieldKey\")"
         };
         foreach (var t in tables)
             sql.Add($"ALTER TABLE minicontract.\"{t}\" ADD COLUMN IF NOT EXISTS \"OrgId\" uuid NOT NULL DEFAULT '{def}'");

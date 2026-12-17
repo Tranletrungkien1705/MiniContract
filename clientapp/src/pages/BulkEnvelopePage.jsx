@@ -15,6 +15,7 @@ const BATCH_STATUS_META = {
   Dispatched: { label: 'Đã phát hành', bg: '#eff6ff', fg: '#1d4ed8', border: '#bfdbfe' },
   InProgress: { label: 'Đang ký kết', bg: '#fffbeb', fg: '#b45309', border: '#fde68a' },
   Completed: { label: 'Hoàn tất 100%', bg: '#ecfdf5', fg: '#047857', border: '#a7f3d0' },
+  Expired: { label: 'Quá hạn / Đã thu hồi', bg: '#fef2f2', fg: '#b91c1c', border: '#fecaca' },
 };
 
 const REC_STATUS_META = {
@@ -23,6 +24,16 @@ const REC_STATUS_META = {
   Opened: { label: 'Đã mở xem', bg: '#f5f3ff', fg: '#6d28d9', border: '#ddd6fe' },
   Reminded: { label: 'Đã nhắc ký', bg: '#fffbeb', fg: '#b45309', border: '#fde68a' },
   Signed: { label: 'Đã ký số', bg: '#ecfdf5', fg: '#047857', border: '#a7f3d0' },
+  Expired: { label: 'Quá hạn', bg: '#fef2f2', fg: '#b91c1c', border: '#fecaca' },
+};
+
+const JOB_STATUS_META = {
+  Queued: { label: 'Chờ phát hành', bg: '#f8fafc', fg: '#475569', border: '#cbd5e1' },
+  Running: { label: 'Đang chạy', bg: '#eff6ff', fg: '#1d4ed8', border: '#bfdbfe' },
+  Reminding: { label: 'Đang tự nhắc ký', bg: '#fffbeb', fg: '#b45309', border: '#fde68a' },
+  Completed: { label: 'Hoàn tất', bg: '#ecfdf5', fg: '#047857', border: '#a7f3d0' },
+  Expired: { label: 'Hết hạn (Thu hồi)', bg: '#fef2f2', fg: '#b91c1c', border: '#fecaca' },
+  Failed: { label: 'Lỗi xử lý', bg: '#fef2f2', fg: '#b91c1c', border: '#fecaca' },
 };
 
 const AUDIT_FIELD_LABELS = {
@@ -140,6 +151,9 @@ export default function BulkEnvelopePage() {
   const [summary, setSummary] = useState(null);
   const [batches, setBatches] = useState([]);
   const [recipients, setRecipients] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [workerStatus, setWorkerStatus] = useState(null);
+  const [workerBusy, setWorkerBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [flash, setFlash] = useState(null);
 
@@ -157,6 +171,8 @@ export default function BulkEnvelopePage() {
   const [importTitle, setImportTitle] = useState('Lô ký Gia hạn HĐLĐ Đợt 2/2026');
   const [importTemplate, setImportTemplate] = useState('HDLD-2026-STD');
   const [importCategory, setImportCategory] = useState('HĐLĐ');
+  const [importReminderHours, setImportReminderHours] = useState(24);
+  const [importExpiresDays, setImportExpiresDays] = useState(7);
   const [csvText, setCsvText] = useState(SAMPLE_CSV_SMALL);
   const [importBusy, setImportBusy] = useState(false);
 
@@ -173,13 +189,16 @@ export default function BulkEnvelopePage() {
         q: search.trim() || undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
       });
-      const [sumRes, listRes] = await Promise.all([
+      const [sumRes, listRes, jobsRes] = await Promise.all([
         reqData('/bulk-envelope/summary'),
         reqData(`/bulk-envelope/batches${qs}`),
+        reqData('/bulk-envelope/jobs').catch(() => ({ items: [], workerStatus: null })),
       ]);
       setSummary(sumRes);
       setBatches(Array.isArray(listRes?.batches) ? listRes.batches : []);
       setRecipients(Array.isArray(listRes?.recipients) ? listRes.recipients : []);
+      setJobs(Array.isArray(jobsRes?.items) ? jobsRes.items : []);
+      setWorkerStatus(jobsRes?.workerStatus || null);
     } catch (e) {
       showFlash(false, e?.message || 'Không thể tải dữ liệu Lô ký hàng loạt.');
     } finally {
@@ -253,12 +272,14 @@ export default function BulkEnvelopePage() {
     if (!csvText.trim()) return;
     setImportBusy(true);
     try {
-      const res = await reqData('/bulk-envelope/batches/import-csv', {
+      const res = await reqData('/envelopes/bulk-send/import-csv', {
         method: 'POST',
         body: {
           title: importTitle,
           templateCode: importTemplate,
           category: importCategory,
+          reminderIntervalHours: Number(importReminderHours),
+          expiresInDays: Number(importExpiresDays),
           csvText,
         },
       });
@@ -322,6 +343,25 @@ export default function BulkEnvelopePage() {
       showFlash(false, err?.message || 'Nhắc ký hàng loạt thất bại.');
     } finally {
       setRemindBusy(false);
+    }
+  };
+
+  const handleRunWorkerCycle = async () => {
+    setWorkerBusy(true);
+    try {
+      const res = await reqData('/bulk-envelope/jobs/run-worker-cycle', {
+        method: 'POST',
+        body: {},
+      });
+      showFlash(
+        true,
+        `Worker nhắc ký & thu hồi đã quét xong: nhắc tự động ${res?.remindedCount ?? 0} hồ sơ · thu hồi quá hạn ${res?.expiredBatchesCount ?? 0} lô / ${res?.expiredContractsCount ?? 0} hợp đồng.`
+      );
+      await loadData();
+    } catch (err) {
+      showFlash(false, err?.message || 'Chạy Worker nhắc ký/hết hạn thất bại.');
+    } finally {
+      setWorkerBusy(false);
     }
   };
 
@@ -410,6 +450,9 @@ export default function BulkEnvelopePage() {
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
             <button type="button" className="btn sm" onClick={() => setImportOpen(true)}>
               + Nhập CSV Mail-Merge (500+ HĐ)
+            </button>
+            <button type="button" className="btn ghost sm" onClick={() => void handleRunWorkerCycle()} disabled={workerBusy}>
+              {workerBusy ? 'Đang quét Worker...' : 'Quét Nhắc ký 24h/72h & Thu hồi Quá hạn'}
             </button>
             <button type="button" className="btn ghost sm" onClick={() => void loadData()} disabled={loading}>
               {loading ? 'Đang tải...' : 'Làm mới'}
@@ -556,6 +599,82 @@ export default function BulkEnvelopePage() {
             </div>
           );
         })}
+      </div>
+
+      {/* BulkEnvelopeJob & Background Worker Progress Table */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 0 }}>
+        <div
+          style={{
+            padding: '12px 16px',
+            borderBottom: '1px solid #e2e8f0',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+            background: '#f8fafc',
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: 14 }}>
+              Hàng đợi Tiến độ BulkEnvelopeJob &amp; Worker Nhắc ký Tự động ({jobs.length} job)
+            </strong>
+            <div style={{ fontSize: 12, color: '#64748b' }}>
+              BackgroundService: <strong>EnvelopeExpiryAndReminderWorker</strong> · Lần quét cuối: {workerStatus?.lastCycleAtUtc ? fmtDateTime(workerStatus.lastCycleAtUtc) : 'Đang chạy nền (60s/chu kỳ)'} · Đã tự nhắc: {workerStatus?.totalAutoRemindersSent ?? 0} · Đã thu hồi quá hạn: {workerStatus?.totalAutoExpired ?? 0}
+            </div>
+          </div>
+          <button type="button" className="btn ghost sm" onClick={() => void handleRunWorkerCycle()} disabled={workerBusy}>
+            {workerBusy ? 'Đang quét...' : 'Chạy Worker ngay'}
+          </button>
+        </div>
+        <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860, fontSize: 12.5 }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#334155' }}>
+                <th style={{ padding: '9px 12px' }}>BatchId / Mã lô</th>
+                <th style={{ padding: '9px 12px' }}>TemplateId</th>
+                <th style={{ padding: '9px 12px', textAlign: 'right' }}>Tổng dòng</th>
+                <th style={{ padding: '9px 12px', textAlign: 'right' }}>Đã gửi</th>
+                <th style={{ padding: '9px 12px', textAlign: 'right' }}>Đã ký</th>
+                <th style={{ padding: '9px 12px', textAlign: 'right' }}>Lỗi / Hết hạn</th>
+                <th style={{ padding: '9px 12px' }}>Chu kỳ nhắc</th>
+                <th style={{ padding: '9px 12px' }}>Hạn hết hiệu lực</th>
+                <th style={{ padding: '9px 12px' }}>Trạng thái Job</th>
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map((j) => {
+                const jm = JOB_STATUS_META[j.status] || JOB_STATUS_META.Queued;
+                return (
+                  <tr key={j.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '8px 12px' }}>
+                      <span className="mono" style={{ fontWeight: 700 }}>#{j.batchId} · {j.batchCode}</span>
+                    </td>
+                    <td style={{ padding: '8px 12px' }} className="mono">{j.templateId}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 600 }}>{j.totalRows}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right' }}>{j.sentCount}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', color: '#047857', fontWeight: 700 }}>{j.signedCount}</td>
+                    <td style={{ padding: '8px 12px', textAlign: 'right', color: j.failedCount > 0 ? '#b91c1c' : '#64748b' }}>{j.failedCount}</td>
+                    <td style={{ padding: '8px 12px' }}>
+                      <span className="pill">{j.reminderIntervalHours}h tự động</span>
+                    </td>
+                    <td style={{ padding: '8px 12px', fontSize: 12 }}>{fmtDateTime(j.expiresAt)}</td>
+                    <td style={{ padding: '8px 12px' }}>
+                      <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, background: jm.bg, color: jm.fg, border: `1px solid ${jm.border}` }}>
+                        {jm.label}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+              {jobs.length === 0 && (
+                <tr>
+                  <td colSpan={9} style={{ padding: 18, textAlign: 'center', color: '#64748b' }}>Chưa có BulkEnvelopeJob nào.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Recipients Table */}
@@ -812,6 +931,29 @@ export default function BulkEnvelopePage() {
                   <option value="Phụ lục lương">Phụ lục lương</option>
                   <option value="NDA">NDA</option>
                   <option value="HĐ Đại lý">HĐ Đại lý</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Nhắc ký tự động</label>
+                <select
+                  value={importReminderHours}
+                  onChange={(e) => setImportReminderHours(Number(e.target.value))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 16 }}
+                >
+                  <option value={24}>Sau mỗi 24 giờ</option>
+                  <option value={72}>Sau mỗi 72 giờ</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Hết hạn sau (ngày)</label>
+                <select
+                  value={importExpiresDays}
+                  onChange={(e) => setImportExpiresDays(Number(e.target.value))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 16 }}
+                >
+                  <option value={7}>7 ngày</option>
+                  <option value={14}>14 ngày</option>
+                  <option value={30}>30 ngày</option>
                 </select>
               </div>
             </div>

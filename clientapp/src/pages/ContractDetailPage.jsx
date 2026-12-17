@@ -111,6 +111,9 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
   const lastPtRef = useRef(null)
 
   const [newEl, setNewEl] = useState({ elementName: 'Chữ ký số', elementType: 'DIGITAL', partyCode: 'PARTY_B', pageIdx: 1, elementX: 80, elementY: 600 })
+  const [docSigFields, setDocSigFields] = useState([])
+  const [fieldSyncBusy, setFieldSyncBusy] = useState(false)
+  const [applyPdfBusy, setApplyPdfBusy] = useState(false)
   const [vaultOpen, setVaultOpen] = useState(false)
   const [vaultDocs, setVaultDocs] = useState([])
   const [vaultQ, setVaultQ] = useState('')
@@ -1254,7 +1257,87 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
               >
                 + Thêm ô ký
               </button>
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={fieldSyncBusy}
+                onClick={async () => {
+                  setFieldSyncBusy(true)
+                  try {
+                    const res = await api.getEnvelopeFields(c.id)
+                    const currentFields = res?.documentSignatureFields || []
+                    const syncRes = await api.saveEnvelopeFields(c.id, {
+                      fields: currentFields.map(f => ({
+                        fieldKey: f.fieldKey,
+                        recipientId: f.recipientId,
+                        fieldType: f.fieldType,
+                        pageNo: f.pageNo,
+                        xRatio: f.xRatio,
+                        yRatio: f.yRatio,
+                        widthRatio: f.widthRatio,
+                        heightRatio: f.heightRatio,
+                        required: f.required,
+                        signerRole: f.signerRole,
+                        signerName: f.signerName,
+                        label: f.label,
+                      })),
+                      syncToMiniSign: true,
+                      note: `Đồng bộ ${currentFields.length} DocumentSignatureField sang MiniSign`,
+                    })
+                    setDocSigFields(syncRes?.documentSignatureFields || currentFields)
+                    flash(true, `Đã đồng bộ ${(syncRes?.documentSignatureFields || currentFields).length} tọa độ chuẩn hóa (MiniSign: ${syncRes?.miniSignSyncStatus || 'ready'}).`)
+                  } catch (ex) {
+                    flash(false, ex.message)
+                  } finally {
+                    setFieldSyncBusy(false)
+                  }
+                }}
+              >
+                {fieldSyncBusy ? 'Đang đồng bộ...' : 'Đồng bộ Tọa độ MiniSign'}
+              </button>
+              <button
+                type="button"
+                className="btn success sm"
+                disabled={applyPdfBusy}
+                onClick={async () => {
+                  setApplyPdfBusy(true)
+                  try {
+                    const activeImg = signMode === 'DRAW' ? drawnPreview : signMode === 'TYPE' ? typedPreview : null
+                    const res = await api.applySignedFields(c.id, {
+                      recipientId: signPartyId ? Number(signPartyId) : null,
+                      signatureImageBase64: activeImg || null,
+                      certSerial: serialNumberCA || null,
+                      signingReason: signReason,
+                    })
+                    setDocSigFields(res?.documentSignatureFields || [])
+                    flash(true, `Đã ghép ${res?.appliedFieldCount ?? 0} ô chữ ký lên PDF (${res?.pdfSizeBytes ?? 0} bytes).`)
+                    openA4Pdf(api.signedFieldsPdfUrl(c.id), `PDF Đã Ghép Tọa độ — ${c.displayNo}`, `HopDong-${c.code}-signed.pdf`)
+                    await loadDetail(c.id)
+                  } catch (ex) {
+                    flash(false, ex.message)
+                  } finally {
+                    setApplyPdfBusy(false)
+                  }
+                }}
+              >
+                {applyPdfBusy ? 'Đang ghép PDF...' : 'Ghép chữ ký lên PDF'}
+              </button>
             </div>
+
+            {docSigFields.length > 0 && (
+              <div className="card" style={{ background: '#f8fafc', padding: 10, marginBottom: 12 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: '#0f766e' }}>
+                  Tọa độ DocumentSignatureField chuẩn hóa (0..1) — đồng bộ MiniSign ({docSigFields.length} ô)
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {docSigFields.map(f => (
+                    <span key={f.fieldKey} className="pill mono" style={{ fontSize: 11 }}>
+                      T{f.pageNo} · {f.fieldType} · ({f.xRatio}, {f.yRatio}) [{f.widthRatio}×{f.heightRatio}]
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="table-wrap" data-no-row-detail="true" style={{ marginBottom: 18 }}>
               <table>
