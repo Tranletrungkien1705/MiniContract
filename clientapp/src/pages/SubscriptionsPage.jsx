@@ -21,10 +21,11 @@ const DEFAULT_SAVED_VIEWS = [
   { id: 'sv-yearly', name: 'Chu kỳ Năm', filters: { status: '', cycle: 'Yearly', q: '' } },
 ]
 
-function emptyCreateForm() {
+function emptyScheduleForm() {
   const nextDate = new Date()
   nextDate.setUTCHours(0, 0, 0, 0)
   return {
+    id: null,
     subscriptionCode: '',
     contractCode: '',
     customerCode: '',
@@ -36,6 +37,248 @@ function emptyCreateForm() {
     nextRunDateUtc: nextDate.toISOString().slice(0, 10),
     autoIssueTt78: true,
   }
+}
+
+function advanceDatePreview(baseIso, cycle, steps) {
+  if (!baseIso) return []
+  const d = new Date(`${baseIso}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return []
+  const out = []
+  for (let i = 0; i < steps; i++) {
+    const cur = new Date(d.getTime())
+    if (cycle === 'Quarterly') cur.setUTCMonth(cur.getUTCMonth() + i * 3)
+    else if (cycle === 'Yearly') cur.setUTCFullYear(cur.getUTCFullYear() + i)
+    else cur.setUTCMonth(cur.getUTCMonth() + i)
+    out.push(cur.toISOString().slice(0, 10))
+  }
+  return out
+}
+
+/**
+ * Bộ thiết kế chu kỳ cước định kỳ (Monthly / Quarterly / Yearly) + dự báo 3 kỳ phát hành Hóa đơn ĐT tiếp theo.
+ */
+export function BillingCycleBuilder({ value, onChange }) {
+  const amount = Math.max(0, Number(value?.amountVnd || 0))
+  const vatPct = Math.max(0, Number(value?.vatRatePct || 0))
+  const vatAmount = Math.round(amount * vatPct) / 100
+  const totalAmount = amount + vatAmount
+  const mrr = value?.billingCycle === 'Quarterly'
+    ? amount / 3
+    : value?.billingCycle === 'Yearly'
+      ? amount / 12
+      : amount
+
+  const nextDates = useMemo(
+    () => advanceDatePreview(value?.nextRunDateUtc, value?.billingCycle, 3),
+    [value?.nextRunDateUtc, value?.billingCycle]
+  )
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="form-grid" style={{ gap: 12, marginBottom: 0 }}>
+        <div>
+          <label>Chu kỳ thanh toán *</label>
+          <select
+            value={value.billingCycle}
+            onChange={e => onChange({ ...value, billingCycle: e.target.value })}
+          >
+            <option value="Monthly">Hàng tháng (Monthly)</option>
+            <option value="Quarterly">Hàng quý (Quarterly)</option>
+            <option value="Yearly">Hàng năm (Yearly)</option>
+          </select>
+        </div>
+        <div>
+          <label>Ngày chạy kỳ kế tiếp (UTC) *</label>
+          <input
+            type="date"
+            required
+            value={value.nextRunDateUtc}
+            onChange={e => onChange({ ...value, nextRunDateUtc: e.target.value })}
+          />
+        </div>
+        <div>
+          <label>Số tiền trước VAT (VND) *</label>
+          <input
+            type="number"
+            min="1"
+            step="1000"
+            required
+            value={value.amountVnd}
+            onChange={e => onChange({ ...value, amountVnd: e.target.value })}
+          />
+        </div>
+        <div>
+          <label>Thuế suất VAT (%)</label>
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="0.5"
+            value={value.vatRatePct}
+            onChange={e => onChange({ ...value, vatRatePct: e.target.value })}
+          />
+        </div>
+      </div>
+
+      <div className="card" style={{ marginBottom: 0, padding: '10px 12px', background: '#f8fafc' }}>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+          <span>Tổng hóa đơn mỗi kỳ (gồm VAT): <b style={{ color: 'var(--brand)' }}>{fmtMoney(totalAmount)}</b></span>
+          <span>Quy đổi MRR: <b>{fmtMoney(mrr)}/tháng</b></span>
+        </div>
+        {nextDates.length > 0 && (
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <span className="muted" style={{ fontSize: 12 }}>3 kỳ phát hành dự kiến:</span>
+            {nextDates.map((d, idx) => (
+              <span key={`${d}-${idx}`} className="pill mono" style={{ fontSize: 11.5 }}>{d}</span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Nút điều khiển Tạm ngưng / Kích hoạt lại / Hủy & Phát hành ngay kỳ cước định kỳ.
+ */
+export function PauseResumeSubscription({ row, busy, onStatusChange, onGenerateRun, onEdit, onViewRuns }) {
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+      {row.status === 'Active' && (
+        <>
+          <button
+            type="button"
+            className="btn xs"
+            disabled={busy}
+            onClick={() => onGenerateRun(row)}
+            title="Phát hành Hóa đơn ĐT TT78 cho kỳ hiện tại (GenerateRecurringRun)"
+          >
+            Phát hành kỳ
+          </button>
+          <button
+            type="button"
+            className="btn gray xs"
+            disabled={busy}
+            onClick={() => onStatusChange(row, 'Paused')}
+          >
+            Tạm ngưng
+          </button>
+        </>
+      )}
+      {row.status === 'Paused' && (
+        <button
+          type="button"
+          className="btn xs"
+          disabled={busy}
+          onClick={() => onStatusChange(row, 'Active')}
+        >
+          Kích hoạt lại
+        </button>
+      )}
+      {row.status !== 'Cancelled' && (
+        <button
+          type="button"
+          className="btn danger xs"
+          disabled={busy}
+          onClick={() => onStatusChange(row, 'Cancelled')}
+        >
+          Hủy
+        </button>
+      )}
+      <button type="button" className="btn ghost xs" onClick={() => onEdit(row)}>
+        Sửa
+      </button>
+      <button type="button" className="btn ghost xs" onClick={() => onViewRuns(row)}>
+        HĐĐT
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Modal Tạo mới hoặc Chỉnh sửa Lịch thu cước định kỳ kèm BillingCycleBuilder.
+ */
+export function SubscriptionScheduleModal({ open, form, saving, onChange, onClose, onSubmit }) {
+  if (!open) return null
+  return (
+    <Modal
+      title={form.id ? `Chỉnh sửa lịch định kỳ ${form.subscriptionCode}` : 'Tạo lịch thu cước định kỳ'}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn gray" onClick={onClose}>Hủy</button>
+          <button type="submit" form="mc-sub-create-form" className="btn" disabled={saving}>
+            {saving ? 'Đang lưu...' : 'Lưu lịch định kỳ'}
+          </button>
+        </>
+      }
+    >
+      <form id="mc-sub-create-form" onSubmit={onSubmit}>
+        <div className="form-grid" style={{ gap: 12 }}>
+          <div>
+            <label>Mã lịch định kỳ *</label>
+            <input
+              required
+              disabled={Boolean(form.id)}
+              placeholder="VD: SUB-2026-005"
+              value={form.subscriptionCode}
+              onChange={e => onChange({ ...form, subscriptionCode: e.target.value })}
+            />
+          </div>
+          <div>
+            <label>Số hợp đồng liên kết *</label>
+            <input
+              required
+              placeholder="VD: HD2605-0005"
+              value={form.contractCode}
+              onChange={e => onChange({ ...form, contractCode: e.target.value })}
+            />
+          </div>
+          <div>
+            <label>Mã khách hàng</label>
+            <input
+              placeholder="VD: KH-VINATECH"
+              value={form.customerCode}
+              onChange={e => onChange({ ...form, customerCode: e.target.value })}
+            />
+          </div>
+          <div>
+            <label>Tên khách hàng *</label>
+            <input
+              required
+              placeholder="Công ty TNHH..."
+              value={form.customerName}
+              onChange={e => onChange({ ...form, customerName: e.target.value })}
+            />
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label>Tên gói dịch vụ / Nội dung thu cước *</label>
+            <input
+              required
+              placeholder="VD: Gói eSign & Lưu trữ hợp đồng định kỳ"
+              value={form.planName}
+              onChange={e => onChange({ ...form, planName: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <BillingCycleBuilder value={form} onChange={onChange} />
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
+          <input
+            id="sub-auto-tt78"
+            type="checkbox"
+            checked={Boolean(form.autoIssueTt78)}
+            onChange={e => onChange({ ...form, autoIssueTt78: e.target.checked })}
+            style={{ width: 'auto' }}
+          />
+          <label htmlFor="sub-auto-tt78" style={{ margin: 0, cursor: 'pointer' }}>
+            Tự động phát hành Hóa đơn Điện tử TT78 khi chạy kỳ cước đến hạn
+          </label>
+        </div>
+      </form>
+    </Modal>
+  )
 }
 
 export default function SubscriptionsPage() {
@@ -52,9 +295,9 @@ export default function SubscriptionsPage() {
   const [runningDue, setRunningDue] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [msg, setMsg] = useState(null)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [savingCreate, setSavingCreate] = useState(false)
-  const [form, setForm] = useState(emptyCreateForm)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [savingForm, setSavingForm] = useState(false)
+  const [form, setForm] = useState(emptyScheduleForm)
 
   const flash = (ok, text) => {
     setMsg({ ok, text })
@@ -64,7 +307,7 @@ export default function SubscriptionsPage() {
   const loadSchedules = useCallback(async (p = page, ps = pageSize, f = filters) => {
     setLoading(true)
     try {
-      const res = await api.subscriptions({
+      const res = await api.recurringSchedules({
         status: f.status || undefined,
         cycle: f.cycle || undefined,
         q: f.q || undefined,
@@ -211,10 +454,28 @@ export default function SubscriptionsPage() {
     }
   }
 
+  const handleGenerateRun = async (row) => {
+    setBusyId(row.id)
+    try {
+      const res = await api.generateRecurringRun(row.id)
+      flash(true, res?.msg || `Đã phát hành hóa đơn định kỳ cho ${row.subscriptionCode}.`)
+      await Promise.all([loadSchedules(page, pageSize, filters), loadRuns(selectedSubId, 1, runsPageSize)])
+      setRunsPage(1)
+    } catch (e) {
+      flash(false, e.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const handleStatusChange = async (row, nextStatus) => {
     setBusyId(row.id)
     try {
-      const res = await api.updateSubscriptionStatus(row.id, nextStatus)
+      const res = nextStatus === 'Paused'
+        ? await api.pauseSubscription(row.id)
+        : nextStatus === 'Active'
+          ? await api.resumeSubscription(row.id)
+          : await api.updateSubscriptionStatus(row.id, nextStatus)
       flash(true, res?.msg || `Đã cập nhật trạng thái ${row.subscriptionCode}.`)
       await loadSchedules(page, pageSize, filters)
     } catch (e) {
@@ -224,11 +485,11 @@ export default function SubscriptionsPage() {
     }
   }
 
-  const handleCreate = async (e) => {
+  const handleSaveSchedule = async (e) => {
     e.preventDefault()
-    setSavingCreate(true)
+    setSavingForm(true)
     try {
-      const res = await api.createSubscription({
+      const payload = {
         subscriptionCode: form.subscriptionCode.trim(),
         contractCode: form.contractCode.trim(),
         customerCode: form.customerCode.trim() || undefined,
@@ -239,17 +500,37 @@ export default function SubscriptionsPage() {
         vatRatePct: Number(form.vatRatePct),
         nextRunDateUtc: form.nextRunDateUtc ? new Date(`${form.nextRunDateUtc}T00:00:00Z`).toISOString() : undefined,
         autoIssueTt78: Boolean(form.autoIssueTt78),
-      })
-      setCreateOpen(false)
-      setForm(emptyCreateForm())
+      }
+      const res = form.id
+        ? await api.updateSubscription(form.id, payload)
+        : await api.createSubscription(payload)
+      setModalOpen(false)
+      setForm(emptyScheduleForm())
       setPage(1)
-      flash(true, res?.msg || 'Đã tạo lịch định kỳ mới.')
+      flash(true, res?.msg || 'Đã lưu lịch định kỳ.')
       await loadSchedules(1, pageSize, filters)
     } catch (err) {
       flash(false, err.message)
     } finally {
-      setSavingCreate(false)
+      setSavingForm(false)
     }
+  }
+
+  const openEdit = (row) => {
+    setForm({
+      id: row.id,
+      subscriptionCode: row.subscriptionCode || '',
+      contractCode: row.contractCode || '',
+      customerCode: row.customerCode || '',
+      customerName: row.customerName || '',
+      planName: row.planName || '',
+      billingCycle: row.billingCycle || 'Monthly',
+      amountVnd: String(row.amountVnd ?? 0),
+      vatRatePct: String(row.vatRatePct ?? 10),
+      nextRunDateUtc: row.nextRunDateUtc ? String(row.nextRunDateUtc).slice(0, 10) : '',
+      autoIssueTt78: Boolean(row.autoIssueTt78),
+    })
+    setModalOpen(true)
   }
 
   return (
@@ -274,7 +555,7 @@ export default function SubscriptionsPage() {
             <button
               type="button"
               className="btn sm"
-              onClick={() => { setForm(emptyCreateForm()); setCreateOpen(true) }}
+              onClick={() => { setForm(emptyScheduleForm()); setModalOpen(true) }}
             >
               + Tạo lịch định kỳ
             </button>
@@ -414,7 +695,7 @@ export default function SubscriptionsPage() {
                     <td className="tnum" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {fmtNum(row.vatRatePct)}%
                     </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(row.nextRunDateUtc)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(row.nextRunDateUtc || row.nextBillingDate)}</td>
                     <td className="mono" style={{ whiteSpace: 'nowrap' }}>{row.lastInvoicedPeriod || '—'}</td>
                     <td className="tnum" style={{ textAlign: 'right' }}>{fmtNum(row.issuedCount)}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
@@ -424,45 +705,14 @@ export default function SubscriptionsPage() {
                     </td>
                     <td><StatusBadge value={row.status} /></td>
                     <td>
-                      <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-                        {row.status === 'Active' && (
-                          <button
-                            type="button"
-                            className="btn gray xs"
-                            disabled={busyId === row.id}
-                            onClick={() => handleStatusChange(row, 'Paused')}
-                          >
-                            Tạm ngưng
-                          </button>
-                        )}
-                        {row.status === 'Paused' && (
-                          <button
-                            type="button"
-                            className="btn xs"
-                            disabled={busyId === row.id}
-                            onClick={() => handleStatusChange(row, 'Active')}
-                          >
-                            Kích hoạt lại
-                          </button>
-                        )}
-                        {row.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            className="btn danger xs"
-                            disabled={busyId === row.id}
-                            onClick={() => handleStatusChange(row, 'Cancelled')}
-                          >
-                            Hủy
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="btn ghost xs"
-                          onClick={() => { setSelectedSubId(row.id); setRunsPage(1); setTab('runs') }}
-                        >
-                          HĐĐT
-                        </button>
-                      </div>
+                      <PauseResumeSubscription
+                        row={row}
+                        busy={busyId === row.id}
+                        onStatusChange={handleStatusChange}
+                        onGenerateRun={handleGenerateRun}
+                        onEdit={openEdit}
+                        onViewRuns={(r) => { setSelectedSubId(r.id); setRunsPage(1); setTab('runs') }}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -558,123 +808,16 @@ export default function SubscriptionsPage() {
         </div>
       )}
 
-      {createOpen && (
-        <Modal
-          title="Tạo lịch thu cước định kỳ"
-          onClose={() => setCreateOpen(false)}
-          footer={
-            <>
-              <button type="button" className="btn gray" onClick={() => setCreateOpen(false)}>Hủy</button>
-              <button type="submit" form="mc-sub-create-form" className="btn" disabled={savingCreate}>
-                {savingCreate ? 'Đang lưu...' : 'Lưu lịch định kỳ'}
-              </button>
-            </>
-          }
-        >
-          <form id="mc-sub-create-form" onSubmit={handleCreate}>
-            <div className="form-grid" style={{ gap: 12 }}>
-              <div>
-                <label>Mã lịch định kỳ *</label>
-                <input
-                  required
-                  placeholder="VD: SUB-2026-005"
-                  value={form.subscriptionCode}
-                  onChange={e => setForm(f => ({ ...f, subscriptionCode: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label>Số hợp đồng liên kết *</label>
-                <input
-                  required
-                  placeholder="VD: HD2605-0005"
-                  value={form.contractCode}
-                  onChange={e => setForm(f => ({ ...f, contractCode: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label>Mã khách hàng</label>
-                <input
-                  placeholder="VD: KH-VINATECH"
-                  value={form.customerCode}
-                  onChange={e => setForm(f => ({ ...f, customerCode: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label>Tên khách hàng *</label>
-                <input
-                  required
-                  placeholder="Công ty TNHH..."
-                  value={form.customerName}
-                  onChange={e => setForm(f => ({ ...f, customerName: e.target.value }))}
-                />
-              </div>
-              <div style={{ gridColumn: '1 / -1' }}>
-                <label>Tên gói dịch vụ / Nội dung thu cước *</label>
-                <input
-                  required
-                  placeholder="VD: Gói eSign & Lưu trữ hợp đồng định kỳ"
-                  value={form.planName}
-                  onChange={e => setForm(f => ({ ...f, planName: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label>Chu kỳ thanh toán *</label>
-                <select
-                  value={form.billingCycle}
-                  onChange={e => setForm(f => ({ ...f, billingCycle: e.target.value }))}
-                >
-                  <option value="Monthly">Hàng tháng (Monthly)</option>
-                  <option value="Quarterly">Hàng quý (Quarterly)</option>
-                  <option value="Yearly">Hàng năm (Yearly)</option>
-                </select>
-              </div>
-              <div>
-                <label>Ngày chạy kỳ đầu (UTC) *</label>
-                <input
-                  type="date"
-                  required
-                  value={form.nextRunDateUtc}
-                  onChange={e => setForm(f => ({ ...f, nextRunDateUtc: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label>Số tiền trước VAT (VND) *</label>
-                <input
-                  type="number"
-                  min="1"
-                  step="1000"
-                  required
-                  value={form.amountVnd}
-                  onChange={e => setForm(f => ({ ...f, amountVnd: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label>Thuế suất VAT (%)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.5"
-                  value={form.vatRatePct}
-                  onChange={e => setForm(f => ({ ...f, vatRatePct: e.target.value }))}
-                />
-              </div>
-              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                <input
-                  id="sub-auto-tt78"
-                  type="checkbox"
-                  checked={form.autoIssueTt78}
-                  onChange={e => setForm(f => ({ ...f, autoIssueTt78: e.target.checked }))}
-                  style={{ width: 'auto' }}
-                />
-                <label htmlFor="sub-auto-tt78" style={{ margin: 0, cursor: 'pointer' }}>
-                  Tự động phát hành Hóa đơn Điện tử TT78 khi chạy kỳ cước đến hạn
-                </label>
-              </div>
-            </div>
-          </form>
-        </Modal>
-      )}
+      <SubscriptionScheduleModal
+        open={modalOpen}
+        form={form}
+        saving={savingForm}
+        onChange={setForm}
+        onClose={() => setModalOpen(false)}
+        onSubmit={handleSaveSchedule}
+      />
     </div>
   )
 }
+
+export { SubscriptionsPage as RecurringInvoicesPage }

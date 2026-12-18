@@ -21,6 +21,7 @@ import {
   templateStandardUrl,
 } from '../api'
 import { Icon, WorkflowStepper } from '../components/EnterprisePrimitives'
+import { BulkEnvelopeCsvModal, PdfFieldPlacer, SigningOrderStepper } from '../components/ContractSigningComponents'
 import { ElectronicSignatureStampPreview, renderTypedSignaturePng } from '../components/ESignModal'
 import { Flash, StatusBadge } from '../components/UiKit'
 import { openVinaPdfPreview, useVinaPageExport } from '../vinacore-ui/index.js'
@@ -112,6 +113,7 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
 
   const [newEl, setNewEl] = useState({ elementName: 'Chữ ký số', elementType: 'DIGITAL', partyCode: 'PARTY_B', pageIdx: 1, elementX: 80, elementY: 600 })
   const [docSigFields, setDocSigFields] = useState([])
+  const [bulkModalTpl, setBulkModalTpl] = useState(null)
   const [fieldSyncBusy, setFieldSyncBusy] = useState(false)
   const [applyPdfBusy, setApplyPdfBusy] = useState(false)
   const [vaultOpen, setVaultOpen] = useState(false)
@@ -174,16 +176,20 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
     if (!id || Number.isNaN(id)) return
     setLoading(true)
     try {
-      const [detail, modal, wfAudits, wfListRes, cfgRes] = await Promise.all([
+      const [detail, modal, wfAudits, wfListRes, cfgRes, envFieldsRes] = await Promise.all([
         api.contract(id),
         api.modalData(id).catch(() => null),
         api.proWorkflowAudits(id).catch(() => ({ items: [] })),
         api.proWorkflows().catch(() => ({ items: [] })),
         api.emailConfig().catch(() => null),
+        api.getEnvelopeFields(id).catch(() => null),
       ])
       setC(detail)
       setMd(modal)
       setAudits(wfAudits?.items || [])
+      if (envFieldsRes?.documentSignatureFields) {
+        setDocSigFields(envFieldsRes.documentSignatureFields)
+      }
 
       const allWf = wfListRes?.items || []
       const children = allWf.filter(x =>
@@ -543,6 +549,22 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
           >
             <Icon name="printer" size={13} />
             <span>HĐDV DN (.pdf)</span>
+          </button>
+          <button
+            type="button"
+            className="btn ghost xs"
+            onClick={async () => {
+              try {
+                const res = await lookups.tempContracts(c.tContractCode || '')
+                const tpl = (res.items || []).find(t => t.tContractCode === c.tContractCode) || (res.items || [])[0]
+                if (!tpl) return flash(false, 'Chưa có mẫu hợp đồng chuẩn để gửi hàng loạt.')
+                setBulkModalTpl(tpl)
+              } catch (ex) {
+                flash(false, ex.message)
+              }
+            }}
+          >
+            Gửi hàng loạt từ Mẫu (CSV)
           </button>
           <a className="btn ghost xs" href={templateStandardUrl(c.id, 'docx')} download>
             <Icon name="download" size={13} />
@@ -1339,6 +1361,14 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
               </div>
             )}
 
+            <PdfFieldPlacer
+              contractId={c.id}
+              parties={sortedParties}
+              fields={docSigFields}
+              onFieldsUpdated={(list) => { setDocSigFields(list); loadDetail(c.id) }}
+              onFlash={flash}
+            />
+
             <div className="table-wrap" data-no-row-detail="true" style={{ marginBottom: 18 }}>
               <table>
                 <thead>
@@ -1447,6 +1477,14 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
            ══════════════════════════════════════════════════════════════════ */}
         {tab === 'review' && (
           <div>
+            <SigningOrderStepper
+              contractId={c.id}
+              parties={sortedParties}
+              signingMode={c.signingMode || (c.flagCheckOrderSign ? 'SEQUENTIAL' : 'PARALLEL')}
+              onSaved={() => loadDetail(c.id)}
+              onFlash={flash}
+            />
+
             <div className="section-h" style={{ marginTop: 0 }}>
               <span>Điều phối Thẩm định Pháp chế (Legal Review) &amp; Chế độ Ký</span>
               <div className="row" style={{ gap: 6 }}>
@@ -2149,6 +2187,13 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
           </div>
         )}
       </div>
+
+      <BulkEnvelopeCsvModal
+        open={Boolean(bulkModalTpl)}
+        template={bulkModalTpl}
+        onClose={() => setBulkModalTpl(null)}
+        onCompleted={(res) => flash(true, `Đã tạo lô ký ${res?.batch?.batchCode || ''} (${res?.importedCount ?? 0} hồ sơ) từ mẫu!`)}
+      />
     </div>
   )
 }

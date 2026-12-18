@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { api, exportRowsToCsv, exportTablePdf, exportTableXlsx, fmtDate } from '../api'
 import { DetailDrawer, Flash, Modal, Pager, PickerField, StatusBadge } from '../components/UiKit'
+import { BulkEnvelopeCsvModal } from '../components/ContractSigningComponents'
 import { useVinaPageExport } from '../vinacore-ui/index.js'
 
 /**
@@ -21,6 +22,7 @@ export default function TempContractsPage() {
   const [pageSize, setPageSize] = useState(15)
   const [q, setQ] = useState('')
   const [modal, setModal] = useState(null)
+  const [bulkTpl, setBulkTpl] = useState(null)
   const [detail, setDetail] = useState(null)
   const [msg, setMsg] = useState(null)
 
@@ -151,6 +153,7 @@ export default function TempContractsPage() {
                 <td onClick={e => e.stopPropagation()}>
                   <div className="row">
                     <button type="button" className="btn success xs" onClick={() => useTemplate(t.id)}>Dùng mẫu tạo HĐ</button>
+                    <button type="button" className="btn xs" onClick={() => setBulkTpl(t)}>Gửi lô CSV</button>
                     <button type="button" className="btn ghost xs" onClick={() => openEdit(t.id)}>Sửa</button>
                     <button type="button" className="btn danger xs" onClick={async () => { await api.deleteTempContracts([t.id]); flash(true, 'Đã xóa mẫu!'); load(page, q) }}>Xóa</button>
                   </div>
@@ -281,6 +284,15 @@ export default function TempContractsPage() {
           </div>
         </DetailDrawer>
       )}
+
+      <BulkEnvelopeCsvModal
+        open={Boolean(bulkTpl)}
+        template={bulkTpl}
+        onClose={() => setBulkTpl(null)}
+        onCompleted={(res) => {
+          flash(true, `Đã tạo lô ký ${res?.batch?.batchCode || ''} (${res?.importedCount ?? 0} hồ sơ) từ mẫu!`)
+        }}
+      />
     </div>
   )
 }

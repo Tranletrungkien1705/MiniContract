@@ -16,6 +16,17 @@ public record CreateSubscriptionRequest(
     DateTime? NextRunDateUtc = null,
     bool AutoIssueTt78 = true);
 
+public record UpdateSubscriptionRequest(
+    string? ContractCode = null,
+    string? CustomerCode = null,
+    string? CustomerName = null,
+    string? PlanName = null,
+    string? BillingCycle = null,
+    decimal? AmountVnd = null,
+    decimal? VatRatePct = null,
+    DateTime? NextRunDateUtc = null,
+    bool? AutoIssueTt78 = null);
+
 public record UpdateSubscriptionStatusRequest(string Status);
 
 public record SubscriptionSummaryDto(
@@ -63,12 +74,22 @@ public interface ISubscriptionBillingService
         CreateSubscriptionRequest req,
         CancellationToken ct = default);
 
+    Task<(bool Ok, string Message, ContractSubscriptionSchedule? Data)> UpdateAsync(
+        long id,
+        UpdateSubscriptionRequest req,
+        CancellationToken ct = default);
+
     Task<(bool Ok, string Message, ContractSubscriptionSchedule? Data)> UpdateStatusAsync(
         long id,
         string status,
         CancellationToken ct = default);
 
     Task<SubscriptionRunDueResult> RunDueCyclesAsync(
+        DateTime? asOfUtc = null,
+        CancellationToken ct = default);
+
+    Task<(bool Ok, string Message, SubscriptionInvoiceRun? Data)> GenerateRecurringRunAsync(
+        long id,
         DateTime? asOfUtc = null,
         CancellationToken ct = default);
 
@@ -253,6 +274,50 @@ public sealed class SubscriptionBillingService(AppDbContext db) : ISubscriptionB
         return (true, $"Đã tạo lịch thu cước định kỳ {entity.SubscriptionCode}.", entity);
     }
 
+    public async Task<(bool Ok, string Message, ContractSubscriptionSchedule? Data)> UpdateAsync(
+        long id,
+        UpdateSubscriptionRequest req,
+        CancellationToken ct = default)
+    {
+        if (req is null)
+            return (false, "Dữ liệu cập nhật lịch thu cước không hợp lệ.", null);
+
+        var entity = await db.ContractSubscriptionSchedules.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null)
+            return (false, "Không tìm thấy lịch thu cước định kỳ.", null);
+
+        if (!string.IsNullOrWhiteSpace(req.ContractCode)) entity.ContractCode = req.ContractCode.Trim();
+        if (!string.IsNullOrWhiteSpace(req.CustomerCode)) entity.CustomerCode = req.CustomerCode.Trim();
+        if (!string.IsNullOrWhiteSpace(req.CustomerName)) entity.CustomerName = req.CustomerName.Trim();
+        if (!string.IsNullOrWhiteSpace(req.PlanName)) entity.PlanName = req.PlanName.Trim();
+        if (!string.IsNullOrWhiteSpace(req.BillingCycle))
+        {
+            var cycle = NormalizeCycle(req.BillingCycle);
+            if (cycle is null)
+                return (false, "Chu kỳ cước phải là Monthly, Quarterly hoặc Yearly.", null);
+            entity.BillingCycle = cycle;
+        }
+        if (req.AmountVnd.HasValue)
+        {
+            if (req.AmountVnd.Value <= 0m)
+                return (false, "Giá trị thu cước (AmountVnd) phải lớn hơn 0.", null);
+            entity.AmountVnd = Math.Round(req.AmountVnd.Value, 2, MidpointRounding.AwayFromZero);
+        }
+        if (req.VatRatePct.HasValue)
+        {
+            if (req.VatRatePct.Value < 0m || req.VatRatePct.Value > 100m)
+                return (false, "Thuế suất VAT phải nằm trong khoảng 0% - 100%.", null);
+            entity.VatRatePct = Math.Round(req.VatRatePct.Value, 2, MidpointRounding.AwayFromZero);
+        }
+        if (req.NextRunDateUtc.HasValue)
+            entity.NextRunDateUtc = req.NextRunDateUtc.Value.ToUniversalTime();
+        if (req.AutoIssueTt78.HasValue)
+            entity.AutoIssueTt78 = req.AutoIssueTt78.Value;
+
+        await db.SaveChangesAsync(ct);
+        return (true, $"Đã cập nhật lịch thu cước định kỳ {entity.SubscriptionCode}.", entity);
+    }
+
     public async Task<(bool Ok, string Message, ContractSubscriptionSchedule? Data)> UpdateStatusAsync(
         long id,
         string status,
@@ -346,6 +411,56 @@ public sealed class SubscriptionBillingService(AppDbContext db) : ISubscriptionB
             IssuedCount: createdRuns.Count,
             SkippedDuplicateCount: skippedDuplicateCount,
             Runs: createdRuns);
+    }
+
+    public async Task<(bool Ok, string Message, SubscriptionInvoiceRun? Data)> GenerateRecurringRunAsync(
+        long id,
+        DateTime? asOfUtc = null,
+        CancellationToken ct = default)
+    {
+        var s = await db.ContractSubscriptionSchedules.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (s is null)
+            return (false, "Không tìm thấy lịch thu cước định kỳ.", null);
+
+        if (!string.Equals(s.Status, "Active", StringComparison.OrdinalIgnoreCase))
+            return (false, $"Lịch {s.SubscriptionCode} đang ở trạng thái '{s.Status}', cần kích hoạt (Active) trước khi phát hành kỳ cước.", null);
+
+        var now = (asOfUtc ?? DateTime.UtcNow).ToUniversalTime();
+        var periodKey = ComputePeriodKey(s.NextRunDateUtc, s.BillingCycle);
+        var dup = await db.SubscriptionInvoiceRuns
+            .AsNoTracking()
+            .AnyAsync(r => r.SubscriptionId == s.Id && r.PeriodKey == periodKey, ct);
+        if (dup)
+            return (false, $"Kỳ cước {periodKey} của lịch {s.SubscriptionCode} đã được phát hành hóa đơn trước đó (bỏ qua trùng kỳ).", null);
+
+        var net = Math.Round(s.AmountVnd, 2, MidpointRounding.AwayFromZero);
+        var vat = Math.Round(net * s.VatRatePct / 100m, 2, MidpointRounding.AwayFromZero);
+        var total = net + vat;
+        var nextSeq = s.IssuedCount + 1;
+        var invoiceNo = s.AutoIssueTt78
+            ? $"1C{now:yy}TVC-{s.Id:D4}{nextSeq:D2}"
+            : $"NB{now:yy}CTR-{s.Id:D4}{nextSeq:D2}";
+
+        var run = new SubscriptionInvoiceRun
+        {
+            SubscriptionId = s.Id,
+            SubscriptionCode = s.SubscriptionCode,
+            PeriodKey = periodKey,
+            InvoiceNo = invoiceNo,
+            NetAmountVnd = net,
+            VatAmountVnd = vat,
+            TotalAmountVnd = total,
+            Status = "Issued",
+            IssuedAtUtc = now
+        };
+
+        db.SubscriptionInvoiceRuns.Add(run);
+        s.LastInvoicedPeriod = periodKey;
+        s.IssuedCount = nextSeq;
+        s.NextRunDateUtc = AdvanceNextRunDate(s.NextRunDateUtc, s.BillingCycle);
+        await db.SaveChangesAsync(ct);
+
+        return (true, $"Đã phát hành Hóa đơn ĐT {run.InvoiceNo} cho kỳ {periodKey} ({s.SubscriptionCode}).", run);
     }
 
     public async Task<SubscriptionRunsResponse> ListRunsAsync(

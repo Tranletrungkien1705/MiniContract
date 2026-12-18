@@ -53,9 +53,13 @@ builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService
 builder.Services.AddScoped<IContractTemplateService, ContractTemplateService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
 builder.Services.AddScoped<ISubscriptionBillingService, SubscriptionBillingService>();
+builder.Services.AddScoped<IDunningService, DunningService>();
+builder.Services.AddScoped<IWebhookDlqService, WebhookDlqService>();
 builder.Services.AddScoped<IBrevoEmailService, BrevoEmailService>();
 builder.Services.AddScoped<IContractSignatureFieldsService, ContractSignatureFieldsService>();
 builder.Services.AddHostedService<EnvelopeExpiryAndReminderWorker>();
+builder.Services.AddHostedService<OverdueReminderWorker>();
+builder.Services.AddHostedService<AutoRenewalWorker>();
 builder.Services.AddMiniContractVinaPlatform(conn);
 builder.Services.AddHttpClient();
 var ssoAuthority = Environment.GetEnvironmentVariable("SSO_AUTHORITY");

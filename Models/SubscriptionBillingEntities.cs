@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace MiniContract.Models;
 
 /// <summary>
@@ -18,6 +20,9 @@ public class ContractSubscriptionSchedule : IOrgOwned
     public decimal AmountVnd { get; set; }
     public decimal VatRatePct { get; set; } = 10m;
     public DateTime NextRunDateUtc { get; set; } = DateTime.UtcNow;
+    /// <summary>Alias chuẩn hóa cho NextRunDateUtc phục vụ API /api/v1/recurring-schedules.</summary>
+    [NotMapped]
+    public DateTime NextBillingDate => NextRunDateUtc;
     public string? LastInvoicedPeriod { get; set; }
     public int IssuedCount { get; set; }
     /// <summary>Active | Paused | Cancelled</summary>
@@ -45,3 +50,33 @@ public class SubscriptionInvoiceRun : IOrgOwned
     public string Status { get; set; } = "Issued";
     public DateTime IssuedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>Mô hình lịch biểu thanh toán định kỳ (/api/v1/recurring-schedules).</summary>
+public sealed record BillingSchedule(
+    long Id,
+    string SubscriptionCode,
+    string ContractCode,
+    string CustomerCode,
+    string CustomerName,
+    string PlanName,
+    string BillingCycle,
+    decimal AmountVnd,
+    decimal VatRatePct,
+    DateTime NextBillingDate,
+    string? LastInvoicedPeriod,
+    int IssuedCount,
+    string Status,
+    bool AutoIssueTt78);
+
+/// <summary>Mô hình hóa đơn định kỳ phát sinh từ lịch thu cước.</summary>
+public sealed record RecurringInvoice(
+    long Id,
+    long SubscriptionId,
+    string SubscriptionCode,
+    string PeriodKey,
+    string InvoiceNo,
+    decimal NetAmountVnd,
+    decimal VatAmountVnd,
+    decimal TotalAmountVnd,
+    string Status,
+    DateTime IssuedAtUtc);

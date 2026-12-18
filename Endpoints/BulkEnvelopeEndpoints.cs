@@ -210,256 +210,20 @@ public static class BulkEnvelopeEndpoints
 
         group.MapPost("/batches/import-csv", async (ImportCsvBatchRequest dto, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.CsvText))
-                return Results.BadRequest(new { error = "Cần nội dung CSV (FullName,Email,TaxOrCccd,Position,SalaryVnd)." });
-
-            var (validRows, dupCount, invalidCount, skippedDetails) = ParseAndDeduplicateCsv(dto.CsvText);
-            if (validRows.Count == 0)
-            {
-                return Results.BadRequest(new
-                {
-                    error = "Không có dòng người nhận hợp lệ nào trong dữ liệu CSV.",
-                    duplicateSkippedCount = dupCount,
-                    invalidSkippedCount = invalidCount,
-                    skippedDetails
-                });
-            }
-
-            var isPg = DbUtil.IsPostgres(connectionString);
-            await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-
-            var nowIso = DateTime.UtcNow.ToString("O");
             var actor = !string.IsNullOrWhiteSpace(dto.CreatedBy)
                 ? dto.CreatedBy.Trim()
                 : (user.Identity?.Name ?? user.FindFirst("name")?.Value ?? user.FindFirst("email")?.Value ?? "Nhân sự / Pháp chế");
-
-            var seqNum = await NextBatchSequenceAsync(conn, ct);
-            var batchCode = $"BLK-{DateTime.UtcNow:yyyy}-{seqNum:D3}";
-            var title = string.IsNullOrWhiteSpace(dto.Title) ? $"Lô ký Mail-Merge CSV ({validRows.Count} hồ sơ)" : dto.Title.Trim();
-            var templateCode = string.IsNullOrWhiteSpace(dto.TemplateCode) ? "HDLD-2026-STD" : dto.TemplateCode.Trim().ToUpperInvariant();
-            var category = string.IsNullOrWhiteSpace(dto.Category) ? "HĐLĐ" : dto.Category.Trim();
-
-            var batch = new BulkBatchRow
-            {
-                BatchCode = batchCode,
-                Title = title,
-                TemplateCode = templateCode,
-                Category = category,
-                Status = "Draft",
-                CreatedBy = actor,
-                CreatedAtUtc = nowIso,
-                UpdatedAtUtc = nowIso,
-                Recipients = []
-            };
-
-            for (var i = 0; i < validRows.Count; i++)
-            {
-                var r = validRows[i];
-                var envCode = $"{batchCode}-{(i + 1):D4}";
-                var summary = $"Trộn {templateCode}: {r.FullName} · {r.Position} · {r.SalaryVnd:N0} đ";
-                batch.Recipients.Add(new BulkRecipientRow
-                {
-                    EnvelopeCode = envCode,
-                    FullName = r.FullName,
-                    Email = r.Email,
-                    TaxOrCccd = r.TaxOrCccd,
-                    Position = r.Position,
-                    SalaryVnd = r.SalaryVnd,
-                    Status = "Draft",
-                    RemindCount = 0,
-                    MergedSummary = summary,
-                    AuditEntries =
-                    [
-                        new AuditDiffEntry
-                        {
-                            ActionLabel = "Khởi tạo phong bì ký từ CSV Mail-Merge",
-                            Actor = actor,
-                            ActorRole = "Trưởng lô ký",
-                            Timestamp = nowIso,
-                            Note = summary,
-                            Before = new Dictionary<string, object?> { ["status"] = "None" },
-                            After = new Dictionary<string, object?> { ["status"] = "Draft", ["email"] = r.Email, ["salaryVnd"] = r.SalaryVnd }
-                        }
-                    ]
-                });
-            }
-
-            RecomputeBatchMetrics(batch);
-            var importAudit = new AuditDiffEntry
-            {
-                ActionLabel = "Nhập CSV Mail-Merge tạo Lô ký hàng loạt",
-                Actor = actor,
-                ActorRole = "Nhân sự / Pháp chế",
-                Timestamp = nowIso,
-                Note = $"Hợp lệ: {validRows.Count} · Loại trùng lặp: {dupCount} · Bỏ qua lỗi: {invalidCount}",
-                Before = new Dictionary<string, object?> { ["batchStatus"] = "None", ["totalRecipients"] = 0 },
-                After = new Dictionary<string, object?> { ["batchCode"] = batch.BatchCode, ["batchStatus"] = batch.Status, ["totalRecipients"] = batch.TotalRecipients, ["duplicateSkipped"] = dupCount }
-            };
-            batch.AuditEntries.Insert(0, importAudit);
-            batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
-
-            var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
-            var reminderHours = dto.ReminderIntervalHours is 24 or 72 ? dto.ReminderIntervalHours.Value : 24;
-            var expiresAtIso = ResolveExpiresAtIso(dto.ExpiresAt, dto.ExpiresInDays ?? 7);
-            var job = new BulkEnvelopeJobDto
-            {
-                BatchId = batchId,
-                BatchCode = batch.BatchCode,
-                TemplateId = batch.TemplateCode,
-                TotalRows = batch.TotalRecipients,
-                SentCount = 0,
-                SignedCount = 0,
-                FailedCount = invalidCount,
-                ReminderIntervalHours = reminderHours,
-                ExpiresAt = expiresAtIso,
-                NextReminderAtUtc = DateTime.UtcNow.AddHours(reminderHours).ToString("O"),
-                LastRunAtUtc = "",
-                AutoExpireEnabled = true,
-                Status = "Queued",
-                CreatedAtUtc = nowIso,
-                UpdatedAtUtc = nowIso
-            };
-            await InsertJobAsync(conn, isPg, job, ct);
-
-            var saved = await LoadBatchByIdAsync(conn, batchId, ct);
-
-            return Results.Ok(new
-            {
-                batch = ToBatchDto(saved!),
-                job,
-                importedCount = validRows.Count,
-                duplicateSkippedCount = dupCount,
-                invalidSkippedCount = invalidCount,
-                skippedDetails,
-                auditEntry = importAudit
-            });
+            var (ok, payload) = await ImportCsvBatchCoreAsync(connectionString, dto, actor, false, ct);
+            return ok ? Results.Ok(payload) : Results.BadRequest(payload);
         });
 
         envBulkGroup.MapPost("/import-csv", async (ImportCsvBatchRequest dto, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(dto.CsvText))
-                return Results.BadRequest(new { error = "Cần nội dung CSV (FullName,Email,TaxOrCccd,Position,SalaryVnd)." });
-
-            var (validRows, dupCount, invalidCount, skippedDetails) = ParseAndDeduplicateCsv(dto.CsvText);
-            if (validRows.Count == 0)
-            {
-                return Results.BadRequest(new
-                {
-                    error = "Không có dòng người nhận hợp lệ nào trong dữ liệu CSV.",
-                    duplicateSkippedCount = dupCount,
-                    invalidSkippedCount = invalidCount,
-                    skippedDetails
-                });
-            }
-
-            var isPg = DbUtil.IsPostgres(connectionString);
-            await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-
-            var now = DateTime.UtcNow;
-            var nowIso = now.ToString("O");
             var actor = !string.IsNullOrWhiteSpace(dto.CreatedBy)
                 ? dto.CreatedBy.Trim()
                 : (user.Identity?.Name ?? user.FindFirst("name")?.Value ?? user.FindFirst("email")?.Value ?? "Nhân sự / Pháp chế");
-
-            var seqNum = await NextBatchSequenceAsync(conn, ct);
-            var batchCode = $"BLK-{now:yyyy}-{seqNum:D3}";
-            var title = string.IsNullOrWhiteSpace(dto.Title) ? $"Lô ký Mail-Merge CSV ({validRows.Count} hồ sơ)" : dto.Title.Trim();
-            var templateCode = string.IsNullOrWhiteSpace(dto.TemplateCode) ? "HDLD-2026-STD" : dto.TemplateCode.Trim().ToUpperInvariant();
-            var category = string.IsNullOrWhiteSpace(dto.Category) ? "HĐLĐ" : dto.Category.Trim();
-
-            var batch = new BulkBatchRow
-            {
-                BatchCode = batchCode,
-                Title = title,
-                TemplateCode = templateCode,
-                Category = category,
-                Status = "Draft",
-                CreatedBy = actor,
-                CreatedAtUtc = nowIso,
-                UpdatedAtUtc = nowIso,
-                Recipients = []
-            };
-
-            for (var i = 0; i < validRows.Count; i++)
-            {
-                var r = validRows[i];
-                var envCode = $"{batchCode}-{(i + 1):D4}";
-                var summary = $"Trộn {templateCode}: {r.FullName} · {r.Position} · {r.SalaryVnd:N0} đ";
-                batch.Recipients.Add(new BulkRecipientRow
-                {
-                    EnvelopeCode = envCode,
-                    FullName = r.FullName,
-                    Email = r.Email,
-                    TaxOrCccd = r.TaxOrCccd,
-                    Position = r.Position,
-                    SalaryVnd = r.SalaryVnd,
-                    Status = "Draft",
-                    RemindCount = 0,
-                    MergedSummary = summary,
-                    AuditEntries =
-                    [
-                        new AuditDiffEntry
-                        {
-                            ActionLabel = "Khởi tạo phong bì ký từ CSV Mail-Merge",
-                            Actor = actor,
-                            ActorRole = "Trưởng lô ký",
-                            Timestamp = nowIso,
-                            Note = summary,
-                            Before = new Dictionary<string, object?> { ["status"] = "None" },
-                            After = new Dictionary<string, object?> { ["status"] = "Draft", ["email"] = r.Email, ["salaryVnd"] = r.SalaryVnd }
-                        }
-                    ]
-                });
-            }
-
-            RecomputeBatchMetrics(batch);
-            var importAudit = new AuditDiffEntry
-            {
-                ActionLabel = "Nhập CSV Mail-Merge tạo BulkEnvelopeJob",
-                Actor = actor,
-                ActorRole = "Nhân sự / Pháp chế",
-                Timestamp = nowIso,
-                Note = $"Hợp lệ: {validRows.Count} · Loại trùng lặp: {dupCount} · Bỏ qua lỗi: {invalidCount}",
-                Before = new Dictionary<string, object?> { ["batchStatus"] = "None", ["totalRecipients"] = 0 },
-                After = new Dictionary<string, object?> { ["batchCode"] = batch.BatchCode, ["batchStatus"] = batch.Status, ["totalRecipients"] = batch.TotalRecipients, ["duplicateSkipped"] = dupCount }
-            };
-            batch.AuditEntries.Insert(0, importAudit);
-            batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
-
-            var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
-            var reminderHours = dto.ReminderIntervalHours is 24 or 72 ? dto.ReminderIntervalHours.Value : 24;
-            var expiresAtIso = ResolveExpiresAtIso(dto.ExpiresAt, dto.ExpiresInDays ?? 7);
-            var job = new BulkEnvelopeJobDto
-            {
-                BatchId = batchId,
-                BatchCode = batch.BatchCode,
-                TemplateId = batch.TemplateCode,
-                TotalRows = batch.TotalRecipients,
-                SentCount = 0,
-                SignedCount = 0,
-                FailedCount = invalidCount,
-                ReminderIntervalHours = reminderHours,
-                ExpiresAt = expiresAtIso,
-                NextReminderAtUtc = now.AddHours(reminderHours).ToString("O"),
-                LastRunAtUtc = "",
-                AutoExpireEnabled = true,
-                Status = "Queued",
-                CreatedAtUtc = nowIso,
-                UpdatedAtUtc = nowIso
-            };
-            await InsertJobAsync(conn, isPg, job, ct);
-
-            var saved = await LoadBatchByIdAsync(conn, batchId, ct);
-            return Results.Ok(new
-            {
-                batch = ToBatchDto(saved!),
-                job,
-                importedCount = validRows.Count,
-                duplicateSkippedCount = dupCount,
-                invalidSkippedCount = invalidCount,
-                skippedDetails,
-                auditEntry = importAudit
-            });
+            var (ok, payload) = await ImportCsvBatchCoreAsync(connectionString, dto, actor, false, ct);
+            return ok ? Results.Ok(payload) : Results.BadRequest(payload);
         });
 
         group.MapPost("/batches/{id:long}/dispatch", async (long id, DispatchBatchRequest? dto, ClaimsPrincipal user, CancellationToken ct) =>
@@ -732,6 +496,137 @@ public static class BulkEnvelopeEndpoints
             }
             var result = await MiniContract.Services.EnvelopeExpiryAndReminderWorker.ExecuteSweepAsync(connectionString, sp, simNow, ct);
             return Results.Ok(result);
+        });
+    }
+
+    internal static async Task<(bool Ok, object Payload)> ImportCsvBatchCoreAsync(
+        string connectionString,
+        ImportCsvBatchRequest dto,
+        string actor,
+        bool dispatchImmediately = false,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.CsvText))
+            return (false, new { error = "Cần nội dung CSV (FullName,Email,TaxOrCccd,Position,SalaryVnd)." });
+
+        var (validRows, dupCount, invalidCount, skippedDetails) = ParseAndDeduplicateCsv(dto.CsvText);
+        if (validRows.Count == 0)
+        {
+            return (false, new
+            {
+                error = "Không có dòng người nhận hợp lệ nào trong dữ liệu CSV.",
+                duplicateSkippedCount = dupCount,
+                invalidSkippedCount = invalidCount,
+                skippedDetails
+            });
+        }
+
+        var isPg = DbUtil.IsPostgres(connectionString);
+        await using var conn = await OpenAndEnsureAsync(connectionString, ct);
+
+        var now = DateTime.UtcNow;
+        var nowIso = now.ToString("O");
+        var seqNum = await NextBatchSequenceAsync(conn, ct);
+        var batchCode = $"BLK-{now:yyyy}-{seqNum:D3}";
+        var title = string.IsNullOrWhiteSpace(dto.Title) ? $"Lô ký Mail-Merge CSV ({validRows.Count} hồ sơ)" : dto.Title.Trim();
+        var templateCode = string.IsNullOrWhiteSpace(dto.TemplateCode) ? "HDLD-2026-STD" : dto.TemplateCode.Trim().ToUpperInvariant();
+        var category = string.IsNullOrWhiteSpace(dto.Category) ? "HĐLĐ" : dto.Category.Trim();
+
+        var batch = new BulkBatchRow
+        {
+            BatchCode = batchCode,
+            Title = title,
+            TemplateCode = templateCode,
+            Category = category,
+            Status = dispatchImmediately ? "Dispatched" : "Draft",
+            CreatedBy = actor,
+            DispatchedAtUtc = dispatchImmediately ? nowIso : "",
+            CreatedAtUtc = nowIso,
+            UpdatedAtUtc = nowIso,
+            Recipients = []
+        };
+
+        for (var i = 0; i < validRows.Count; i++)
+        {
+            var r = validRows[i];
+            var envCode = $"{batchCode}-{(i + 1):D4}";
+            var summary = $"Trộn {templateCode}: {r.FullName} · {r.Position} · {r.SalaryVnd:N0} đ";
+            batch.Recipients.Add(new BulkRecipientRow
+            {
+                EnvelopeCode = envCode,
+                FullName = r.FullName,
+                Email = r.Email,
+                TaxOrCccd = r.TaxOrCccd,
+                Position = r.Position,
+                SalaryVnd = r.SalaryVnd,
+                Status = dispatchImmediately ? "Sent" : "Draft",
+                RemindCount = 0,
+                LastSentAtUtc = dispatchImmediately ? nowIso : "",
+                MergedSummary = summary,
+                AuditEntries =
+                [
+                    new AuditDiffEntry
+                    {
+                        ActionLabel = dispatchImmediately ? "Khởi tạo & Phát hành phong bì từ CSV" : "Khởi tạo phong bì ký từ CSV Mail-Merge",
+                        Actor = actor,
+                        ActorRole = "Trưởng lô ký",
+                        Timestamp = nowIso,
+                        Note = summary,
+                        Before = new Dictionary<string, object?> { ["status"] = "None" },
+                        After = new Dictionary<string, object?> { ["status"] = dispatchImmediately ? "Sent" : "Draft", ["email"] = r.Email, ["salaryVnd"] = r.SalaryVnd }
+                    }
+                ]
+            });
+        }
+
+        RecomputeBatchMetrics(batch);
+        var importAudit = new AuditDiffEntry
+        {
+            ActionLabel = dispatchImmediately ? "Gửi hàng loạt từ Mẫu Hợp đồng (CSV)" : "Nhập CSV Mail-Merge tạo Lô ký hàng loạt",
+            Actor = actor,
+            ActorRole = "Nhân sự / Pháp chế",
+            Timestamp = nowIso,
+            Note = $"Hợp lệ: {validRows.Count} · Loại trùng lặp: {dupCount} · Bỏ qua lỗi: {invalidCount}",
+            Before = new Dictionary<string, object?> { ["batchStatus"] = "None", ["totalRecipients"] = 0 },
+            After = new Dictionary<string, object?> { ["batchCode"] = batch.BatchCode, ["batchStatus"] = batch.Status, ["totalRecipients"] = batch.TotalRecipients, ["duplicateSkipped"] = dupCount }
+        };
+        batch.AuditEntries.Insert(0, importAudit);
+        batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
+
+        var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
+        var reminderHours = dto.ReminderIntervalHours is 24 or 72 ? dto.ReminderIntervalHours.Value : 24;
+        var expiresAtIso = ResolveExpiresAtIso(dto.ExpiresAt, dto.ExpiresInDays ?? 7);
+        var job = new BulkEnvelopeJobDto
+        {
+            BatchId = batchId,
+            BatchCode = batch.BatchCode,
+            TemplateId = batch.TemplateCode,
+            TotalRows = batch.TotalRecipients,
+            SentCount = dispatchImmediately ? batch.TotalRecipients : 0,
+            SignedCount = 0,
+            FailedCount = invalidCount,
+            ReminderIntervalHours = reminderHours,
+            ExpiresAt = expiresAtIso,
+            NextReminderAtUtc = now.AddHours(reminderHours).ToString("O"),
+            LastRunAtUtc = dispatchImmediately ? nowIso : "",
+            AutoExpireEnabled = true,
+            Status = dispatchImmediately ? "Running" : "Queued",
+            CreatedAtUtc = nowIso,
+            UpdatedAtUtc = nowIso
+        };
+        await InsertJobAsync(conn, isPg, job, ct);
+
+        var saved = await LoadBatchByIdAsync(conn, batchId, ct);
+        return (true, new
+        {
+            ok = true,
+            batch = ToBatchDto(saved!),
+            job,
+            importedCount = validRows.Count,
+            duplicateSkippedCount = dupCount,
+            invalidSkippedCount = invalidCount,
+            skippedDetails,
+            auditEntry = importAudit
         });
     }
 

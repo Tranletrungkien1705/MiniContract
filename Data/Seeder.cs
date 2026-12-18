@@ -258,6 +258,7 @@ public static class Seeder
         await MasterCatalogSeeder.MigrateAsync(db);
         await NetworkProvisioningSeeder.MigrateAsync(db);
         await EnsureSubscriptionTablesAsync(db);
+        await DunningAndWebhookSeeder.EnsureTablesAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
@@ -538,6 +539,7 @@ public static class Seeder
         await MasterCatalogSeeder.SeedAsync(db);
         await NetworkProvisioningSeeder.SeedAsync(db);
         await SeedSubscriptionBillingAsync(db);
+        await DunningAndWebhookSeeder.SeedAsync(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)

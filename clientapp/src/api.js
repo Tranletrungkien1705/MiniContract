@@ -446,10 +446,41 @@ export const api = {
 
   // Recurring Billing & Auto-Issued TT78 E-Invoice Subscriptions
   subscriptions: (p = {}) => reqData('/subscriptions' + buildQs(p)),
+  recurringSchedules: (p = {}) => reqData('/recurring-schedules' + buildQs(p)),
   createSubscription: (b) => reqData('/subscriptions', { method: 'POST', body: b }),
+  updateSubscription: (id, b) => reqData(`/subscriptions/${id}`, { method: 'PUT', body: b }),
   updateSubscriptionStatus: (id, status) => reqData(`/subscriptions/${id}/status`, { method: 'POST', body: { status } }),
+  pauseSubscription: (id) => reqData(`/subscriptions/${id}/pause`, { method: 'POST', body: {} }),
+  resumeSubscription: (id) => reqData(`/subscriptions/${id}/resume`, { method: 'POST', body: {} }),
   runDueSubscriptions: () => reqData('/subscriptions/run-due', { method: 'POST', body: {} }),
+  generateRecurringRun: (id) => reqData(`/subscriptions/${id}/generate-run`, { method: 'POST', body: {} }),
   subscriptionRuns: (p = {}) => reqData('/subscriptions/runs' + buildQs(p)),
+
+  // Automated Dunning & Overdue Reminders
+  dunningSchedules: (p = {}) => reqData('/dunning/schedules' + buildQs(p)),
+  createDunningSchedule: (b) => reqData('/dunning/schedules', { method: 'POST', body: b }),
+  updateDunningSchedule: (id, b) => reqData(`/dunning/schedules/${id}`, { method: 'PUT', body: b }),
+  dunningOverdue: (p = {}) => reqData('/dunning/overdue' + buildQs(p)),
+  runDunningPreview: (b = {}) => reqData('/dunning/run-preview', { method: 'POST', body: b }),
+  pauseContractDunning: (id, b = {}) => reqData(`/contracts/${id}/dunning/pause`, { method: 'POST', body: b }),
+  pauseInvoiceDunning: (id, b = {}) => reqData(`/invoices/${id}/dunning/pause`, { method: 'POST', body: b }),
+  dunningLogs: (p = {}) => reqData('/dunning/logs' + buildQs(p)),
+
+  // Webhook Endpoints, Deliveries & DLQ Replay Inspector
+  webhookEndpoints: () => reqData('/webhooks/endpoints'),
+  createWebhookEndpoint: (b) => reqData('/webhooks/endpoints', { method: 'POST', body: b }),
+  updateWebhookEndpoint: (id, b) => reqData(`/webhooks/endpoints/${id}`, { method: 'PUT', body: b }),
+  webhookDeliveries: (p = {}) => reqData('/webhooks/deliveries' + buildQs(p)),
+  webhookDlq: (p = {}) => reqData('/webhooks/dlq' + buildQs(p)),
+  replayWebhookDelivery: (id, b = {}) => reqData(`/webhooks/deliveries/${id}/replay`, { method: 'POST', body: b }),
+  replayWebhookDlqBatch: (b = {}) => reqData('/webhooks/dlq/replay-batch', { method: 'POST', body: b }),
+  testPingWebhookEndpoint: (id, b = {}) => reqData(`/webhooks/endpoints/${id}/test-ping`, { method: 'POST', body: b }),
+
+  // Envelope Routing Order, Remind Pending & Template Bulk Send
+  getEnvelopeRoutingOrder: (id) => reqData(`/envelopes/${id}/routing-order`),
+  saveEnvelopeRoutingOrder: (id, b) => reqData(`/envelopes/${id}/routing-order`, { method: 'PUT', body: b }),
+  remindPendingEnvelope: (id, b = {}) => reqData(`/envelopes/${id}/remind-pending`, { method: 'POST', body: b }),
+  bulkSendFromTemplate: (templateId, b) => reqData(`/templates/${templateId}/bulk-send`, { method: 'POST', body: b }),
 }
 
 export const lookups = {

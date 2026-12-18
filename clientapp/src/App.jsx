@@ -48,6 +48,8 @@ import ContractGovernancePage from './pages/ContractGovernancePage'
 import ContractTemplatesLibraryPage from './pages/ContractTemplatesLibraryPage'
 import NetworkProvisioningPage from './pages/NetworkProvisioningPage'
 import SubscriptionsPage from './pages/SubscriptionsPage'
+import DunningSchedulesPage from './pages/DunningSchedulesPage'
+import DlqInspectorPage from './pages/DlqInspectorPage'
 import { CustomerSignPublicPage, ESignSuccessPublicPage } from './pages/CustomerSignPublicPage'
 import { SCREENS_110 } from './data/screens110'
 
@@ -123,6 +125,7 @@ function buildProcessTiers() {
           { to: '/esign-workbench?tab=processing', label: 'Theo dõi tiến trình ký', icon: 'activity' },
           { to: '/governance?tab=renewals', label: 'Gia hạn hợp đồng sắp hết hạn', icon: 'finance' },
           { to: '/subscriptions', label: 'Thanh toán định kỳ & Hóa đơn ĐT', icon: 'finance' },
+          { to: '/dunning', label: 'Nhắc nợ tự động & Quá hạn', icon: 'activity' },
         ],
       },
       {
@@ -136,6 +139,7 @@ function buildProcessTiers() {
           { to: '/screens-1-1', label: `Tất cả màn hình nghiệp vụ (${SCREENS_110.length})`, icon: 'activity', count: SCREENS_110.length },
           { to: '/org-branches', label: 'Đơn vị & Chứng thư số', icon: 'shield' },
           { to: '/network-provisioning', label: 'Cấp phát mạng đơn vị', icon: 'layers' },
+          { to: '/webhook-dlq', label: 'Webhook DLQ & Replay', icon: 'activity' },
           { to: '/system-ops', label: 'Phân quyền & hạn mức', icon: 'settings' },
           { to: '/surveys', label: 'Khảo sát đại lý & Mẫu Email', icon: 'finance' },
         ],
@@ -152,8 +156,8 @@ function resolveCanonicalTabKey(pathname, search, tiers) {
       return tier.key
     }
   }
-  if (pathname.startsWith('/screens-1-1') || pathname.startsWith('/catalog/') || pathname.startsWith('/reports')) return 'tier4'
-  if (pathname.startsWith('/contracts/sign-multi') || pathname.startsWith('/bulk-envelope') || pathname.startsWith('/subscriptions')) return 'tier3'
+  if (pathname.startsWith('/screens-1-1') || pathname.startsWith('/catalog/') || pathname.startsWith('/reports') || pathname.startsWith('/webhook-dlq')) return 'tier4'
+  if (pathname.startsWith('/contracts/sign-multi') || pathname.startsWith('/bulk-envelope') || pathname.startsWith('/subscriptions') || pathname.startsWith('/recurring-') || pathname.startsWith('/dunning')) return 'tier3'
   if (pathname.startsWith('/contracts') || pathname.startsWith('/temp') || pathname.startsWith('/service-templates')) return 'tier1'
   if (pathname.startsWith('/governance') || pathname.startsWith('/esign')) return 'tier2'
   return 'overview'
@@ -704,6 +708,10 @@ export default function App() {
           <Route path="/org-branches" element={<OrgAndUsersPage />} />
           <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
           <Route path="/subscriptions" element={<SubscriptionsPage />} />
+          <Route path="/recurring-schedules" element={<SubscriptionsPage />} />
+          <Route path="/recurring-invoices" element={<SubscriptionsPage />} />
+          <Route path="/dunning" element={<DunningSchedulesPage />} />
+          <Route path="/webhook-dlq" element={<DlqInspectorPage />} />
           <Route path="/system-ops" element={<SystemAccessPage />} />
           <Route path="/surveys" element={<SurveysAndContentPage />} />
           <Route path="/reports" element={<ReportsHubPage />} />

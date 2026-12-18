@@ -6,10 +6,12 @@ namespace MiniContract.Controllers;
 
 /// <summary>
 /// Quản lý Lịch thu cước định kỳ theo Hợp đồng &amp; Tự động xuất Hóa đơn ĐT TT78.
+/// Hỗ trợ cả route chuẩn /api/v1/subscriptions và /api/v1/recurring-schedules.
 /// </summary>
 [ApiController]
 [Authorize]
 [Route("api/v1/subscriptions")]
+[Route("api/v1/recurring-schedules")]
 [Produces("application/json")]
 public sealed class SubscriptionsController(ISubscriptionBillingService svc) : ControllerBase
 {
@@ -35,6 +37,19 @@ public sealed class SubscriptionsController(ISubscriptionBillingService svc) : C
         return Created($"/api/v1/subscriptions/{data.Id}", new { ok = true, msg, data });
     }
 
+    [HttpPut("{id:long}")]
+    public async Task<IActionResult> Update(
+        long id,
+        [FromBody] UpdateSubscriptionRequest req,
+        CancellationToken ct = default)
+    {
+        var (ok, msg, data) = await svc.UpdateAsync(id, req, ct);
+        if (!ok || data is null)
+            return BadRequest(new { ok = false, error = msg });
+
+        return Ok(new { ok = true, msg, data });
+    }
+
     [HttpPost("{id:long}/status")]
     public async Task<IActionResult> UpdateStatus(
         long id,
@@ -42,6 +57,26 @@ public sealed class SubscriptionsController(ISubscriptionBillingService svc) : C
         CancellationToken ct = default)
     {
         var (ok, msg, data) = await svc.UpdateStatusAsync(id, req?.Status ?? "", ct);
+        if (!ok || data is null)
+            return BadRequest(new { ok = false, error = msg });
+
+        return Ok(new { ok = true, msg, data });
+    }
+
+    [HttpPost("{id:long}/pause")]
+    public async Task<IActionResult> Pause(long id, CancellationToken ct = default)
+    {
+        var (ok, msg, data) = await svc.UpdateStatusAsync(id, "Paused", ct);
+        if (!ok || data is null)
+            return BadRequest(new { ok = false, error = msg });
+
+        return Ok(new { ok = true, msg, data });
+    }
+
+    [HttpPost("{id:long}/resume")]
+    public async Task<IActionResult> Resume(long id, CancellationToken ct = default)
+    {
+        var (ok, msg, data) = await svc.UpdateStatusAsync(id, "Active", ct);
         if (!ok || data is null)
             return BadRequest(new { ok = false, error = msg });
 
@@ -60,6 +95,16 @@ public sealed class SubscriptionsController(ISubscriptionBillingService svc) : C
                 : "Không có kỳ cước mới cần phát hành (đã xử lý hết hoặc bỏ qua trùng kỳ).",
             result
         });
+    }
+
+    [HttpPost("{id:long}/generate-run")]
+    public async Task<IActionResult> GenerateRun(long id, CancellationToken ct = default)
+    {
+        var (ok, msg, data) = await svc.GenerateRecurringRunAsync(id, null, ct);
+        if (!ok || data is null)
+            return BadRequest(new { ok = false, error = msg });
+
+        return Ok(new { ok = true, msg, data });
     }
 
     [HttpGet("runs")]

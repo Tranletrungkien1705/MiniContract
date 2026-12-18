@@ -71,6 +71,16 @@ public partial class AppDbContext : DbContext
     public DbSet<ContractSubscriptionSchedule> ContractSubscriptionSchedules => Set<ContractSubscriptionSchedule>();
     public DbSet<SubscriptionInvoiceRun> SubscriptionInvoiceRuns => Set<SubscriptionInvoiceRun>();
 
+    // Fin Automated Dunning & Overdue Reminders
+    public DbSet<DunningSchedule> DunningSchedules => Set<DunningSchedule>();
+    public DbSet<DunningExecutionLog> DunningExecutionLogs => Set<DunningExecutionLog>();
+    public DbSet<DunningPauseState> DunningPauseStates => Set<DunningPauseState>();
+
+    // Fin Webhook Delivery, HMAC & DLQ Replay Inspector
+    public DbSet<WebhookEndpoint> WebhookEndpoints => Set<WebhookEndpoint>();
+    public DbSet<WebhookDeliveryAttempt> WebhookDeliveryAttempts => Set<WebhookDeliveryAttempt>();
+    public DbSet<WebhookDlq> WebhookDlqs => Set<WebhookDlq>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -289,6 +299,44 @@ public partial class AppDbContext : DbContext
             e.Property(x => x.TotalAmountVnd).HasPrecision(18, 2);
             e.HasIndex(x => new { x.OrgId, x.SubscriptionId, x.PeriodKey }).IsUnique();
             e.HasIndex(x => new { x.OrgId, x.IssuedAtUtc });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        b.Entity<DunningSchedule>(e =>
+        {
+            e.Property(x => x.DailyLateFeePct).HasPrecision(8, 4);
+            e.Property(x => x.FlatLateFeeVnd).HasPrecision(18, 2);
+            e.Property(x => x.MaxLateFeePct).HasPrecision(6, 2);
+            e.HasIndex(x => new { x.OrgId, x.ScheduleCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<DunningExecutionLog>(e =>
+        {
+            e.Property(x => x.PrincipalVnd).HasPrecision(18, 2);
+            e.Property(x => x.LateFeeVnd).HasPrecision(18, 2);
+            e.Property(x => x.TotalDueVnd).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.ExecutedAtUtc });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<DunningPauseState>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.TargetType, x.TargetId }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        b.Entity<WebhookEndpoint>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.EndpointCode }).IsUnique();
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<WebhookDeliveryAttempt>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.AttemptedAtUtc });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+        b.Entity<WebhookDlq>(e =>
+        {
+            e.HasIndex(x => new { x.OrgId, x.Status, x.QuarantinedAtUtc });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
 
