@@ -284,6 +284,7 @@ public sealed class WebhookDlqService(
         var totalCount = await query.CountAsync(ct);
         var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
         var items = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.AttemptedAtUtc)
             .ThenByDescending(x => x.Id)
             .Skip((page - 1) * pageSize)

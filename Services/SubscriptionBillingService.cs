@@ -201,6 +201,7 @@ public sealed class SubscriptionBillingService(AppDbContext db) : ISubscriptionB
         var totalCount = await query.CountAsync(ct);
         var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
         var items = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.Status == "Active")
             .ThenBy(x => x.NextRunDateUtc)
             .ThenByDescending(x => x.Id)

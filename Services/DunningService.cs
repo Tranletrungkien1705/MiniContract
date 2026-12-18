@@ -726,6 +726,7 @@ public sealed class DunningService(AppDbContext db, ILogger<DunningService> logg
         var totalCount = await query.CountAsync(ct);
         var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
         var items = await query
+            .AsNoTracking()
             .OrderByDescending(x => x.ExecutedAtUtc)
             .ThenByDescending(x => x.Id)
             .Skip((page - 1) * pageSize)
