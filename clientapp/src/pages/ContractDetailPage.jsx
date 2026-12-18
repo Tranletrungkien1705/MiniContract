@@ -450,6 +450,10 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
         onCancel={() => isEditMode ? nav(`/contracts/${contractId}`, { replace: true }) : nav('/contracts')}
         onSaved={(savedId, message) => {
           nav(`/contracts/${savedId}`, { replace: true, state: { flashOk: message } })
+          if (message) flash(true, message)
+          if (Number(savedId) === Number(contractId)) {
+            loadDetail(savedId)
+          }
         }}
       />
     )
@@ -590,7 +594,8 @@ export default function ContractDetailPage({ mode: forcedMode = null }) {
             className="btn ghost xs"
             onClick={async () => {
               const r = await act(() => api.copyContract(c.id), 'Đã sao chép sang hợp đồng mới!')
-              if (r?.id || r?.contract?.id) nav(`/contracts/${r.id || r.contract.id}`)
+              const newId = r?.newId || r?.id || r?.contract?.id
+              if (newId) nav(`/contracts/${newId}`)
             }}
           >
             Sao chép HĐ

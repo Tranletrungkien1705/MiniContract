@@ -134,10 +134,23 @@ public sealed class ApiV1EmailController(
 
         foreach (var p in targets)
         {
-            if (!string.IsNullOrWhiteSpace(req?.OverrideEmail) && req.PartyId is > 0)
-                p.Email = req.OverrideEmail.Trim();
+            var effectiveParty = !string.IsNullOrWhiteSpace(req?.OverrideEmail) && req.PartyId is > 0
+                ? new ContractParty
+                {
+                    Id = p.Id,
+                    ContractId = p.ContractId,
+                    Name = p.Name,
+                    CustomerName = p.CustomerName,
+                    RepresentName = p.RepresentName,
+                    PartyCode = p.PartyCode,
+                    Email = req.OverrideEmail.Trim(),
+                    UserEmail = p.UserEmail,
+                    UserToken = p.UserToken,
+                    AccessKey = p.AccessKey
+                }
+                : p;
 
-            var res = await emailSvc.SendContractSigningInviteAsync(c, p, baseUrl, req?.Note, ct);
+            var res = await emailSvc.SendContractSigningInviteAsync(c, effectiveParty, baseUrl, req?.Note, ct);
             lastProvider = res.Provider;
             if (res.Success) delivered++;
             else
@@ -151,13 +164,13 @@ public sealed class ApiV1EmailController(
             {
                 ContractId = c.Id,
                 ContractCode = c.Code,
-                PartyCode = p.PartyCode,
-                PartyName = p.CustomerName ?? p.Name,
-                UserName = p.RepresentName ?? p.Name,
-                UserToken = p.UserToken ?? c.Code,
+                PartyCode = effectiveParty.PartyCode,
+                PartyName = effectiveParty.CustomerName ?? effectiveParty.Name,
+                UserName = effectiveParty.RepresentName ?? effectiveParty.Name,
+                UserToken = effectiveParty.UserToken ?? c.Code,
                 ChannelType = "EMAIL",
                 BulletinType = "CONTRACT",
-                InfoReceive = p.Email ?? p.UserEmail ?? "",
+                InfoReceive = effectiveParty.Email ?? effectiveParty.UserEmail ?? "",
                 DTimeSend = DateTime.Now,
                 FlagActive = res.Success,
                 RefCode00 = res.MessageId ?? res.Provider,
@@ -168,9 +181,9 @@ public sealed class ApiV1EmailController(
 
             results.Add(new
             {
-                partyId = p.Id,
-                partyName = p.Name,
-                toEmail = p.Email ?? p.UserEmail,
+                partyId = effectiveParty.Id,
+                partyName = effectiveParty.Name,
+                toEmail = effectiveParty.Email ?? effectiveParty.UserEmail,
                 ok = res.Success,
                 res.Provider,
                 res.MessageId,
