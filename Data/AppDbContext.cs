@@ -67,6 +67,10 @@ public partial class AppDbContext : DbContext
     public DbSet<EmailGatewayConfig> EmailGatewayConfigs => Set<EmailGatewayConfig>();
     public DbSet<DocumentSignatureField> DocumentSignatureFields => Set<DocumentSignatureField>();
 
+    // Fin Recurring Billing & TT78 Subscriptions
+    public DbSet<ContractSubscriptionSchedule> ContractSubscriptionSchedules => Set<ContractSubscriptionSchedule>();
+    public DbSet<SubscriptionInvoiceRun> SubscriptionInvoiceRuns => Set<SubscriptionInvoiceRun>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         if (Database.IsNpgsql()) b.HasDefaultSchema("minicontract");
@@ -266,6 +270,25 @@ public partial class AppDbContext : DbContext
         {
             e.HasIndex(x => new { x.OrgId, x.DocumentId, x.FieldKey }).IsUnique();
             e.HasOne(x => x.Document).WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        b.Entity<ContractSubscriptionSchedule>(e =>
+        {
+            e.Property(x => x.AmountVnd).HasPrecision(18, 2);
+            e.Property(x => x.VatRatePct).HasPrecision(5, 2);
+            e.HasIndex(x => new { x.OrgId, x.SubscriptionCode }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.Status, x.NextRunDateUtc });
+            e.HasQueryFilter(x => x.OrgId == _orgId);
+        });
+
+        b.Entity<SubscriptionInvoiceRun>(e =>
+        {
+            e.Property(x => x.NetAmountVnd).HasPrecision(18, 2);
+            e.Property(x => x.VatAmountVnd).HasPrecision(18, 2);
+            e.Property(x => x.TotalAmountVnd).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.OrgId, x.SubscriptionId, x.PeriodKey }).IsUnique();
+            e.HasIndex(x => new { x.OrgId, x.IssuedAtUtc });
             e.HasQueryFilter(x => x.OrgId == _orgId);
         });
 

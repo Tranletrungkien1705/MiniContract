@@ -47,6 +47,7 @@ import ScreensLauncherPage from './pages/ScreensLauncherPage'
 import ContractGovernancePage from './pages/ContractGovernancePage'
 import ContractTemplatesLibraryPage from './pages/ContractTemplatesLibraryPage'
 import NetworkProvisioningPage from './pages/NetworkProvisioningPage'
+import SubscriptionsPage from './pages/SubscriptionsPage'
 import { CustomerSignPublicPage, ESignSuccessPublicPage } from './pages/CustomerSignPublicPage'
 import { SCREENS_110 } from './data/screens110'
 
@@ -121,6 +122,7 @@ function buildProcessTiers() {
           { to: '/esign-portal?tab=portal', label: 'Cổng ký trực tuyến', icon: 'qr' },
           { to: '/esign-workbench?tab=processing', label: 'Theo dõi tiến trình ký', icon: 'activity' },
           { to: '/governance?tab=renewals', label: 'Gia hạn hợp đồng sắp hết hạn', icon: 'finance' },
+          { to: '/subscriptions', label: 'Thanh toán định kỳ & Hóa đơn ĐT', icon: 'finance' },
         ],
       },
       {
@@ -151,7 +153,7 @@ function resolveCanonicalTabKey(pathname, search, tiers) {
     }
   }
   if (pathname.startsWith('/screens-1-1') || pathname.startsWith('/catalog/') || pathname.startsWith('/reports')) return 'tier4'
-  if (pathname.startsWith('/contracts/sign-multi') || pathname.startsWith('/bulk-envelope')) return 'tier3'
+  if (pathname.startsWith('/contracts/sign-multi') || pathname.startsWith('/bulk-envelope') || pathname.startsWith('/subscriptions')) return 'tier3'
   if (pathname.startsWith('/contracts') || pathname.startsWith('/temp') || pathname.startsWith('/service-templates')) return 'tier1'
   if (pathname.startsWith('/governance') || pathname.startsWith('/esign')) return 'tier2'
   return 'overview'
@@ -701,6 +703,7 @@ export default function App() {
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/org-branches" element={<OrgAndUsersPage />} />
           <Route path="/network-provisioning" element={<NetworkProvisioningPage />} />
+          <Route path="/subscriptions" element={<SubscriptionsPage />} />
           <Route path="/system-ops" element={<SystemAccessPage />} />
           <Route path="/surveys" element={<SurveysAndContentPage />} />
           <Route path="/reports" element={<ReportsHubPage />} />

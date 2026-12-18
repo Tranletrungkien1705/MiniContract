@@ -257,6 +257,7 @@ public static class Seeder
         await EnterpriseClosureSeeder.MigrateAsync(db);
         await MasterCatalogSeeder.MigrateAsync(db);
         await NetworkProvisioningSeeder.MigrateAsync(db);
+        await EnsureSubscriptionTablesAsync(db);
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
@@ -536,6 +537,7 @@ public static class Seeder
         await EnterpriseClosureSeeder.SeedAsync(db);
         await MasterCatalogSeeder.SeedAsync(db);
         await NetworkProvisioningSeeder.SeedAsync(db);
+        await SeedSubscriptionBillingAsync(db);
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -2354,6 +2356,237 @@ public static class Seeder
         }
 
         await SeedEnterpriseProAsync(db);
+    }
+
+    /// <summary>
+    /// Đảm bảo bảng &amp; chỉ mục cho phân hệ Thu cước định kỳ / Hóa đơn ĐT tồn tại trên SQLite và PostgreSQL đã tạo trước đó.
+    /// </summary>
+    public static async Task EnsureSubscriptionTablesAsync(AppDbContext db)
+    {
+        if (db.Database.IsSqlite())
+        {
+            var conn = db.Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
+            var ddl = new[]
+            {
+                """
+                CREATE TABLE IF NOT EXISTS "ContractSubscriptionSchedules" (
+                    "Id" INTEGER NOT NULL CONSTRAINT "PK_ContractSubscriptionSchedules" PRIMARY KEY AUTOINCREMENT,
+                    "OrgId" TEXT NOT NULL,
+                    "SubscriptionCode" TEXT NOT NULL DEFAULT '',
+                    "ContractCode" TEXT NOT NULL DEFAULT '',
+                    "CustomerCode" TEXT NOT NULL DEFAULT '',
+                    "CustomerName" TEXT NOT NULL DEFAULT '',
+                    "PlanName" TEXT NOT NULL DEFAULT '',
+                    "BillingCycle" TEXT NOT NULL DEFAULT 'Monthly',
+                    "AmountVnd" TEXT NOT NULL DEFAULT '0',
+                    "VatRatePct" TEXT NOT NULL DEFAULT '10',
+                    "NextRunDateUtc" TEXT NOT NULL DEFAULT '',
+                    "LastInvoicedPeriod" TEXT NULL,
+                    "IssuedCount" INTEGER NOT NULL DEFAULT 0,
+                    "Status" TEXT NOT NULL DEFAULT 'Active',
+                    "AutoIssueTt78" INTEGER NOT NULL DEFAULT 1,
+                    "CreatedAtUtc" TEXT NOT NULL DEFAULT ''
+                );
+                """,
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_ContractSubscriptionSchedules_OrgId_SubscriptionCode"
+                ON "ContractSubscriptionSchedules" ("OrgId", "SubscriptionCode");
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS "IX_ContractSubscriptionSchedules_OrgId_Status_NextRunDateUtc"
+                ON "ContractSubscriptionSchedules" ("OrgId", "Status", "NextRunDateUtc");
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS "SubscriptionInvoiceRuns" (
+                    "Id" INTEGER NOT NULL CONSTRAINT "PK_SubscriptionInvoiceRuns" PRIMARY KEY AUTOINCREMENT,
+                    "OrgId" TEXT NOT NULL,
+                    "SubscriptionId" INTEGER NOT NULL,
+                    "SubscriptionCode" TEXT NOT NULL DEFAULT '',
+                    "PeriodKey" TEXT NOT NULL DEFAULT '',
+                    "InvoiceNo" TEXT NOT NULL DEFAULT '',
+                    "NetAmountVnd" TEXT NOT NULL DEFAULT '0',
+                    "VatAmountVnd" TEXT NOT NULL DEFAULT '0',
+                    "TotalAmountVnd" TEXT NOT NULL DEFAULT '0',
+                    "Status" TEXT NOT NULL DEFAULT 'Issued',
+                    "IssuedAtUtc" TEXT NOT NULL DEFAULT ''
+                );
+                """,
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS "IX_SubscriptionInvoiceRuns_OrgId_SubscriptionId_PeriodKey"
+                ON "SubscriptionInvoiceRuns" ("OrgId", "SubscriptionId", "PeriodKey");
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS "IX_SubscriptionInvoiceRuns_OrgId_IssuedAtUtc"
+                ON "SubscriptionInvoiceRuns" ("OrgId", "IssuedAtUtc");
+                """
+            };
+            foreach (var s in ddl)
+            {
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = s;
+                await cmd.ExecuteNonQueryAsync();
+            }
+            return;
+        }
+
+        if (db.Database.IsNpgsql())
+        {
+            var pgDdl = new[]
+            {
+                "CREATE TABLE IF NOT EXISTS minicontract.\"ContractSubscriptionSchedules\" (\"Id\" bigserial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"SubscriptionCode\" text NOT NULL DEFAULT '', \"ContractCode\" text NOT NULL DEFAULT '', \"CustomerCode\" text NOT NULL DEFAULT '', \"CustomerName\" text NOT NULL DEFAULT '', \"PlanName\" text NOT NULL DEFAULT '', \"BillingCycle\" text NOT NULL DEFAULT 'Monthly', \"AmountVnd\" numeric(18,2) NOT NULL DEFAULT 0, \"VatRatePct\" numeric(5,2) NOT NULL DEFAULT 10, \"NextRunDateUtc\" timestamp NOT NULL DEFAULT now(), \"LastInvoicedPeriod\" text NULL, \"IssuedCount\" integer NOT NULL DEFAULT 0, \"Status\" text NOT NULL DEFAULT 'Active', \"AutoIssueTt78\" boolean NOT NULL DEFAULT true, \"CreatedAtUtc\" timestamp NOT NULL DEFAULT now())",
+                "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ContractSubscriptionSchedules_OrgId_SubscriptionCode\" ON minicontract.\"ContractSubscriptionSchedules\" (\"OrgId\", \"SubscriptionCode\")",
+                "CREATE INDEX IF NOT EXISTS \"IX_ContractSubscriptionSchedules_OrgId_Status_NextRunDateUtc\" ON minicontract.\"ContractSubscriptionSchedules\" (\"OrgId\", \"Status\", \"NextRunDateUtc\")",
+                "CREATE TABLE IF NOT EXISTS minicontract.\"SubscriptionInvoiceRuns\" (\"Id\" bigserial PRIMARY KEY, \"OrgId\" uuid NOT NULL, \"SubscriptionId\" bigint NOT NULL, \"SubscriptionCode\" text NOT NULL DEFAULT '', \"PeriodKey\" text NOT NULL DEFAULT '', \"InvoiceNo\" text NOT NULL DEFAULT '', \"NetAmountVnd\" numeric(18,2) NOT NULL DEFAULT 0, \"VatAmountVnd\" numeric(18,2) NOT NULL DEFAULT 0, \"TotalAmountVnd\" numeric(18,2) NOT NULL DEFAULT 0, \"Status\" text NOT NULL DEFAULT 'Issued', \"IssuedAtUtc\" timestamp NOT NULL DEFAULT now())",
+                "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_SubscriptionInvoiceRuns_OrgId_SubscriptionId_PeriodKey\" ON minicontract.\"SubscriptionInvoiceRuns\" (\"OrgId\", \"SubscriptionId\", \"PeriodKey\")",
+                "CREATE INDEX IF NOT EXISTS \"IX_SubscriptionInvoiceRuns_OrgId_IssuedAtUtc\" ON minicontract.\"SubscriptionInvoiceRuns\" (\"OrgId\", \"IssuedAtUtc\")"
+            };
+            foreach (var s in pgDdl)
+            {
+                try { await db.Database.ExecuteSqlRawAsync(s); }
+                catch (Exception ex) { System.Diagnostics.Trace.TraceWarning("MiniContract Subscription PG DDL: " + ex.Message); }
+            }
+        }
+    }
+
+    private static async Task SeedSubscriptionBillingAsync(AppDbContext db)
+    {
+        if (await db.ContractSubscriptionSchedules.AnyAsync()) return;
+
+        var now = DateTime.UtcNow;
+        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var prevMonthDate = monthStart.AddMonths(-1);
+        var qStartMonth = ((now.Month - 1) / 3) * 3 + 1;
+        var quarterStart = new DateTime(now.Year, qStartMonth, 1, 0, 0, 0, DateTimeKind.Utc);
+        var prevQuarterDate = quarterStart.AddMonths(-3);
+        var prevQuarterNo = (prevQuarterDate.Month - 1) / 3 + 1;
+        var nextYearStart = new DateTime(now.Year + 1, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        var sub1 = new ContractSubscriptionSchedule
+        {
+            SubscriptionCode = "SUB-2026-001",
+            ContractCode = "HD2605-0001",
+            CustomerCode = "KH-THANGLONG",
+            CustomerName = "Công ty TNHH Đại lý Thăng Long",
+            PlanName = "Gói eSign Doanh nghiệp — 500 HĐ/tháng",
+            BillingCycle = "Monthly",
+            AmountVnd = 12_000_000m,
+            VatRatePct = 10m,
+            NextRunDateUtc = monthStart,
+            LastInvoicedPeriod = prevMonthDate.ToString("yyyy-MM"),
+            IssuedCount = 1,
+            Status = "Active",
+            AutoIssueTt78 = true,
+            CreatedAtUtc = now.AddDays(-35)
+        };
+        var sub2 = new ContractSubscriptionSchedule
+        {
+            SubscriptionCode = "SUB-2026-002",
+            ContractCode = "HD2605-0002",
+            CustomerCode = "KH-BACHA",
+            CustomerName = "Công ty Cổ phần Logistics Bắc Hà",
+            PlanName = "Gói SLA Hạ tầng API & Hóa đơn ĐT TT78",
+            BillingCycle = "Quarterly",
+            AmountVnd = 36_000_000m,
+            VatRatePct = 8m,
+            NextRunDateUtc = quarterStart,
+            LastInvoicedPeriod = $"{prevQuarterDate.Year}-Q{prevQuarterNo}",
+            IssuedCount = 1,
+            Status = "Active",
+            AutoIssueTt78 = true,
+            CreatedAtUtc = now.AddDays(-95)
+        };
+        var sub3 = new ContractSubscriptionSchedule
+        {
+            SubscriptionCode = "SUB-2026-003",
+            ContractCode = "HD2605-REF1",
+            CustomerCode = "KH-SAIGONXANH",
+            CustomerName = "Công ty Cổ phần Thương mại Sài Gòn Xanh",
+            PlanName = "Gói Bảo trì Hệ thống & Chứng thư số HSM Năm",
+            BillingCycle = "Yearly",
+            AmountVnd = 96_000_000m,
+            VatRatePct = 10m,
+            NextRunDateUtc = nextYearStart,
+            LastInvoicedPeriod = now.ToString("yyyy"),
+            IssuedCount = 1,
+            Status = "Active",
+            AutoIssueTt78 = true,
+            CreatedAtUtc = now.AddDays(-60)
+        };
+        var sub4 = new ContractSubscriptionSchedule
+        {
+            SubscriptionCode = "SUB-2026-004",
+            ContractCode = "HD2605-0004",
+            CustomerCode = "KH-MIENTRUNG",
+            CustomerName = "Công ty TNHH Thiết bị Y tế Miền Trung",
+            PlanName = "Gói Cổng Ký Khách hàng Mở rộng (Tạm ngưng)",
+            BillingCycle = "Monthly",
+            AmountVnd = 6_500_000m,
+            VatRatePct = 10m,
+            NextRunDateUtc = monthStart,
+            LastInvoicedPeriod = prevMonthDate.ToString("yyyy-MM"),
+            IssuedCount = 1,
+            Status = "Paused",
+            AutoIssueTt78 = false,
+            CreatedAtUtc = now.AddDays(-45)
+        };
+
+        db.ContractSubscriptionSchedules.AddRange(sub1, sub2, sub3, sub4);
+        await db.SaveChangesAsync();
+
+        var initialRuns = new[]
+        {
+            new SubscriptionInvoiceRun
+            {
+                SubscriptionId = sub1.Id,
+                SubscriptionCode = sub1.SubscriptionCode,
+                PeriodKey = sub1.LastInvoicedPeriod!,
+                InvoiceNo = $"1C26TVC-{sub1.Id:D4}01",
+                NetAmountVnd = 12_000_000m,
+                VatAmountVnd = 1_200_000m,
+                TotalAmountVnd = 13_200_000m,
+                Status = "Issued",
+                IssuedAtUtc = prevMonthDate.AddDays(1)
+            },
+            new SubscriptionInvoiceRun
+            {
+                SubscriptionId = sub2.Id,
+                SubscriptionCode = sub2.SubscriptionCode,
+                PeriodKey = sub2.LastInvoicedPeriod!,
+                InvoiceNo = $"1C26TVC-{sub2.Id:D4}01",
+                NetAmountVnd = 36_000_000m,
+                VatAmountVnd = 2_880_000m,
+                TotalAmountVnd = 38_880_000m,
+                Status = "Issued",
+                IssuedAtUtc = prevQuarterDate.AddDays(2)
+            },
+            new SubscriptionInvoiceRun
+            {
+                SubscriptionId = sub3.Id,
+                SubscriptionCode = sub3.SubscriptionCode,
+                PeriodKey = sub3.LastInvoicedPeriod!,
+                InvoiceNo = $"1C26TVC-{sub3.Id:D4}01",
+                NetAmountVnd = 96_000_000m,
+                VatAmountVnd = 9_600_000m,
+                TotalAmountVnd = 105_600_000m,
+                Status = "Issued",
+                IssuedAtUtc = now.AddDays(-60)
+            },
+            new SubscriptionInvoiceRun
+            {
+                SubscriptionId = sub4.Id,
+                SubscriptionCode = sub4.SubscriptionCode,
+                PeriodKey = sub4.LastInvoicedPeriod!,
+                InvoiceNo = $"1C26TVC-{sub4.Id:D4}01",
+                NetAmountVnd = 6_500_000m,
+                VatAmountVnd = 650_000m,
+                TotalAmountVnd = 7_150_000m,
+                Status = "Issued",
+                IssuedAtUtc = prevMonthDate.AddDays(1)
+            }
+        };
+        db.SubscriptionInvoiceRuns.AddRange(initialRuns);
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedEnterpriseProAsync(AppDbContext db)

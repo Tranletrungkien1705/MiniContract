@@ -443,6 +443,13 @@ export const api = {
   saveEnvelopeFields: (contractId, b) => reqData(`/envelopes/${contractId}/fields`, { method: 'PUT', body: b }),
   applySignedFields: (contractId, b = {}) => reqData(`/envelopes/${contractId}/apply-signed-fields`, { method: 'POST', body: b }),
   signedFieldsPdfUrl: (contractId) => `${BASE}/envelopes/${contractId}/signed-fields.pdf`,
+
+  // Recurring Billing & Auto-Issued TT78 E-Invoice Subscriptions
+  subscriptions: (p = {}) => reqData('/subscriptions' + buildQs(p)),
+  createSubscription: (b) => reqData('/subscriptions', { method: 'POST', body: b }),
+  updateSubscriptionStatus: (id, status) => reqData(`/subscriptions/${id}/status`, { method: 'POST', body: { status } }),
+  runDueSubscriptions: () => reqData('/subscriptions/run-due', { method: 'POST', body: {} }),
+  subscriptionRuns: (p = {}) => reqData('/subscriptions/runs' + buildQs(p)),
 }
 
 export const lookups = {

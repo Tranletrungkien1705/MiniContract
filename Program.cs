@@ -52,6 +52,7 @@ builder.Services.AddScoped<IContractExportService, ContractExportService>();
 builder.Services.AddScoped<IContractEnterpriseService, ContractEnterpriseService>();
 builder.Services.AddScoped<IContractTemplateService, ContractTemplateService>();
 builder.Services.AddScoped<INetworkProvisioningService, NetworkProvisioningService>();
+builder.Services.AddScoped<ISubscriptionBillingService, SubscriptionBillingService>();
 builder.Services.AddScoped<IBrevoEmailService, BrevoEmailService>();
 builder.Services.AddScoped<IContractSignatureFieldsService, ContractSignatureFieldsService>();
 builder.Services.AddHostedService<EnvelopeExpiryAndReminderWorker>();
