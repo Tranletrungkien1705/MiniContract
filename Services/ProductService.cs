@@ -1230,6 +1230,6 @@ public class ProductService(AppDbContext db) : IProductService
             if (list.Count > 0)
                 query = query.Where(x => list.Contains(x.ProductType.ToUpper()));
         }
-        return await query.OrderBy(x => x.ProductName).Take(50).ToListAsync();
+        return await query.AsNoTracking().OrderBy(x => x.ProductName).Take(50).ToListAsync();
     }
 }

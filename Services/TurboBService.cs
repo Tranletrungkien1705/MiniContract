@@ -1125,7 +1125,7 @@ public class TurboBService(AppDbContext db) : ITurboBService
         if (groupsWithMenu.Count > 0)
         {
             var allObjsByCode = await db.SysObjects.ToDictionaryAsync(x => x.ObjectCode);
-            var allMenuFuncs = await db.SysObjectFunctions.ToListAsync();
+            var allMenuFuncs = await db.SysObjectFunctions.AsNoTracking().ToListAsync();
             foreach (var gc in groupsWithMenu)
             {
                 var currentAccesses = await db.SysAccesses.Where(x => x.GroupCode == gc).ToListAsync();

@@ -4027,7 +4027,7 @@ public class ContractService(AppDbContext db, ISignatureService signer, OtpServi
         var batchGuid = batchRes.BatchGuid;
         var actionType = "SIGNMULTIANDSENDMESSAGE";
         var ids = batchRes.Items.Select(i => i.ContractId).Distinct().ToList();
-        var contracts = await db.Contracts.Include(c => c.Parties).Where(c => ids.Contains(c.Id)).ToListAsync();
+        var contracts = await db.Contracts.AsNoTracking().Include(c => c.Parties).Where(c => ids.Contains(c.Id)).ToListAsync();
         var byId = contracts.ToDictionary(c => c.Id);
 
         var rows = new List<ContractBatchResult>();
