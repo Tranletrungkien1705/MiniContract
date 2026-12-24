@@ -62,8 +62,8 @@ public sealed class EnvelopeExpiryAndReminderWorker(
 
         try
         {
-            // Small initial delay to let DB seeding complete on cold start
-            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+            // Chờ tạo bảng xong: trên PostgreSQL trống việc này chạy nền và mất hơn 5 giây
+            await Task.Delay(TimeSpan.FromMinutes(3), stoppingToken);
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -93,7 +93,8 @@ public sealed class EnvelopeExpiryAndReminderWorker(
         string connectionString,
         IServiceProvider? services,
         DateTime? simulatedUtcNow = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        Guid? orgId = null)
     {
         var utcNow = (simulatedUtcNow ?? DateTime.UtcNow).ToUniversalTime();
         var nowIso = utcNow.ToString("O");
@@ -104,8 +105,8 @@ public sealed class EnvelopeExpiryAndReminderWorker(
         int expiredContractsCount = 0;
 
         await using var conn = await BulkEnvelopeEndpoints.OpenAndEnsureAsync(connectionString, ct);
-        var batches = await BulkEnvelopeEndpoints.LoadBatchesAsync(conn, ct);
-        var jobs = await BulkEnvelopeEndpoints.LoadJobsAsync(conn, ct);
+        var batches = await BulkEnvelopeEndpoints.LoadBatchesAsync(conn, orgId, ct);
+        var jobs = await BulkEnvelopeEndpoints.LoadJobsAsync(conn, orgId, ct);
         var jobByBatch = jobs.ToDictionary(j => j.BatchId);
 
         foreach (var batch in batches)
@@ -257,7 +258,7 @@ public sealed class EnvelopeExpiryAndReminderWorker(
             {
                 var overdueContracts = await db.Contracts
                     .IgnoreQueryFilters()
-                    .Where(c =>
+                    .Where(c => (orgId == null || c.OrgId == orgId) &&
                         (c.Status == ContractStatus.Sent || c.Status == ContractStatus.PartiallySigned)
                         && c.EffDateEnd != null
                         && c.EffDateEnd < utcNow.Date
@@ -285,12 +286,11 @@ public sealed class EnvelopeExpiryAndReminderWorker(
                         Note = $"Hợp đồng quá hạn hiệu lực ({c.EffDateEnd:dd/MM/yyyy}) — tự động chuyển Expired.",
                         CreatedAtUtc = utcNow
                     });
+                    db.ActAs(c.OrgId); // mỗi hợp đồng thuộc một tổ chức khác nhau nên lưu riêng
+                    await db.SaveChangesAsync(ct);
                     expiredContractsCount++;
                     actions.Add($"EXPIRE CONTRACT {c.Code}: quá hạn {c.EffDateEnd:dd/MM/yyyy}.");
                 }
-
-                if (overdueContracts.Count > 0)
-                    await db.SaveChangesAsync(ct);
             }
         }
 

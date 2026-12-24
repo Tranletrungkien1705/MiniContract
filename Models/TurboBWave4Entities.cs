@@ -15,7 +15,7 @@ public class CustomerDynamicField : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn
     public string? NetworkID { get; set; }                       // Mã mạng
     public string Code { get; set; } = "";                       // Mã trường động (bắt buộc, exact)
     public string Title { get; set; } = "";                      // Tên hiển thị trường động
@@ -35,7 +35,7 @@ public class CustomerExtendedInfo : IOrgOwned
     public Guid OrgId { get; set; }
     public int CustomerId { get; set; }                          // FK tới Customers.Id
     public string CustomerCodeSys { get; set; } = "";            // Mã KH hệ thống (exact)
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:13)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:13)
     public string? CustomerSourceNameActual { get; set; }        // Tên nguồn thực tế V20/V30 (:20)
     public string? CustomerAvatarName { get; set; }              // Tên file avatar (:30)
     public string? CustomerAvatarSpec { get; set; }              // Định dạng/MIME avatar (:31)
@@ -60,7 +60,7 @@ public class PrdBom : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string? OrgID { get; set; }                           // Mã tổ chức thành phần (:11)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức thành phần (:11)
     public string ProductCode { get; set; } = "";                // Mã hàng thành phần hệ thống (:12)
     public string? NetworkID { get; set; }                       // Mã mạng (:13)
     public string? OrgIDParent { get; set; }                     // Mã tổ chức hàng cha (:14)

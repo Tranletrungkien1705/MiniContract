@@ -50,7 +50,7 @@ public class AreaMaster : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
     public string AreaCode { get; set; } = "";                   // Mã khu vực (:12)
     public string? NetworkID { get; set; }                       // Mã mạng (:13)
     public string? AreaCodeParent { get; set; }                  // Mã khu vực cha (:14)
@@ -70,7 +70,7 @@ public class CustomerInArea : IOrgOwned
     public int Id { get; set; }
     public Guid OrgId { get; set; }
     public string CustomerCodeSys { get; set; } = "";            // Mã KH hệ thống (:11)
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:12)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:12)
     public string AreaCode { get; set; } = "";                   // Mã khu vực (:13)
     public string? NetworkID { get; set; }                       // Mã mạng (:14)
     public DateTime? LogLUDTimeUTC { get; set; }                 // Thời gian cập nhật cuối UTC (:15)

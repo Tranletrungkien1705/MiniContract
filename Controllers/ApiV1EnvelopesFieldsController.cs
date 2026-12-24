@@ -34,6 +34,7 @@ public sealed record TemplateBulkSendRequest(
 public class ApiV1EnvelopesFieldsController(
     IContractSignatureFieldsService fieldsSvc,
     AppDbContext db,
+    ITenantContext tenant,
     IConfiguration cfg) : ControllerBase
 {
     private string Actor() => User?.Identity?.Name ?? User?.FindFirst("email")?.Value ?? "legal-ops";
@@ -299,6 +300,7 @@ public class ApiV1EnvelopesFieldsController(
 
         var (ok, payload) = await BulkEnvelopeEndpoints.ImportCsvBatchCoreAsync(
             connStr,
+            tenant.OrgId,
             batchReq,
             Actor(),
             req.DispatchImmediately,

@@ -10,7 +10,7 @@ public class ChannelConfig : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
     public string? NetworkID { get; set; }                       // Mã mạng (:12)
     public string? ChannelTypeContract { get; set; } = "EMAIL";  // Kênh gửi hợp đồng mặc định: EMAIL/SMS/ZALO (:13)
     public string? ChannelTypeOTP { get; set; } = "EMAIL";       // Kênh gửi OTP mặc định: EMAIL/SMS/ZALO (:14)
@@ -25,7 +25,7 @@ public class ChannelEmailConfig : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
     public string? SubFormCodeEmailContract { get; set; }        // Mã mẫu nội dung gửi ký HĐ/TL (:12)
     public string? SubFormCodeEmailOTP { get; set; }             // Mã mẫu nội dung gửi OTP (:13)
     public string? SubFormCodeEmailAccessKey { get; set; }       // Mã mẫu nội dung gửi AccessKey (:14)
@@ -44,7 +44,7 @@ public class ChannelSmsConfig : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
     public string? SubFormCodeContractSMS { get; set; }          // Mã mẫu nội dung gửi ký HĐ/TL (:12)
     public string? SubFormCodeSMSOTP { get; set; }               // Mã mẫu nội dung gửi OTP (:13)
     public string? SubFormCodeSMSAccessKey { get; set; }         // Mã mẫu nội dung gửi AccessKey (:14)
@@ -59,7 +59,7 @@ public class ChannelZaloConfig : IOrgOwned
 {
     public int Id { get; set; }
     public Guid OrgId { get; set; }
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:11)
     public string? SubFormCodeContractZaloUserId { get; set; }   // Mã mẫu gửi ký HĐ/TL qua ZaloUserId (:12)
     public string? SubFormCodeContractPhone { get; set; }        // Mã mẫu gửi ký HĐ/TL qua SĐT (:13)
     public string? SubFormCodeOTP { get; set; }                  // Mã mẫu gửi OTP (SĐT) (:14)
@@ -88,7 +88,7 @@ public class ColumnConfigGroup : IOrgOwned
     public int Id { get; set; }
     public Guid OrgId { get; set; }
     public string ColumnConfigGrpCode { get; set; } = "";        // Mã nhóm cấu hình (:11)
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:12)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:12)
     public string? NetworkID { get; set; }                       // Mã mạng (:13)
     public string ColumnGrpName { get; set; } = "";              // Tên nhóm cấu hình (:14)
     public int ColumnGrpFormat { get; set; }                     // Số chữ số phần thập phân (:15)
@@ -105,7 +105,7 @@ public class SubmissionForm : IOrgOwned
     public Guid OrgId { get; set; }
     public string SubFormCode { get; set; } = "";                // Mã mẫu nội dung gửi (:11)
     public string SubFormName { get; set; } = "";                // Tên mẫu nội dung gửi (:12)
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:13)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:13)
     public string ChannelType { get; set; } = "EMAIL";           // Kênh gửi: EMAIL / SMS / ZALO (:14)
     public string BulletinType { get; set; } = "CONTRACT";       // Loại bản tin: CONTRACT / OTP (:15)
     public string? IDZNS { get; set; }                           // ID mẫu ZNS Zalo (null nếu mẫu thường) (:16)

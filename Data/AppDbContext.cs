@@ -5,10 +5,11 @@ namespace MiniContract.Data;
 
 public partial class AppDbContext : DbContext
 {
-    private readonly Guid _orgId;
+    private Guid _orgId;
+    private readonly ITenantContext _tenant;
 
     public AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenant) : base(options)
-        => _orgId = tenant.OrgId;
+        => (_orgId, _tenant) = (tenant.OrgId, tenant);
 
     public DbSet<Org> Orgs => Set<Org>();
     public DbSet<ContractType> ContractTypes => Set<ContractType>();
@@ -353,10 +354,13 @@ public partial class AppDbContext : DbContext
     public override int SaveChanges() { StampOrg(); return base.SaveChanges(); }
     public override Task<int> SaveChangesAsync(CancellationToken ct = default) { StampOrg(); return base.SaveChangesAsync(ct); }
 
+    /// <summary>Việc nền hoặc link công khai có mã bí mật: ghi thay cho đúng tổ chức sở hữu bản ghi vừa đọc.</summary>
+    public void ActAs(Guid orgId) => _orgId = _tenant.OrgId = orgId;
+
     private void StampOrg()
     {
-        foreach (var entry in ChangeTracker.Entries<IOrgOwned>())
-            if (entry.State == EntityState.Added && entry.Entity.OrgId == Guid.Empty)
-                entry.Entity.OrgId = _orgId;
+        foreach (var e in ChangeTracker.Entries<IOrgOwned>())
+            if (e.State == EntityState.Added) e.Entity.OrgId = _tenant.OrgId;   // không nhận mã tổ chức từ thân yêu cầu
+            else if (e.State == EntityState.Modified && e.Property(x => x.OrgId).IsModified) e.Entity.OrgId = e.Property(x => x.OrgId).OriginalValue;
     }
 }

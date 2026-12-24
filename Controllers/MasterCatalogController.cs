@@ -559,6 +559,8 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
         var code = Norm(input.UserCode).ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(input.UserName))
             return BadRequest(new { error = "Cần nhập mã người dùng (userCode) và họ tên (userName)." });
+        if ((input.Password ?? "").Trim().Length < 6)
+            return BadRequest(new { error = "Mật khẩu khởi tạo phải có ít nhất 6 ký tự." });
         if (await db.SysUsers.AnyAsync(x => x.UserCode == code))
             return BadRequest(new { error = $"Người dùng '{code}' đã tồn tại." });
 
@@ -567,7 +569,7 @@ public sealed class MasterCatalogController(AppDbContext db) : ControllerBase
             NetworkID = "NET01",
             UserCode = code,
             UserName = input.UserName.Trim(),
-            UserPasswordHash = ContractActorAuth.HashPassword(input.Password ?? "123456"),
+            UserPasswordHash = ContractActorAuth.HashPassword(input.Password!.Trim()),
             EMail = input.EMail?.Trim(),
             PhoneNo = input.PhoneNo?.Trim(),
             MST = input.Mst?.Trim(),

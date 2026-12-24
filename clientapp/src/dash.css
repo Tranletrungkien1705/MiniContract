@@ -1,0 +1,43 @@
+@import '@fontsource-variable/fraunces/wght.css';
+html:root { --vc-brand: #733e01; --vc-brand-dk: #552d00; --vc-brand-soft: #f7ecdc; --brand: #733e01; --brand-hover: #552d00; --brand-soft: #f7ecdc; --brand-border: #dcc09a; --accent: #2f6b45; }
+html body .content-body:has(> .lt) { padding: 0; }
+.lt { --face: 'Fraunces Variable', Georgia, serif; --ink: #2c1a0c; --soft: #6a5442; --rule: #e6d8c4; color: var(--ink); font-size: 15px; line-height: 1.6; background: #fdf9f2; }
+.lt :is(h2, h3, p, ul, ol) { margin: 0; padding: 0; list-style: none; }
+.lt h3 { font: 600 24px/1.25 var(--face); letter-spacing: -0.01em; }
+.lt .lt-scene { height: clamp(300px, 46vh, 430px); min-height: 0; background: #6d4a28; }
+.lt-desk { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 56px; align-items: center; padding: 22px max(28px, calc((100% - 1240px) / 2)); background: linear-gradient(#4a2608, #3a1c04); color: #fff4e1; box-shadow: inset 0 9px 12px -8px rgba(0, 0, 0, 0.6); }
+.lt-hero { display: flex; align-items: center; gap: 22px; }
+.lt-number { font: 600 clamp(84px, 10vw, 136px)/0.86 var(--face); letter-spacing: -0.05em; color: #ffcf87; }
+.lt-hero h2 { font: 500 27px/1.15 var(--face); max-width: 9em; } .lt .lt-hero small { margin-top: 8px; font: 400 15px/1.4 'Be Vietnam Pro', sans-serif; color: #e8cfae; }
+.lt-jobs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.lt-jobs a { display: block; color: #f0dcc0; text-decoration: none; font-size: 14.5px; line-height: 1.4; } .lt-jobs strong { display: block; font: 600 40px/1.15 var(--face); color: #fff4e1; } .lt-jobs strong.bad { color: #ffab94; } .lt-jobs a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.lt-page { max-width: 1240px; margin: 0 auto; padding: 48px 28px 72px; display: grid; gap: 58px; } .lt-page > *, .lt-pair > * { min-width: 0; }
+.lt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin-bottom: 14px; }
+.lt-due a { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 0 24px; align-items: baseline; padding: 13px 0; border-top: 1px solid var(--rule); color: inherit; text-decoration: none; }
+.lt-due b { font: 600 18px/1.4 var(--face); } .lt-due em { font: 600 18px/1.4 var(--face); } .lt-due a:hover { background: #f8eedf; } .lt small { display: block; font-size: 14px; color: var(--soft); }
+.lt .bad { color: #a5281a; } .lt .wait { color: #8a5200; } .lt .good { color: #24613b; } .lt .move { color: #245a80; } .lt .off { color: var(--soft); } .lt-desk .bad { color: #ffab94; }
+.lt-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 72px; } .lt-pair h3 { margin-bottom: 18px; }
+.lt-months { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; align-items: end; height: 214px; } .lt-months div { display: grid; text-align: center; } .lt-months i { min-height: 3px; background: linear-gradient(90deg, #9c6425, #733e01 40%, #5a3000); border-radius: 2px 2px 0 0; } .lt-months b { font: 600 18px/1.6 var(--face); } .lt-months span { font-size: 14px; color: var(--soft); border-top: 2px solid var(--ink); padding-top: 5px; }
+.lt-types { display: grid; gap: 9px; } .lt-types li { display: grid; grid-template-columns: 104px minmax(40px, 1fr) 28px 84px; gap: 12px; align-items: center; } .lt-types i { height: 14px; background: #f1e4d0; } .lt-types em { display: block; height: 100%; background: var(--vc-brand); } .lt-types b { font: 600 17px/1 var(--face); text-align: right; } .lt-types small { text-align: right; white-space: nowrap; }
+.lt-scroll { overflow-x: auto; } .lt .lt-table { width: 100%; border-collapse: collapse; background: none; font-size: 15px; } .lt .lt-table th { position: static; padding: 8px 22px 8px 0; background: none; border-bottom: 2px solid var(--ink); font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--soft); text-align: left; } .lt .lt-table td { padding: 12px 22px 12px 0; border-bottom: 1px solid var(--rule); background: none; } .lt .lt-table tr { cursor: pointer; } .lt .lt-table tbody tr:hover { background: #f8eedf; } .lt .lt-table .n { text-align: right; white-space: nowrap; padding-right: 0; padding-left: 12px; }
+.lt-open { padding: 0; border: 0; background: none; font: 600 17px/1.35 var(--face); color: inherit; text-align: left; cursor: pointer; }
+.lt-quota { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 32px; } .lt-quota b { font: 600 20px/1 var(--face); }
+.dash-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--vc-brand); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.dash-failed { padding: 8px 0; color: #8a3f12; } .lt-desk :is(.dash-failed, .dash-link) { color: #ffd9a6; }
+.dash-wait { width: 100%; border-radius: 4px; background: rgba(150, 100, 50, 0.13); animation: dash-wait 1.2s ease-in-out infinite alternate; } .lt-desk .dash-wait { background: rgba(255, 226, 180, 0.14); }
+@keyframes dash-wait { to { opacity: 0.45; } }
+@media (max-width: 900px) {
+  .lt .lt-scene { height: 250px; } .lt-desk { grid-template-columns: minmax(0, 1fr); padding: 24px 18px; } .lt-jobs { grid-template-columns: 1fr 1fr; } .lt-number { font-size: 104px; }
+  .lt-page { padding: 34px 18px 60px; gap: 46px; } .lt-pair { grid-template-columns: minmax(0, 1fr); gap: 46px; } .lt-due a { grid-template-columns: 1fr auto; } .lt-due span { grid-column: 1 / -1; grid-row: 2; } .lt-types li { grid-template-columns: 88px minmax(20px, 1fr) 24px 76px; gap: 8px; }
+}
+@media (max-width: 600px) {
+  .lt .lt-table thead { display: none; } .lt .lt-table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 0; border-bottom: 1px solid var(--rule); align-items: center; } .lt .lt-table td { padding: 0; border: 0; } .lt .lt-table td:first-child { grid-column: 1 / -1; } .lt .lt-table td:nth-child(4), .lt .lt-table td:nth-child(6) { justify-self: end; } .lt .lt-table .n { padding: 0; }
+}
+html body .mc-subbar { padding: 10px 20px; }
+html body :is(.vsky-topbar, .vsky-shell) { --vsky-brand: #733e01; --vsky-brand-hover: #552d00; }
+html body .vc-copilot-fab { background: #733e01 !important; }
+/* Điện thoại: chừa chỗ cho nút mở menu, thanh trên từng đẩy nó ra khỏi màn hình */
+@media (max-width: 560px) {
+  html body .vsky-topbar-left { flex: 0 0 auto; overflow: visible; }
+  html body .vsky-topbar :is(.vefx-trigger-btn, .vrbac-btn, .vsky-brand-name, .vsky-brand-sub) { display: none !important; }
+}

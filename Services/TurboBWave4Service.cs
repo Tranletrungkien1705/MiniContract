@@ -1162,7 +1162,7 @@ public class TurboBWave4Service(AppDbContext db, ITenantContext tenant) : ITurbo
             ContractNo = contract?.ContractNo ?? cCode,
             CustomerName = string.IsNullOrWhiteSpace(customerName) ? (partyB?.CustomerName ?? partyB?.Name ?? "Quý Đối tác") : customerName.Trim(),
             RecipientEmail = partyB?.Email ?? "doitac@example.com",
-            LinkUrl = string.IsNullOrWhiteSpace(linkUrl) ? $"/ESign/CustomerSign?contractCode={cCode}" : linkUrl.Trim(),
+            LinkUrl = string.IsNullOrWhiteSpace(linkUrl) ? $"/ESign/CustomerSign?token={Uri.EscapeDataString(partyB?.UserToken ?? "")}" : linkUrl.Trim(),
             OtpCode = string.IsNullOrWhiteSpace(otpCode) ? (activeOtp?.OtpCode ?? "482910") : otpCode.Trim(),
             FinishCustomerName = string.IsNullOrWhiteSpace(finishCustomerName) ? (contract?.NNTFullName ?? "Công ty Cổ phần QContract") : finishCustomerName.Trim(),
             NNTFullName = contract?.NNTFullName ?? "Công ty Cổ phần QContract",

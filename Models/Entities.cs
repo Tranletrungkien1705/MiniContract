@@ -79,7 +79,7 @@ public class ContractType : IOrgOwned
     public DateTime CreatedAt { get; set; } = DateTime.Now;     // Thời gian tạo
     public string? LUBy { get; set; }                           // Người cập nhật cuối (LogLUBy :18)
     public DateTime? UpdatedAt { get; set; }                    // Thời gian cập nhật cuối (LogLUDTimeUTC :17)
-    public string? OrgID { get; set; }                          // Mã tổ chức nguồn (Mst_ContractType.OrgID)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                          // Mã tổ chức nguồn (Mst_ContractType.OrgID)
     public DateTime? LogLUDTimeUTC { get; set; }                // Thời gian cập nhật cuối UTC
     public string? LogLUBy { get; set; }                        // Người cập nhật cuối
 }
@@ -758,7 +758,7 @@ public class CustomerGroup : IOrgOwned
     public string CustomerGrpName { get; set; } = "";           // Tên nhóm khách hàng
     public string? CustomerGrpDesc { get; set; }                // Mô tả
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động
-    public string? OrgID { get; set; }                          // Mã tổ chức nguồn
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                          // Mã tổ chức nguồn
     public string? NetworkID { get; set; }                      // Mã mạng
     public string? CustomerGrpCodeParent { get; set; }          // Mã nhóm khách hàng cha
     public string? CustomerGrpBUCode { get; set; }              // Mã phân cấp BU
@@ -787,7 +787,7 @@ public class CustomerSource : IOrgOwned
     public string CustomerSourceCode { get; set; } = "";        // Mã nguồn khách
     public string CustomerSourceName { get; set; } = "";        // Tên nguồn khách
     public bool FlagActive { get; set; } = true;                // Cờ hoạt động
-    public string? OrgID { get; set; }                          // Mã tổ chức nguồn
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                          // Mã tổ chức nguồn
     public string? NetworkID { get; set; }                      // Mã mạng
     public string? CustomerSourceCodeParent { get; set; }       // Mã nguồn khách hàng cha
     public string? CustomerSourceBUCode { get; set; }           // Mã phân cấp BU

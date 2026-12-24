@@ -243,7 +243,48 @@ public static class Seeder
         ("SignMode", "TEXT", "text"),
     ];
 
-    public static async Task SeedAsync(AppDbContext db)
+    private static async Task SeedProductImagesAsync(AppDbContext db)
+    {
+        // Bảo đảm mọi Product đều có ít nhất 1 ảnh SVG data URI hợp lệ để <img> không bao giờ 404
+        var productsMissingImage = await db.Products
+            .Where(p => !db.ProductImages.Any(img => img.ProductId == p.Id && img.FlagActive))
+            .ToListAsync();
+        if (productsMissingImage.Count > 0)
+        {
+            foreach (var prod in productsMissingImage)
+            {
+                var bg = prod.ProductType == "SERVICE" ? "%230284c7" : prod.ProductType == "COMBO" ? "%237c3aed" : "%230d9488";
+                var label = System.Net.WebUtility.HtmlEncode(prod.ProductCodeUser.Length > 20 ? prod.ProductCodeUser[..20] : prod.ProductCodeUser);
+                var name = System.Net.WebUtility.HtmlEncode(prod.ProductName.Length > 26 ? prod.ProductName[..26] : prod.ProductName);
+                var svgData = $"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='160'><rect width='240' height='160' rx='10' fill='{bg}'/><text x='50%25' y='44%25' fill='white' font-size='14' font-weight='bold' text-anchor='middle'>{label}</text><text x='50%25' y='64%25' fill='%23e2e8f0' font-size='11' text-anchor='middle'>{name}</text></svg>";
+                db.ProductImages.Add(new ProductImage
+                {
+                    OrgId = prod.OrgId,
+                    ProductId = prod.Id,
+                    Idx = 0,
+                    ProductCode = prod.ProductCode,
+                    ProductImageName = $"{prod.ProductCodeUser}.svg",
+                    ProductImagePath = svgData,
+                    FlagIsImagePath = true,
+                    FlagPrimaryImage = true,
+                    FlagActive = true
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+    }
+
+    /// <summary>Production chỉ tạo tài khoản khi có mật khẩu trong biến môi trường; máy dev dùng mật khẩu mẫu.</summary>
+    private static string? SeedPassword(bool production, string sample)
+    {
+        var fromEnv = Environment.GetEnvironmentVariable("MINICONTRACT_SEED_PASSWORD");
+        if (!string.IsNullOrWhiteSpace(fromEnv)) return fromEnv;
+        if (!production) return sample;
+        Console.Error.WriteLine("[MiniContract] Không tạo tài khoản ban đầu: thiếu biến môi trường MINICONTRACT_SEED_PASSWORD.");
+        return null;
+    }
+
+    public static async Task SeedAsync(AppDbContext db, bool production = false)
     {
         await db.Database.EnsureCreatedAsync();
         await VinaCore.Data.VinaEfSchemaHealer.EnsureSchemaAsync(db);
@@ -262,7 +303,7 @@ public static class Seeder
 
         if (!await db.Orgs.AnyAsync(o => o.Id == TenantContext.DefaultOrgId))
         {
-            db.Orgs.Add(new Org { Id = TenantContext.DefaultOrgId, Name = "Demo Contract", ApiKey = TenantContext.DefaultApiKey });
+            db.Orgs.Add(new Org { Id = TenantContext.DefaultOrgId, Name = "Demo Contract", ApiKey = "ctr_" + Guid.NewGuid().ToString("N") });
             await db.SaveChangesAsync();
         }
 
@@ -526,7 +567,7 @@ public static class Seeder
         }
 
         await SeedWave2Async(db);
-        await SeedWave3Async(db);
+        await SeedWave3Async(db, production);
         await SeedWave5Async(db);
         await SeedWave6Async(db);
         await SeedWave7Async(db);
@@ -535,11 +576,29 @@ public static class Seeder
         await TurboBWave3Seeder.SeedAsync(db);
         await TurboBWave4Seeder.SeedAsync(db);
         await TurboBWave5Seeder.SeedAsync(db);
+        await SeedProductImagesAsync(db); // sau Wave 5 vì Wave 5 còn thêm hàng hóa
         await EnterpriseClosureSeeder.SeedAsync(db);
         await MasterCatalogSeeder.SeedAsync(db);
         await NetworkProvisioningSeeder.SeedAsync(db);
         await SeedSubscriptionBillingAsync(db);
         await DunningAndWebhookSeeder.SeedAsync(db);
+        await ReplaceGuessableSignTokensAsync(db);
+    }
+
+    /// <summary>Mã ký do dữ liệu mẫu đặt (TK-1-2, TOK-B-01...) đoán được, trong khi trang ký không cần đăng nhập: thay bằng mã ngẫu nhiên.</summary>
+    public static async Task ReplaceGuessableSignTokensAsync(AppDbContext db)
+    {
+        // shortcut: đọc mã ký của mọi bên ký mỗi lần khởi động, đổi sang cột đánh dấu khi có trên vài trăm nghìn bên ký.
+        var tokens = await db.Parties.IgnoreQueryFilters().AsNoTracking().Where(p => p.UserToken != null).Select(p => new { p.Id, p.UserToken }).ToListAsync();
+        foreach (var id in tokens.Where(t => !System.Text.RegularExpressions.Regex.IsMatch(t.UserToken!, "^TK-[0-9A-Fa-f]{10,32}$")).Select(t => t.Id))
+        {
+            var party = await db.Parties.IgnoreQueryFilters().FirstAsync(p => p.Id == id);
+            var old = party.UserToken;
+            party.UserToken = "TK-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            foreach (var h in await db.ContractSendHists.IgnoreQueryFilters().Where(h => h.ContractId == party.ContractId && h.UserToken == old).ToListAsync())
+                h.UserToken = party.UserToken;
+        }
+        await db.SaveChangesAsync();
     }
 
     private static async Task SeedWave2Async(AppDbContext db)
@@ -739,34 +798,6 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
-        // Bảo đảm mọi Product đều có ít nhất 1 ảnh SVG data URI hợp lệ để <img> không bao giờ 404
-        var productsMissingImage = await db.Products
-            .Where(p => !db.ProductImages.Any(img => img.ProductId == p.Id && img.FlagActive))
-            .ToListAsync();
-        if (productsMissingImage.Count > 0)
-        {
-            foreach (var prod in productsMissingImage)
-            {
-                var bg = prod.ProductType == "SERVICE" ? "%230284c7" : prod.ProductType == "COMBO" ? "%237c3aed" : "%230d9488";
-                var label = System.Net.WebUtility.HtmlEncode(prod.ProductCodeUser.Length > 20 ? prod.ProductCodeUser[..20] : prod.ProductCodeUser);
-                var name = System.Net.WebUtility.HtmlEncode(prod.ProductName.Length > 26 ? prod.ProductName[..26] : prod.ProductName);
-                var svgData = $"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='160'><rect width='240' height='160' rx='10' fill='{bg}'/><text x='50%25' y='44%25' fill='white' font-size='14' font-weight='bold' text-anchor='middle'>{label}</text><text x='50%25' y='64%25' fill='%23e2e8f0' font-size='11' text-anchor='middle'>{name}</text></svg>";
-                db.ProductImages.Add(new ProductImage
-                {
-                    OrgId = prod.OrgId,
-                    ProductId = prod.Id,
-                    Idx = 0,
-                    ProductCode = prod.ProductCode,
-                    ProductImageName = $"{prod.ProductCodeUser}.svg",
-                    ProductImagePath = svgData,
-                    FlagIsImagePath = true,
-                    FlagPrimaryImage = true,
-                    FlagActive = true
-                });
-            }
-            await db.SaveChangesAsync();
-        }
-
         if (!await db.FinishedContractReasons.AnyAsync())
         {
             db.FinishedContractReasons.AddRange(
@@ -829,7 +860,7 @@ public static class Seeder
         }
     }
 
-    private static async Task SeedWave3Async(AppDbContext db)
+    private static async Task SeedWave3Async(AppDbContext db, bool production)
     {
         if (!await db.OrgBranches.AnyAsync())
         {
@@ -1080,17 +1111,15 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
-        if (!await db.SysUsers.AnyAsync())
+        if (!await db.SysUsers.AnyAsync() && SeedPassword(production, "Admin@123") is { } adminPassword && SeedPassword(production, "User@123") is { } userPassword)
         {
-            static string HashSeedPwd(string raw) => ContractActorAuth.HashPassword(raw);
-
             db.SysUsers.AddRange(
                 new SysUser
                 {
                     NetworkID = "NET01",
                     UserCode = "admin@vinacore.vn",
                     UserName = "Quản trị hệ thống HTC",
-                    UserPasswordHash = HashSeedPwd("Admin@123"),
+                    UserPasswordHash = ContractActorAuth.HashPassword(adminPassword),
                     EMail = "admin@vinacore.vn",
                     PhoneNo = "0901000001",
                     MST = "0100112233",
@@ -1113,7 +1142,7 @@ public static class Seeder
                     NetworkID = "NET01",
                     UserCode = "phapche@vinacore.vn",
                     UserName = "Trần Minh Pháp",
-                    UserPasswordHash = HashSeedPwd("User@123"),
+                    UserPasswordHash = ContractActorAuth.HashPassword(userPassword),
                     EMail = "phapche@vinacore.vn",
                     PhoneNo = "0901000002",
                     MST = "0100112233",
@@ -1136,7 +1165,7 @@ public static class Seeder
                     NetworkID = "NET01",
                     UserCode = "kinhdoanh@vinacore.vn",
                     UserName = "Phạm Văn Kinh",
-                    UserPasswordHash = HashSeedPwd("User@123"),
+                    UserPasswordHash = ContractActorAuth.HashPassword(userPassword),
                     EMail = "kinhdoanh@vinacore.vn",
                     PhoneNo = "0901000003",
                     MST = "0100112233-001",
@@ -1158,7 +1187,6 @@ public static class Seeder
             await db.SaveChangesAsync();
         }
 
-        const string GlobalAdminMcHash = "9073A37FE5C2C28FAA789486FB7F0547A6E9FCAA694CFB263187716976567A98";
         var globalAdmins = new (string Email, string FullName, string Phone)[]
         {
             ("kientlt59@mmail.com", "Kien Admin", "0901000011"),
@@ -1170,14 +1198,14 @@ public static class Seeder
         {
             var existingUser = await db.SysUsers.FirstOrDefaultAsync(
                 u => u.UserCode.ToLower() == email || (u.EMail != null && u.EMail.ToLower() == email));
-            if (existingUser is null)
+            if (existingUser is null && SeedPassword(production, "Admin@123") is { } password)
             {
                 db.SysUsers.Add(new SysUser
                 {
                     NetworkID = "NET01",
                     UserCode = email,
                     UserName = fullName,
-                    UserPasswordHash = GlobalAdminMcHash,
+                    UserPasswordHash = ContractActorAuth.HashPassword(password),
                     EMail = email,
                     PhoneNo = phone,
                     MST = "0100112233",

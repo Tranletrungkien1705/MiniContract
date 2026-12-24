@@ -13,7 +13,7 @@ using VinaCore.Core;
 using VinaCore.Core.Auth;
 
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
-// Npgsql: DateTime Kind Local/Unspecified â†’ timestamp without time zone
+// Npgsql: DateTime Kind Local/Unspecified → timestamp without time zone
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 FleetObs.ConfigureLogger("minicontract");
 ContractExportService.EnsureFontResolver();
@@ -84,12 +84,13 @@ builder.Services.AddControllers();
 var app = builder.Build();
 app.UseForwardedHeaders();
 
-static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger)
+static async Task InitializeDatabaseAsync(IServiceProvider services, Microsoft.Extensions.Logging.ILogger logger, string conn)
 {
+    await using var startupLock = await VinaCore.Core.Data.VinaSafeMigrator.LockStartupAsync(conn, "minicontract");
     using var scope = services.CreateScope();
     scope.ServiceProvider.GetRequiredService<ITenantContext>().OrgId = TenantContext.DefaultOrgId;
-    await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
-    logger.LogInformation("Khá»Ÿi táº¡o cÆ¡ sá»Ÿ dá»¯ liá»‡u MiniContract hoĂ n táº¥t.");
+    await Seeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), services.GetRequiredService<IHostEnvironment>().IsProduction());
+    logger.LogInformation("Khởi tạo cơ sở dữ liệu MiniContract hoàn tất.");
 }
 
 if (usePostgres && !app.Environment.IsEnvironment("Testing"))
@@ -102,12 +103,12 @@ if (usePostgres && !app.Environment.IsEnvironment("Testing"))
             {
                 try
                 {
-                    await InitializeDatabaseAsync(app.Services, app.Logger);
+                    await InitializeDatabaseAsync(app.Services, app.Logger, conn);
                     return;
                 }
                 catch (Exception ex)
                 {
-                    app.Logger.LogError(ex, "Lá»—i khi seed dá»¯ liá»‡u PostgreSQL trĂªn ná»n (láº§n {Attempt}/2).", attempt);
+                    app.Logger.LogError(ex, "Lỗi khi seed dữ liệu PostgreSQL trên nền (lần {Attempt}/2).", attempt);
                     if (attempt < 2)
                     {
                         await Task.Delay(TimeSpan.FromSeconds(3));
@@ -119,7 +120,7 @@ if (usePostgres && !app.Environment.IsEnvironment("Testing"))
 }
 else
 {
-    await InitializeDatabaseAsync(app.Services, app.Logger);
+    await InitializeDatabaseAsync(app.Services, app.Logger, conn);
 }
 
 app.UseFleetObs();
@@ -128,6 +129,7 @@ FleetObs.ReportLicense(activeSsoAuthority, "minicontract");
 app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(AccountWriteGuard.InvokeAsync);
 
 app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
 {
@@ -145,28 +147,19 @@ app.MapVinaSsoAuthEndpoints(o =>
     o.LegacyPasswordClientSecret = ssoClientSecret;
 });
 
-// Multi-tenant: chá»‰ gĂ¡n OrgId khi cĂ³ X-Api-Key/cookie org_key há»£p lá»‡ hoáº·c phiĂªn Ä‘Ă£ xĂ¡c thá»±c.
-// Request áº©n danh khĂ´ng tá»± rÆ¡i vĂ o DefaultOrgId.
+// Multi-tenant: tổ chức lấy từ khóa API thật hoặc phiên đã ký.
+app.UseMiniContractTenant();
+
+// Hai yêu cầu ghi cùng lúc hoặc trùng mã: báo để người dùng thử lại, không trả 500.
 app.Use(async (ctx, next) =>
 {
-    if (!ctx.Request.Path.StartsWithSegments("/healthz") && !ctx.Request.Path.StartsWithSegments("/health"))
+    try { await next(); }
+    catch (DbUpdateException ex) when (!ctx.Response.HasStarted)
     {
-        var tenant = ctx.RequestServices.GetRequiredService<ITenantContext>();
-        var key = ctx.Request.Headers["X-Api-Key"].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(key)) ctx.Request.Cookies.TryGetValue(TenantContext.CookieName, out key);
-        if (!string.IsNullOrWhiteSpace(key))
-        {
-            using var lookup = app.Services.CreateScope();
-            var ldb = lookup.ServiceProvider.GetRequiredService<AppDbContext>();
-            var org = await ldb.Orgs.IgnoreQueryFilters().FirstOrDefaultAsync(o => o.ApiKey == key);
-            if (org != null) tenant.OrgId = org.Id;
-        }
-        else if (ctx.User.Identity?.IsAuthenticated == true)
-        {
-            tenant.OrgId = TenantContext.DefaultOrgId;
-        }
+        app.Logger.LogWarning(ex, "Ghi dữ liệu không thành công {Path}", ctx.Request.Path);
+        ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+        await ctx.Response.WriteAsJsonAsync(new { error = "Dữ liệu bị trùng mã hoặc vừa được người khác thay đổi. Hãy tải lại rồi thử lại." });
     }
-    await next();
 });
 
 app.Use(async (ctx, next) =>
@@ -183,20 +176,25 @@ app.UseStaticFiles();
 app.MapGet("/healthz", () => "ok").AllowAnonymous();
 app.MapGet("/health", () => Results.Ok(new { status = "ok", app = "minicontract" })).AllowAnonymous();
 
-// ÄÄƒng kĂ½ tá»• chá»©c má»›i â€” yĂªu cáº§u quyá»n quáº£n trá»‹ (Admin)
-app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db) =>
+// Đăng ký tổ chức mới — yêu cầu quyền quản trị (Admin)
+app.MapPost("/api/orgs/register", async (RegisterOrgDto dto, AppDbContext db, ITenantContext tenant) =>
 {
-    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cáº§n nháº­p tĂªn Ä‘Æ¡n vá»‹ (Name)." });
+    if (string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = "Cần nhập tên đơn vị (Name)." });
+    // Người dùng MiniSSO được ghép vào tổ chức theo tên, nên chỉ đơn vị vận hành được đặt tên và tên không được trùng.
+    if (tenant.OrgId != TenantContext.DefaultOrgId) return Results.Forbid();
+    var lower = dto.Name.Trim().ToLowerInvariant();
+    if (lower == TenantResolver.HomeTenant.ToLowerInvariant() || await db.Orgs.AnyAsync(o => o.Name.ToLower() == lower))
+        return Results.Conflict(new { error = "Tên đơn vị đã tồn tại." });
     var org = new Org { Name = dto.Name.Trim(), ApiKey = "ctr_" + Guid.NewGuid().ToString("N") };
     db.Orgs.Add(org);
     await db.SaveChangesAsync();
-    return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey, note = "DĂ¹ng Header X-Api-Key (API) hoáº·c cookie org_key." });
+    return Results.Ok(new { orgId = org.Id, apiKey = org.ApiKey, note = "Dùng Header X-Api-Key (API) hoặc cookie org_key." });
 }).RequireAuthorization(p => p.RequireRole("Admin"));
 
-// API táº¡o há»£p Ä‘á»“ng tá»« há»‡ thá»‘ng ngoĂ i â€” yĂªu cáº§u xĂ¡c thá»±c
+// API tạo hợp đồng từ hệ thống ngoài — yêu cầu xác thực
 app.MapPost("/api/contracts", async (CreateContractDto dto, IContractService svc) =>
 {
-    if (string.IsNullOrWhiteSpace(dto.Title)) return Results.BadRequest(new { error = "Cáº§n nháº­p tiĂªu Ä‘á» há»£p Ä‘á»“ng (Title)." });
+    if (string.IsNullOrWhiteSpace(dto.Title)) return Results.BadRequest(new { error = "Cần nhập tiêu đề hợp đồng (Title)." });
     var c = new Contract { Title = dto.Title, Body = dto.Body ?? "", Value = dto.Value, CreatedBy = "api" };
     var parties = (dto.Parties ?? []).Select(p => new ContractParty
     {
@@ -208,10 +206,10 @@ app.MapPost("/api/contracts", async (CreateContractDto dto, IContractService svc
     return Results.Ok(new { id, code = created!.Code, status = created.Status.ToString() });
 }).RequireAuthorization();
 
-// Import hĂ ng loáº¡t há»£p Ä‘á»“ng nguyĂªn táº¯c Ä‘áº¡i lĂ½ â€” yĂªu cáº§u xĂ¡c thá»±c
+// Import hàng loạt hợp đồng nguyên tắc đại lý — yêu cầu xác thực
 app.MapPost("/api/import/contracts", async (List<ImportContractDto> rows, AppDbContext db, IContractService svc) =>
 {
-    if (rows is null || rows.Count == 0) return Results.BadRequest(new { error = "KhĂ´ng cĂ³ dá»¯ liá»‡u nháº­p kháº©u." });
+    if (rows is null || rows.Count == 0) return Results.BadRequest(new { error = "Không có dữ liệu nhập khẩu." });
     int added = 0, skipped = 0;
     foreach (var r in rows)
     {

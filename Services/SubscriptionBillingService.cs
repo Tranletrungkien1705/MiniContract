@@ -427,6 +427,10 @@ public sealed class SubscriptionBillingService(AppDbContext db) : ISubscriptionB
             return (false, $"Lịch {s.SubscriptionCode} đang ở trạng thái '{s.Status}', cần kích hoạt (Active) trước khi phát hành kỳ cước.", null);
 
         var now = (asOfUtc ?? DateTime.UtcNow).ToUniversalTime();
+        // Bấm hai lần không được phát hành luôn hóa đơn của kỳ sau; sớm nhất là 31 ngày trước ngày bắt đầu kỳ.
+        if (s.NextRunDateUtc.Date > now.Date.AddDays(31))
+            return (false, $"Lịch {s.SubscriptionCode} chưa tới kỳ thu tiếp theo ({s.NextRunDateUtc:dd/MM/yyyy}).", null);
+
         var periodKey = ComputePeriodKey(s.NextRunDateUtc, s.BillingCycle);
         var dup = await db.SubscriptionInvoiceRuns
             .AsNoTracking()
@@ -459,7 +463,14 @@ public sealed class SubscriptionBillingService(AppDbContext db) : ISubscriptionB
         s.LastInvoicedPeriod = periodKey;
         s.IssuedCount = nextSeq;
         s.NextRunDateUtc = AdvanceNextRunDate(s.NextRunDateUtc, s.BillingCycle);
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) // chỉ mục duy nhất theo kỳ chặn khi nơi khác vừa phát hành đúng kỳ này
+        {
+            db.ChangeTracker.Clear();
+            if (await db.SubscriptionInvoiceRuns.AnyAsync(r => r.SubscriptionId == id && r.PeriodKey == periodKey, ct))
+                return (false, "Lịch này vừa được phát hành, hãy tải lại.", null);
+            throw;
+        }
 
         return (true, $"Đã phát hành Hóa đơn ĐT {run.InvoiceNo} cho kỳ {periodKey} ({s.SubscriptionCode}).", run);
     }

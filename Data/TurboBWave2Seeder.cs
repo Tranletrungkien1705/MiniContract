@@ -210,7 +210,7 @@ public static class TurboBWave2Seeder
         // 6. Sys_UserInGroup
         if (!await db.SysUserInGroups.AnyAsync())
         {
-            var users = await db.SysUsers.OrderBy(u => u.Id).Take(3).ToListAsync();
+            var users = await db.SysUsers.Where(u => u.UserCode == "admin@vinacore.vn" || u.UserCode == "phapche@vinacore.vn" || u.UserCode == "kinhdoanh@vinacore.vn").OrderBy(u => u.Id).ToListAsync();
             if (users.Count > 0)
             {
                 db.SysUserInGroups.Add(new SysUserInGroup { GroupCode = "GRP_ADMIN", UserCode = users[0].UserCode, MST = "0106026495", LogLUDTimeUTC = now, LogLUBy = "seed" });

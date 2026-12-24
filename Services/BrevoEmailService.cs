@@ -303,7 +303,16 @@ public sealed class BrevoEmailService(
         }
 
         var cleanBase = string.IsNullOrWhiteSpace(publicBaseUrl) ? "" : publicBaseUrl.TrimEnd('/');
-        var token = string.IsNullOrWhiteSpace(party.UserToken) ? contract.Code : party.UserToken;
+        if (string.IsNullOrWhiteSpace(party.UserToken))
+        {
+            return new EmailDeliveryResult(
+                Success: false,
+                Provider: "VALIDATION",
+                MessageId: null,
+                StatusCode: 400,
+                Message: $"Bên ký '{party.Name}' chưa có mã ký. Hãy gửi ký hợp đồng trước rồi gửi email.");
+        }
+        var token = party.UserToken;
         var signLink = string.IsNullOrWhiteSpace(cleanBase)
             ? $"/ESign/CustomerSign?token={Uri.EscapeDataString(token)}"
             : $"{cleanBase}/ESign/CustomerSign?token={Uri.EscapeDataString(token)}";

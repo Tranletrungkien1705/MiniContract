@@ -256,7 +256,6 @@ public class CustomerSigningVm
     public string UserEmailSign { get; set; } = "";
     public string UserPhoneSign { get; set; } = "";
     public string PartyCode { get; set; } = "";
-    public string UserToken { get; set; } = "";
     public bool CheckOTP { get; set; }
     public List<ContractElement> ContractElementList { get; set; } = [];
     public List<ContractParty> Parties { get; set; } = [];
@@ -346,10 +345,12 @@ public interface ITurboBWave3Service
     Task<(bool ok, string msg, Customer? customer)> BindZaloUserToCustomerAsync(string customerCode, string zaloUserId, string actor = "web");
 
     // 11-12: ESign CustomerSign & ShowModalPopupPartySign_QRCode
-    Task<CustomerSigningVm> GetCustomerSigningModelAsync(string? tokenOrContractCode);
+    Task<CustomerSigningVm> GetCustomerSigningModelAsync(string? token);
+    /// <summary>Id hợp đồng khách được đọc bằng mã ký (null nếu sai mã, còn nháp hoặc đã hủy); chuyển ngữ cảnh sang đơn vị của hợp đồng.</summary>
+    Task<int?> OpenContractForSignerAsync(string? token);
     Task<PartyOtpModalVm> GetPartyOtpModalAsync(string? contractCode);
     Task<(bool ok, string msg, ContractVerifyOtp? data)> GeneratePartyOtpAsync(GeneratePartyOtpInput input);
-    Task<(bool ok, string msg, ContractVerifyOtp? data)> VerifyPartyOtpAsync(string contractCode, string? userCodeSign, string otpCode, string actor = "web");
+    Task<(bool ok, string msg, ContractVerifyOtp? data)> VerifyPartyOtpAsync(string contractCode, string? userCodeSign, string otpCode, string actor = "web", Guid? orgId = null);
     Task<(bool ok, string msg, CustomerSigningVm data)> SubmitCustomerSignAsync(CustomerSignSubmitInput input);
 }
 
@@ -1194,53 +1195,24 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     }
 
     // ── 11-12: ESign CustomerSign & ShowModalPopupPartySign_QRCode ──────
-    public async Task<CustomerSigningVm> GetCustomerSigningModelAsync(string? tokenOrContractCode)
+    public async Task<CustomerSigningVm> GetCustomerSigningModelAsync(string? token)
     {
-        ContractParty? party = null;
-        Contract? contract = null;
-        var key = (tokenOrContractCode ?? "").Trim();
-
-        if (!string.IsNullOrWhiteSpace(key))
-        {
-            party = await db.Parties.IgnoreQueryFilters().AsNoTracking()
-                .FirstOrDefaultAsync(p => p.UserToken != null && p.UserToken == key);
-            if (party != null)
-            {
-                contract = await db.Contracts.IgnoreQueryFilters()
-                    .Include(c => c.Parties)
-                    .Include(c => c.Elements)
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.Id == party.ContractId);
-            }
-            else
-            {
-                contract = await db.Contracts
-                    .Include(c => c.Parties)
-                    .Include(c => c.Elements)
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.Code == key);
-                party = contract?.Parties.FirstOrDefault(p => p.Role == PartyRole.PartyB) ?? contract?.Parties.FirstOrDefault();
-            }
-        }
-        else
-        {
-            contract = await db.Contracts
-                .Include(c => c.Parties)
-                .Include(c => c.Elements)
-                .AsNoTracking()
-                .OrderBy(c => c.Status == ContractStatus.Sent || c.Status == ContractStatus.PartiallySigned ? 0 : 1)
-                .ThenBy(c => c.Id)
-                .FirstOrDefaultAsync();
-            party = contract?.Parties.FirstOrDefault(p => !p.SignedAt.HasValue && p.Role == PartyRole.PartyB)
-                    ?? contract?.Parties.FirstOrDefault();
-        }
+        // Chỉ mã ký của đúng khách mới mở được hồ sơ; không tìm theo mã hợp đồng vì trang này không cần đăng nhập.
+        var key = (token ?? "").Trim();
+        var party = key.Length == 0 ? null : await db.Parties.IgnoreQueryFilters().AsNoTracking()
+            .FirstOrDefaultAsync(p => p.UserToken == key);
+        var contract = party == null ? null : await db.Contracts.IgnoreQueryFilters()
+            .Include(c => c.Parties)
+            .Include(c => c.Elements)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == party.ContractId);
 
         if (contract == null || party == null)
         {
             return new CustomerSigningVm
             {
                 Status = Wave3SigningStatus.Canceled,
-                ErrorMessage = string.IsNullOrWhiteSpace(key) ? "Chưa có hợp đồng để ký." : "Mã truy cập người ký không hợp lệ."
+                ErrorMessage = key.Length == 0 ? "Thiếu mã ký trong liên kết." : "Mã truy cập người ký không hợp lệ."
             };
         }
 
@@ -1270,7 +1242,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         }
 
         var latestOtp = await db.ContractVerifyOtps.AsNoTracking()
-            .Where(o => o.ContractCode == contract.Code && o.FlagActive)
+            .IgnoreQueryFilters().Where(o => o.OrgId == contract.OrgId && o.ContractCode == contract.Code && o.FlagActive)
             .OrderByDescending(o => o.CreatedDate)
             .FirstOrDefaultAsync();
 
@@ -1290,12 +1262,22 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             UserEmailSign = party.Email ?? "",
             UserPhoneSign = party.CustomerMobilePhone ?? "",
             PartyCode = partyCode,
-            UserToken = party.UserToken ?? $"TK-{party.Id}",
             CheckOTP = checkOtp,
             ContractElementList = elements,
             Parties = contract.Parties.OrderBy(p => p.Id).ToList(),
             LatestOtp = latestOtp
         };
+    }
+
+    public async Task<int?> OpenContractForSignerAsync(string? token)
+    {
+        var key = (token ?? "").Trim();
+        if (key.Length == 0) return null;
+        var id = await db.Parties.IgnoreQueryFilters().Where(p => p.UserToken == key).Select(p => (int?)p.ContractId).FirstOrDefaultAsync();
+        var contract = await db.Contracts.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
+        if (contract is null || contract.Status is ContractStatus.Draft or ContractStatus.Cancelled) return null;
+        db.ActAs(contract.OrgId);
+        return contract.Id;
     }
 
     public async Task<PartyOtpModalVm> GetPartyOtpModalAsync(string? contractCode)
@@ -1395,7 +1377,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
     }
 
     public async Task<(bool ok, string msg, ContractVerifyOtp? data)> VerifyPartyOtpAsync(
-        string contractCode, string? userCodeSign, string otpCode, string actor = "web")
+        string contractCode, string? userCodeSign, string otpCode, string actor = "web", Guid? orgId = null)
     {
         var cc = (contractCode ?? "").Trim();
         var code = (otpCode ?? "").Trim().ToUpperInvariant();
@@ -1405,7 +1387,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             return (false, "ErrVinaContract.Contract_Contract_PartySignX_OtpCodeNull: Mã OTP không được để trống.", null);
 
         var now = DateTime.UtcNow;
-        var q = db.ContractVerifyOtps.IgnoreQueryFilters().Where(o => o.ContractCode == cc && o.FlagActive);
+        var q = db.ContractVerifyOtps.IgnoreQueryFilters().Where(o => o.ContractCode == cc && o.FlagActive && (orgId == null || o.OrgId == orgId));
         if (!string.IsNullOrWhiteSpace(userCodeSign))
         {
             var u = userCodeSign.Trim();
@@ -1453,11 +1435,11 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         var token = (input.UserToken ?? "").Trim();
         var code = (input.ContractCode ?? "").Trim();
         if (string.IsNullOrWhiteSpace(token))
-            return (false, "Mã truy cập không hợp lệ.", await GetCustomerSigningModelAsync(code));
+            return (false, "Mã truy cập không hợp lệ.", await GetCustomerSigningModelAsync(token));
 
         var party = await db.Parties.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.UserToken != null && p.UserToken == token);
         if (party == null)
-            return (false, "Mã truy cập người ký không hợp lệ.", await GetCustomerSigningModelAsync(code));
+            return (false, "Mã truy cập người ký không hợp lệ.", await GetCustomerSigningModelAsync(token));
 
         var contract = await db.Contracts.IgnoreQueryFilters()
             .Include(c => c.Parties)
@@ -1465,6 +1447,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
             .FirstOrDefaultAsync(c => c.Id == party.ContractId);
         if (contract == null || (!string.IsNullOrWhiteSpace(code) && !string.Equals(contract.Code, code, StringComparison.OrdinalIgnoreCase)))
             return (false, "Không tìm thấy hợp đồng phù hợp với mã truy cập.", await GetCustomerSigningModelAsync(token));
+        db.ActAs(contract.OrgId);
 
         if (contract.Status == ContractStatus.Draft)
             return (false, "Hợp đồng đang ở trạng thái Nháp (chưa duyệt/chưa gửi ký), không thể ký.", await GetCustomerSigningModelAsync(token));
@@ -1517,7 +1500,7 @@ public class TurboBWave3Service(AppDbContext db, ISignatureService? signatureSer
         var actor = string.IsNullOrWhiteSpace(input.Actor) ? (party.Email ?? party.Name) : input.Actor.Trim();
         if (needOtp || !string.IsNullOrWhiteSpace(input.OtpCode))
         {
-            var (otpOk, otpMsg, _) = await VerifyPartyOtpAsync(contract.Code, party.Email ?? party.Name, input.OtpCode ?? "", actor);
+            var (otpOk, otpMsg, _) = await VerifyPartyOtpAsync(contract.Code, party.Email ?? party.Name, input.OtpCode ?? "", actor, contract.OrgId); // hai tổ chức có thể trùng mã hợp đồng
             if (!otpOk)
                 return (false, otpMsg, await GetCustomerSigningModelAsync(token));
         }

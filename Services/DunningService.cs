@@ -109,7 +109,8 @@ public record RunDunningPreviewRequest(
     long? ScheduleId = null,
     DateTime? AsOfUtc = null,
     bool Commit = false,
-    bool IncludeAllOverdue = true);
+    bool IncludeAllOverdue = true,
+    bool SkipAlreadySent = false);
 
 public record PauseDunningRequest(
     bool IsPaused = true,
@@ -504,10 +505,19 @@ public sealed class DunningService(AppDbContext db, ILogger<DunningService> logg
         int pausedSkipped = 0;
         int actionableCount = 0;
 
+        // Lượt chạy tự động lặp lại 15 phút một lần: mỗi khoản nợ chỉ nhắc một lần cho mỗi mốc ngày.
+        var oldest = now.AddDays(-1 - targets.Select(t => t.DaysOverdue).DefaultIfEmpty().Max());
+        var sent = req.SkipAlreadySent
+            ? await db.DunningExecutionLogs.AsNoTracking().Where(l => l.Status == "Sent" && l.ExecutedAtUtc >= oldest).Select(l => new { l.TargetType, l.TargetId, l.CadenceDay, l.ExecutedAtUtc }).ToListAsync(ct)
+            : [];
+
         foreach (var t in targets)
         {
             var matchedCadence = cadenceDays.LastOrDefault(d => t.DaysOverdue >= d);
             if (matchedCadence <= 0 && !req.IncludeAllOverdue)
+                continue;
+
+            if (sent.Any(l => l.TargetType == t.TargetType && l.TargetId == t.TargetId && l.CadenceDay == matchedCadence && l.ExecutedAtUtc >= now.AddDays(-1 - t.DaysOverdue)))
                 continue;
 
             var calc = LateFeeCalculator.Calculate(

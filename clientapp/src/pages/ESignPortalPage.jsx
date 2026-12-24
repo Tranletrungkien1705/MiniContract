@@ -25,6 +25,17 @@ export default function ESignPortalPage() {
 
   const flash = (ok, text) => { setMsg({ ok, text }); if (ok) setTimeout(() => setMsg(null), 4000) }
 
+  // Nhân viên chọn theo mã hợp đồng: lấy mã ký của bên chưa ký từ hồ sơ hợp đồng (cần đăng nhập).
+  const signTokenOf = async (text) => {
+    const found = (await api.contracts({ q: text, page: 0, pageSize: 20 })).items?.find(c => c.code === text)
+    if (!found) return text
+    const parties = (await api.contract(found.id)).parties || []
+    const partner = parties.filter(p => !p.flagOrgCreate)
+    const pick = partner.find(p => !p.signedAt) || partner[0] || parties[0]
+    if (!pick?.userToken) throw new Error('Hợp đồng này chưa có bên ký.')
+    return pick.userToken
+  }
+
   const loadPortal = async (tok = token, explicit = false) => {
     const cleanTok = String(tok || '').trim()
     if (!cleanTok) {
@@ -33,8 +44,9 @@ export default function ESignPortalPage() {
       return
     }
     try {
-      const r = await api.customerSign(cleanTok)
-      setSignVm(r)
+      const signToken = await signTokenOf(cleanTok)
+      const r = await api.customerSign(signToken)
+      setSignVm({ ...r, userToken: signToken })
       if (r?.contractCode) {
         setGenForm(p => ({ ...p, contractCode: p.contractCode || r.contractCode }))
       }

@@ -15,7 +15,7 @@ export function isSafeInternalRoute(url) {
 export function CustomerSignPublicPage() {
   const [sp] = useSearchParams()
   const nav = useNavigate()
-  const initialTok = sp.get('token') || sp.get('contractCode') || ''
+  const initialTok = sp.get('token') || ''
   const [token, setToken] = useState(initialTok)
   const [vm, setVm] = useState(null)
   const [signType, setSignType] = useState('REMOTE')
@@ -37,12 +37,12 @@ export function CustomerSignPublicPage() {
     const cleanTok = String(tok || '').trim()
     if (!cleanTok) {
       setVm(null)
-      if (explicit) setMsg({ ok: false, text: 'Vui lòng nhập mã phiên ký (Token) hoặc Mã hợp đồng để tải hồ sơ.' })
+      if (explicit) setMsg({ ok: false, text: 'Vui lòng nhập mã ký trong liên kết mời ký.' })
       return
     }
     try {
       const r = await api.customerSign(cleanTok)
-      setVm(r)
+      setVm({ ...r, signToken: cleanTok })
       if (r?.userNameSign) setTypedName(prev => prev || r.userNameSign)
     } catch (e) { setMsg({ ok: false, text: e.message }) }
   }
@@ -124,7 +124,7 @@ export function CustomerSignPublicPage() {
     setBusy(true)
     try {
       const r = await api.submitCustomerSign({
-        userToken: vm.userToken,
+        userToken: vm.signToken,
         contractCode: vm.contractCode,
         otpCode,
         signType: signMode === 'CKS' ? signType : (signMode === 'DRAW' ? 'ELECTRONIC_DRAW' : 'ELECTRONIC_TYPE'),
@@ -146,7 +146,7 @@ export function CustomerSignPublicPage() {
         <div className="card">
           <div className="card-header">
             <div>
-              <h1 className="card-title">Cổng Ký Hợp đồng Điện tử Khách hàng (MiniContract SPA)</h1>
+              <h1 className="card-title">Cổng Ký Hợp đồng Điện tử Khách hàng</h1>
               <div className="muted">Kiểm tra điều khoản, xác thực OTP / Chứng thư số từ xa và hoàn tất ký xác nhận.</div>
             </div>
             <NavLink to="/contracts" className="btn ghost sm">← Về Trang Quản trị</NavLink>
@@ -156,8 +156,8 @@ export function CustomerSignPublicPage() {
 
           <div className="filter-bar">
             <div className="f-item" style={{ flex: 1 }}>
-              <label>Mã phiên ký (Token) hoặc Mã Hợp đồng</label>
-              <input value={token} onChange={e => setToken(e.target.value)} placeholder="Nhập mã phiên ký (Token) hoặc Mã hợp đồng..." />
+              <label>Mã ký</label>
+              <input value={token} onChange={e => setToken(e.target.value)} placeholder="Dán mã ký trong email mời ký..." />
             </div>
             <button type="button" className="btn sm" onClick={() => load(token, true)}>Tải hồ sơ ký</button>
           </div>
@@ -166,7 +166,7 @@ export function CustomerSignPublicPage() {
             <div className="card" style={{ background: '#f8fafc', marginTop: 8 }}>
               <div style={{ fontWeight: 700, marginBottom: 4 }}>Hướng dẫn truy cập Cổng Ký Khách hàng</div>
               <div className="muted">
-                Vui lòng truy cập từ liên kết mời ký được gửi qua Email/Zalo (chứa tham số <code>?token=...</code>), hoặc nhập Mã phiên ký / Mã hợp đồng ở trên và bấm <strong>Tải hồ sơ ký</strong>.
+                Vui lòng truy cập từ liên kết mời ký được gửi qua Email/Zalo hoặc dán mã ký trong email mời ký vào ô ở trên và bấm <strong>Tải hồ sơ ký</strong>.
               </div>
             </div>
           )}
@@ -180,6 +180,9 @@ export function CustomerSignPublicPage() {
                 <div className="dl-item"><span className="k">Người ký / Đối tác</span><span className="v">{vm.userNameSign} ({vm.partyCode})</span></div>
                 <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={vm.status} /></span></div>
               </div>
+              <a className="btn sm" style={{ marginTop: 12 }} target="_blank" rel="noreferrer" href={`/api/v1/esign/customer-sign/pdf?token=${encodeURIComponent(vm.signToken)}`}>
+                Đọc nội dung hợp đồng (PDF)
+              </a>
 
               {vm.status !== 'Signed' && vm.status !== 'Finished' && vm.status !== 'Canceled' ? (
                 <form onSubmit={submitSign} className="card" style={{ background: '#f8fafc', marginTop: 12 }}>

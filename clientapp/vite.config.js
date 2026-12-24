@@ -24,6 +24,7 @@ export default defineConfig({
             ) {
               return 'vendor-react';
             }
+            if (p.includes('/node_modules/three/')) return 'vendor-three'; // chỉ cảnh 3D tải sau mới cần
             if (p.includes('/node_modules/lucide-react/')) return 'vendor-icons';
             if (
               p.includes('/node_modules/xlsx/') ||

@@ -650,8 +650,9 @@ public sealed class ContractExportService(AppDbContext db, IContractService cont
         return (cols, rows);
     }
 
-    private static object? LookupCI(Dictionary<string, object?> row, string key)
+    private static object? LookupCI(Dictionary<string, object?>? row, string? key)
     {
+        if (row is null || key is null) return null;
         if (row.TryGetValue(key, out var exact)) return exact;
         foreach (var kv in row)
             if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase))

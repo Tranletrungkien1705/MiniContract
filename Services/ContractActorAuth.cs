@@ -26,13 +26,21 @@ public static class ContractActorAuth
     private const int HashBytes = 32;
     private const string Pbkdf2Prefix = "PBKDF2$";
 
-    private static readonly Lazy<byte[]> SecretKey = new(() =>
-    {
-        var raw = Environment.GetEnvironmentVariable("VINACORE_ACTOR_SECRET")
-            ?? Environment.GetEnvironmentVariable("CONNECTION_STRING")
-            ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+    private static readonly Lazy<byte[]> SecretKey = new(LoadSecretKey);
 
-        if (!string.IsNullOrWhiteSpace(raw))
+    private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { } v && !string.IsNullOrWhiteSpace(v) ? v : null;
+
+    // Chuỗi kết nối không có mật khẩu (SQLite) thì ai cũng đoán được, không dùng làm khóa.
+    private static string? WithPassword(string? conn) =>
+        conn is not null && System.Text.RegularExpressions.Regex.IsMatch(conn, @"(password|pwd)\s*=\s*[^;\s]|://[^:/@]+:[^@]+@", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? conn : null;
+
+    public static byte[] LoadSecretKey()
+    {
+        var raw = Env("VINACORE_ACTOR_SECRET")
+            ?? WithPassword(Env("CONNECTION_STRING"))
+            ?? WithPassword(Env("DATABASE_URL"));
+
+        if (raw is not null)
             return SHA256.HashData(Encoding.UTF8.GetBytes($"MiniContract|{raw}"));
 
         // Không hardcode khóa ký phiên: nạp hoặc sinh ngẫu nhiên 256-bit lưu vào file khóa cục bộ.
@@ -53,14 +61,15 @@ public static class ContractActorAuth
         {
             return RandomNumberGenerator.GetBytes(32);
         }
-    });
+    }
 
     public sealed record SignedSessionPayload(
         string UserId,
         string? Email,
         string? FullName,
         string[] Roles,
-        long ExpiresAtUnix);
+        long ExpiresAtUnix,
+        Guid OrgId);
 
     public static string HashPassword(string raw)
     {
@@ -196,14 +205,15 @@ public static class ContractActorAuth
         return roles.ToArray();
     }
 
-    public static void IssueCookie(HttpResponse response, string userId, string? email, string? fullName, IEnumerable<string> roles, bool rememberMe = true)
+    public static void IssueCookie(HttpResponse response, string userId, string? email, string? fullName, IEnumerable<string> roles, Guid orgId, bool rememberMe = true)
     {
         var payload = new SignedSessionPayload(
             UserId: userId,
             Email: email,
             FullName: fullName,
             Roles: roles.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
-            ExpiresAtUnix: DateTimeOffset.UtcNow.Add(rememberMe ? TimeSpan.FromDays(14) : TimeSpan.FromHours(8)).ToUnixTimeSeconds());
+            ExpiresAtUnix: DateTimeOffset.UtcNow.Add(rememberMe ? TimeSpan.FromDays(14) : TimeSpan.FromHours(8)).ToUnixTimeSeconds(),
+            OrgId: orgId);
 
         var jsonBytes = JsonSerializer.SerializeToUtf8Bytes(payload);
         var b64 = Base64UrlEncode(jsonBytes);
@@ -267,7 +277,7 @@ public static class ContractActorAuth
         {
             var json = Base64UrlDecode(parts[0]);
             var parsed = JsonSerializer.Deserialize<SignedSessionPayload>(json);
-            if (parsed is null || string.IsNullOrWhiteSpace(parsed.UserId)) return false;
+            if (parsed is null || string.IsNullOrWhiteSpace(parsed.UserId) || parsed.OrgId == Guid.Empty) return false; // phiên cũ chưa ghi tổ chức: đăng nhập lại
             if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > parsed.ExpiresAtUnix) return false;
             payload = parsed;
             return true;
@@ -315,7 +325,8 @@ public sealed class ContractActorAuthenticationHandler(
             new("sub", parsed.UserId),
             new(ClaimTypes.NameIdentifier, parsed.UserId),
             new("name", parsed.FullName ?? parsed.UserId),
-            new(ClaimTypes.Name, parsed.FullName ?? parsed.UserId)
+            new(ClaimTypes.Name, parsed.FullName ?? parsed.UserId),
+            new(TenantResolver.OrgClaim, parsed.OrgId.ToString())
         };
         if (!string.IsNullOrWhiteSpace(parsed.Email))
         {

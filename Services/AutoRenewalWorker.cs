@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using MiniContract.Data;
 
 namespace MiniContract.Services;
@@ -15,7 +16,7 @@ public sealed class AutoRenewalWorker(
         if (env.IsEnvironment("Testing"))
             return;
 
-        await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken);
+        await Task.Delay(TimeSpan.FromMinutes(3), stoppingToken); // chờ tạo bảng và nạp dữ liệu xong
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -42,6 +43,8 @@ public sealed class AutoRenewalWorker(
         CancellationToken ct = default)
     {
         using var scope = services.CreateScope();
+        // Hai tiến trình cùng chạy lúc deploy: tiến trình sau đợi rồi mới xét, để không làm trùng.
+        await using var one = await VinaCore.Core.Data.VinaSafeMigrator.LockStartupAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString()!, "minicontract-renewal", ct);
         var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
         tenant.OrgId = TenantContext.DefaultOrgId;
         var billingSvc = scope.ServiceProvider.GetRequiredService<ISubscriptionBillingService>();

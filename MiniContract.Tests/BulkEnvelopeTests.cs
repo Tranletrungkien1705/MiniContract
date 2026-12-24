@@ -52,6 +52,7 @@ public class BulkEnvelopeTests
             opts.DefaultChallengeScheme = "TestScheme";
         }).AddScheme<AuthenticationSchemeOptions, TestHeaderAuthHandler>("TestScheme", _ => { });
         builder.Services.AddAuthorization();
+        builder.Services.AddScoped<MiniContract.Data.ITenantContext>(_ => new MiniContract.Data.TenantContext { OrgId = MiniContract.Data.TenantContext.DefaultOrgId }); // API lọc theo tổ chức
 
         var app = builder.Build();
         app.UseAuthentication();

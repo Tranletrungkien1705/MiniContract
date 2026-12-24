@@ -133,10 +133,10 @@ public static class BulkEnvelopeEndpoints
         var group = app.MapGroup("/api/v1/bulk-envelope").RequireAuthorization();
         var envBulkGroup = app.MapGroup("/api/v1/envelopes/bulk-send").RequireAuthorization();
 
-        group.MapGet("/summary", async (CancellationToken ct) =>
+        group.MapGet("/summary", async (ITenantContext tenant, CancellationToken ct) =>
         {
             await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-            var batches = await LoadBatchesAsync(conn, ct);
+            var batches = await LoadBatchesAsync(conn, tenant.OrgId, ct);
             var allRec = batches.SelectMany(b => b.Recipients).ToList();
 
             var totalBatches = batches.Count;
@@ -165,10 +165,10 @@ public static class BulkEnvelopeEndpoints
             });
         });
 
-        group.MapGet("/batches", async (string? q, string? status, string? category, CancellationToken ct) =>
+        group.MapGet("/batches", async (string? q, string? status, string? category, ITenantContext tenant, CancellationToken ct) =>
         {
             await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-            var batches = await LoadBatchesAsync(conn, ct);
+            var batches = await LoadBatchesAsync(conn, tenant.OrgId, ct);
 
             IEnumerable<BulkBatchRow> filtered = batches;
             if (!string.IsNullOrWhiteSpace(q))
@@ -208,28 +208,28 @@ public static class BulkEnvelopeEndpoints
             });
         });
 
-        group.MapPost("/batches/import-csv", async (ImportCsvBatchRequest dto, ClaimsPrincipal user, CancellationToken ct) =>
+        group.MapPost("/batches/import-csv", async (ImportCsvBatchRequest dto, ClaimsPrincipal user, ITenantContext tenant, CancellationToken ct) =>
         {
             var actor = !string.IsNullOrWhiteSpace(dto.CreatedBy)
                 ? dto.CreatedBy.Trim()
                 : (user.Identity?.Name ?? user.FindFirst("name")?.Value ?? user.FindFirst("email")?.Value ?? "Nhân sự / Pháp chế");
-            var (ok, payload) = await ImportCsvBatchCoreAsync(connectionString, dto, actor, false, ct);
+            var (ok, payload) = await ImportCsvBatchCoreAsync(connectionString, tenant.OrgId, dto, actor, false, ct);
             return ok ? Results.Ok(payload) : Results.BadRequest(payload);
         });
 
-        envBulkGroup.MapPost("/import-csv", async (ImportCsvBatchRequest dto, ClaimsPrincipal user, CancellationToken ct) =>
+        envBulkGroup.MapPost("/import-csv", async (ImportCsvBatchRequest dto, ClaimsPrincipal user, ITenantContext tenant, CancellationToken ct) =>
         {
             var actor = !string.IsNullOrWhiteSpace(dto.CreatedBy)
                 ? dto.CreatedBy.Trim()
                 : (user.Identity?.Name ?? user.FindFirst("name")?.Value ?? user.FindFirst("email")?.Value ?? "Nhân sự / Pháp chế");
-            var (ok, payload) = await ImportCsvBatchCoreAsync(connectionString, dto, actor, false, ct);
+            var (ok, payload) = await ImportCsvBatchCoreAsync(connectionString, tenant.OrgId, dto, actor, false, ct);
             return ok ? Results.Ok(payload) : Results.BadRequest(payload);
         });
 
-        group.MapPost("/batches/{id:long}/dispatch", async (long id, DispatchBatchRequest? dto, ClaimsPrincipal user, CancellationToken ct) =>
+        group.MapPost("/batches/{id:long}/dispatch", async (long id, DispatchBatchRequest? dto, ClaimsPrincipal user, ITenantContext tenant, CancellationToken ct) =>
         {
             await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-            var batch = await LoadBatchByIdAsync(conn, id, ct);
+            var batch = await LoadBatchByIdAsync(conn, id, tenant.OrgId, ct);
             if (batch is null)
                 return Results.NotFound(new { id, error = "Không tìm thấy lô ký hàng loạt." });
 
@@ -311,7 +311,7 @@ public static class BulkEnvelopeEndpoints
             });
         });
 
-        group.MapPost("/batches/recipients/batch-remind", async (BatchRemindRequest dto, ClaimsPrincipal user, CancellationToken ct) =>
+        group.MapPost("/batches/recipients/batch-remind", async (BatchRemindRequest dto, ClaimsPrincipal user, ITenantContext tenant, CancellationToken ct) =>
         {
             if (dto.RecipientIds is null || dto.RecipientIds.Count == 0)
                 return Results.BadRequest(new { error = "Vui lòng chọn ít nhất 1 người nhận để nhắc ký." });
@@ -324,7 +324,7 @@ public static class BulkEnvelopeEndpoints
             var nowIso = DateTime.UtcNow.ToString("O");
 
             await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-            var batches = await LoadBatchesAsync(conn, ct);
+            var batches = await LoadBatchesAsync(conn, tenant.OrgId, ct);
             var recMap = new Dictionary<long, (BulkBatchRow Batch, BulkRecipientRow Recipient)>();
             foreach (var b in batches)
             {
@@ -442,10 +442,10 @@ public static class BulkEnvelopeEndpoints
             });
         });
 
-        group.MapGet("/jobs", async (CancellationToken ct) =>
+        group.MapGet("/jobs", async (ITenantContext tenant, CancellationToken ct) =>
         {
             await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-            var jobs = await LoadJobsAsync(conn, ct);
+            var jobs = await LoadJobsAsync(conn, tenant.OrgId, ct);
             return Results.Ok(new
             {
                 total = jobs.Count,
@@ -454,10 +454,10 @@ public static class BulkEnvelopeEndpoints
             });
         });
 
-        envBulkGroup.MapGet("/jobs", async (CancellationToken ct) =>
+        envBulkGroup.MapGet("/jobs", async (ITenantContext tenant, CancellationToken ct) =>
         {
             await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-            var jobs = await LoadJobsAsync(conn, ct);
+            var jobs = await LoadJobsAsync(conn, tenant.OrgId, ct);
             return Results.Ok(new
             {
                 total = jobs.Count,
@@ -466,10 +466,10 @@ public static class BulkEnvelopeEndpoints
             });
         });
 
-        group.MapPut("/jobs/{id:long}/schedule", async (long id, UpdateJobScheduleRequest req, CancellationToken ct) =>
+        group.MapPut("/jobs/{id:long}/schedule", async (long id, UpdateJobScheduleRequest req, ITenantContext tenant, CancellationToken ct) =>
         {
             await using var conn = await OpenAndEnsureAsync(connectionString, ct);
-            var jobs = await LoadJobsAsync(conn, ct);
+            var jobs = await LoadJobsAsync(conn, tenant.OrgId, ct);
             var job = jobs.FirstOrDefault(j => j.Id == id);
             if (job is null) return Results.NotFound(new { error = "Không tìm thấy BulkEnvelopeJob." });
 
@@ -486,7 +486,7 @@ public static class BulkEnvelopeEndpoints
             return Results.Ok(new { ok = true, job });
         });
 
-        group.MapPost("/jobs/run-worker-cycle", async (RunWorkerCycleRequest? req, IServiceProvider sp, CancellationToken ct) =>
+        group.MapPost("/jobs/run-worker-cycle", async (RunWorkerCycleRequest? req, IServiceProvider sp, ITenantContext tenant, CancellationToken ct) =>
         {
             DateTime? simNow = null;
             if (!string.IsNullOrWhiteSpace(req?.SimulatedUtcNow)
@@ -494,13 +494,14 @@ public static class BulkEnvelopeEndpoints
             {
                 simNow = dt;
             }
-            var result = await MiniContract.Services.EnvelopeExpiryAndReminderWorker.ExecuteSweepAsync(connectionString, sp, simNow, ct);
+            var result = await MiniContract.Services.EnvelopeExpiryAndReminderWorker.ExecuteSweepAsync(connectionString, sp, simNow, ct, tenant.OrgId);
             return Results.Ok(result);
         });
     }
 
     internal static async Task<(bool Ok, object Payload)> ImportCsvBatchCoreAsync(
         string connectionString,
+        Guid orgId,
         ImportCsvBatchRequest dto,
         string actor,
         bool dispatchImmediately = false,
@@ -593,7 +594,7 @@ public static class BulkEnvelopeEndpoints
         batch.AuditEntries.Insert(0, importAudit);
         batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
 
-        var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
+        var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, orgId, ct);
         var reminderHours = dto.ReminderIntervalHours is 24 or 72 ? dto.ReminderIntervalHours.Value : 24;
         var expiresAtIso = ResolveExpiresAtIso(dto.ExpiresAt, dto.ExpiresInDays ?? 7);
         var job = new BulkEnvelopeJobDto
@@ -616,7 +617,7 @@ public static class BulkEnvelopeEndpoints
         };
         await InsertJobAsync(conn, isPg, job, ct);
 
-        var saved = await LoadBatchByIdAsync(conn, batchId, ct);
+        var saved = await LoadBatchByIdAsync(conn, batchId, orgId, ct);
         return (true, new
         {
             ok = true,
@@ -902,6 +903,21 @@ CREATE TABLE IF NOT EXISTS CtrBulkEnvelopeJobs (
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
+        // DB cũ chưa có cột tổ chức: các lô đang có thuộc tổ chức có sẵn.
+        await using (var cmd = conn.CreateCommand())
+        {
+            var orgCol = $"OrgId TEXT NOT NULL DEFAULT '{TenantContext.DefaultOrgId}'";
+            cmd.CommandText = isPg
+                ? $"ALTER TABLE CtrBulkBatches ADD COLUMN IF NOT EXISTS {orgCol};"
+                : "SELECT COUNT(1) FROM pragma_table_info('CtrBulkBatches') WHERE name = 'OrgId';";
+            if (isPg) await cmd.ExecuteNonQueryAsync(ct);
+            else if (Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) == 0)
+            {
+                cmd.CommandText = $"ALTER TABLE CtrBulkBatches ADD COLUMN {orgCol};";
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+        }
+
         long existingCount;
         await using (var countCmd = conn.CreateCommand())
         {
@@ -1024,7 +1040,7 @@ CREATE TABLE IF NOT EXISTS CtrBulkEnvelopeJobs (
             ];
             batch.AuditJson = JsonSerializer.Serialize(batch.AuditEntries, JsonOpts);
 
-            var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, ct);
+            var batchId = await InsertBatchWithRecipientsAsync(conn, isPg, batch, TenantContext.DefaultOrgId, ct);
             var reminderHours = i % 2 == 0 ? 24 : 72;
             var job = BuildJobFromBatch(batchId, batch, reminderHours, now.AddDays(7 + i).ToString("O"));
             await InsertJobAsync(conn, isPg, job, ct);
@@ -1076,8 +1092,8 @@ CREATE TABLE IF NOT EXISTS CtrBulkEnvelopeJobs (
 
     private static async Task BackfillMissingJobsAsync(DbConnection conn, bool isPg, CancellationToken ct)
     {
-        var batches = await LoadBatchesAsync(conn, ct);
-        var jobs = await LoadJobsAsync(conn, ct);
+        var batches = await LoadBatchesAsync(conn, null, ct);
+        var jobs = await LoadJobsAsync(conn, null, ct);
         var existingBatchIds = jobs.Select(j => j.BatchId).ToHashSet();
         var now = DateTime.UtcNow;
         for (var i = 0; i < batches.Count; i++)
@@ -1117,12 +1133,13 @@ VALUES (@bid, @code, @tpl, @tot, @sent, @signed, @fail, @rih, @exp, @next, @last
         j.Id = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct));
     }
 
-    internal static async Task<List<BulkEnvelopeJobDto>> LoadJobsAsync(DbConnection conn, CancellationToken ct)
+    internal static async Task<List<BulkEnvelopeJobDto>> LoadJobsAsync(DbConnection conn, Guid? orgId, CancellationToken ct)
     {
         var list = new List<BulkEnvelopeJobDto>();
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = @"SELECT Id, BatchId, BatchCode, TemplateId, TotalRows, SentCount, SignedCount, FailedCount, ReminderIntervalHours, ExpiresAt, NextReminderAtUtc, LastRunAtUtc, AutoExpireEnabled, Status, CreatedAtUtc, UpdatedAtUtc
-FROM CtrBulkEnvelopeJobs ORDER BY Id DESC;";
+FROM CtrBulkEnvelopeJobs" + (orgId is null ? "" : " WHERE BatchId IN (SELECT Id FROM CtrBulkBatches WHERE OrgId = @org)") + " ORDER BY Id DESC;";
+        if (orgId is not null) AddParam(cmd, "@org", orgId.Value.ToString());
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
@@ -1174,7 +1191,7 @@ WHERE Id = @id;";
 
     private static async Task SyncJobFromBatchAsync(DbConnection conn, BulkBatchRow batch, int? reminderHoursOverride, string? expiresAtOverride, CancellationToken ct)
     {
-        var jobs = await LoadJobsAsync(conn, ct);
+        var jobs = await LoadJobsAsync(conn, null, ct);
         var job = jobs.FirstOrDefault(j => j.BatchId == batch.Id);
         if (job is null) return;
 
@@ -1206,18 +1223,19 @@ WHERE Id = @id;";
         return Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) + 1;
     }
 
-    private static async Task<long> InsertBatchWithRecipientsAsync(DbConnection conn, bool isPg, BulkBatchRow b, CancellationToken ct)
+    private static async Task<long> InsertBatchWithRecipientsAsync(DbConnection conn, bool isPg, BulkBatchRow b, Guid orgId, CancellationToken ct)
     {
         var insertBatchSql = isPg
-            ? @"INSERT INTO CtrBulkBatches (BatchCode, Title, TemplateCode, Category, Status, TotalRecipients, SentCount, OpenedCount, SignedCount, RemindedCount, TotalValueVnd, CreatedBy, DispatchedAtUtc, AuditJson, UpdatedAtUtc, CreatedAtUtc)
-VALUES (@code, @title, @tpl, @cat, @status, @tot, @sent, @open, @signed, @rem, @val, @by, @disp, @audit, @upd, @cre) RETURNING Id;"
-            : @"INSERT INTO CtrBulkBatches (BatchCode, Title, TemplateCode, Category, Status, TotalRecipients, SentCount, OpenedCount, SignedCount, RemindedCount, TotalValueVnd, CreatedBy, DispatchedAtUtc, AuditJson, UpdatedAtUtc, CreatedAtUtc)
-VALUES (@code, @title, @tpl, @cat, @status, @tot, @sent, @open, @signed, @rem, @val, @by, @disp, @audit, @upd, @cre); SELECT last_insert_rowid();";
+            ? @"INSERT INTO CtrBulkBatches (OrgId, BatchCode, Title, TemplateCode, Category, Status, TotalRecipients, SentCount, OpenedCount, SignedCount, RemindedCount, TotalValueVnd, CreatedBy, DispatchedAtUtc, AuditJson, UpdatedAtUtc, CreatedAtUtc)
+VALUES (@org, @code, @title, @tpl, @cat, @status, @tot, @sent, @open, @signed, @rem, @val, @by, @disp, @audit, @upd, @cre) RETURNING Id;"
+            : @"INSERT INTO CtrBulkBatches (OrgId, BatchCode, Title, TemplateCode, Category, Status, TotalRecipients, SentCount, OpenedCount, SignedCount, RemindedCount, TotalValueVnd, CreatedBy, DispatchedAtUtc, AuditJson, UpdatedAtUtc, CreatedAtUtc)
+VALUES (@org, @code, @title, @tpl, @cat, @status, @tot, @sent, @open, @signed, @rem, @val, @by, @disp, @audit, @upd, @cre); SELECT last_insert_rowid();";
 
         long batchId;
         await using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = insertBatchSql;
+            AddParam(cmd, "@org", orgId.ToString());
             AddParam(cmd, "@code", b.BatchCode);
             AddParam(cmd, "@title", b.Title);
             AddParam(cmd, "@tpl", b.TemplateCode);
@@ -1264,13 +1282,14 @@ VALUES (@bid, @env, @name, @email, @idNo, @pos, @sal, @st, @rc, @ls, @lr, @sg, @
         return batchId;
     }
 
-    internal static async Task<List<BulkBatchRow>> LoadBatchesAsync(DbConnection conn, CancellationToken ct)
+    internal static async Task<List<BulkBatchRow>> LoadBatchesAsync(DbConnection conn, Guid? orgId, CancellationToken ct)
     {
         var list = new List<BulkBatchRow>();
         await using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = @"SELECT Id, BatchCode, Title, TemplateCode, Category, Status, TotalRecipients, SentCount, OpenedCount, SignedCount, RemindedCount, TotalValueVnd, CreatedBy, DispatchedAtUtc, AuditJson, UpdatedAtUtc, CreatedAtUtc
-FROM CtrBulkBatches ORDER BY Id DESC;";
+FROM CtrBulkBatches" + (orgId is null ? "" : " WHERE OrgId = @org") + " ORDER BY Id DESC;";
+            if (orgId is not null) AddParam(cmd, "@org", orgId.Value.ToString());
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) list.Add(ReadBatch(r));
         }
@@ -1296,14 +1315,15 @@ FROM CtrBulkRecipients ORDER BY Id ASC;";
         return list;
     }
 
-    private static async Task<BulkBatchRow?> LoadBatchByIdAsync(DbConnection conn, long id, CancellationToken ct)
+    private static async Task<BulkBatchRow?> LoadBatchByIdAsync(DbConnection conn, long id, Guid orgId, CancellationToken ct)
     {
         BulkBatchRow? batch = null;
         await using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = @"SELECT Id, BatchCode, Title, TemplateCode, Category, Status, TotalRecipients, SentCount, OpenedCount, SignedCount, RemindedCount, TotalValueVnd, CreatedBy, DispatchedAtUtc, AuditJson, UpdatedAtUtc, CreatedAtUtc
-FROM CtrBulkBatches WHERE Id = @id;";
+FROM CtrBulkBatches WHERE Id = @id AND OrgId = @org;";
             AddParam(cmd, "@id", id);
+            AddParam(cmd, "@org", orgId.ToString());
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct)) batch = ReadBatch(r);
         }

@@ -334,6 +334,19 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBas
         return Ok(ProjectSigningVm(vm));
     }
 
+    /// <summary>Khách đọc nội dung hợp đồng trước khi ký, chỉ bằng đúng mã ký của mình.</summary>
+    [AllowAnonymous]
+    [HttpGet("esign/customer-sign/pdf")]
+    [Produces("application/pdf")]
+    public async Task<IActionResult> GetCustomerSignPdf([FromQuery] string? token, [FromServices] IContractExportService export)
+    {
+        var id = await svc.OpenContractForSignerAsync(token);
+        var bytes = id is null ? null : await export.ExportSingleContractPdfAsync(id.Value);
+        if (bytes is null) return NotFound();
+        Response.Headers.ContentDisposition = "inline; filename=\"HopDong.pdf\"";
+        return File(bytes, "application/pdf");
+    }
+
     [AllowAnonymous]
     [HttpPost("esign/customer-sign")]
     public async Task<IActionResult> SubmitCustomerSign([FromBody] CustomerSignSubmitInput input)
@@ -362,7 +375,8 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBas
     public async Task<IActionResult> VerifyPartyOtp([FromBody] VerifyOtpRequest req)
     {
         var (ok, msg, data) = await svc.VerifyPartyOtpAsync(req.ContractCode, req.UserCodeSign, req.OtpCode, req.Actor ?? "api");
-        return ok ? Ok(new { ok, msg, data = ProjectVerifyOtp(data!) }) : BadRequest(new { error = msg });
+        // API không cần đăng nhập: không trả mã ký nằm trong nội dung QR.
+        return ok ? Ok(new { ok, msg, data = new { data!.ContractCode, data.PartyCode, data.VerifiedAt } }) : BadRequest(new { error = msg });
     }
 
     // ── Projection Helpers (100% cột nguồn) ─────────────────────────────
@@ -497,7 +511,6 @@ public class ApiV1TurboBWave3Controller(ITurboBWave3Service svc) : ControllerBas
         vm.UserEmailSign,
         vm.UserPhoneSign,
         vm.PartyCode,
-        vm.UserToken,
         vm.CheckOTP,
         elements = vm.ContractElementList.Select(e => new
         {

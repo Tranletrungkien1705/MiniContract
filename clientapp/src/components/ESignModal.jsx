@@ -57,7 +57,7 @@ export function ElectronicSignatureStampPreview({ signerName, position, companyN
       }}
     >
       <div style={{ background: '#059669', color: '#fff', fontWeight: 700, fontSize: 11, padding: '5px 10px', letterSpacing: '0.04em' }}>
-        ✓ SIGNATURE VALID · CHỮ KÝ ĐIỆN TỬ HỢP LỆ
+        {signedAt ? '✓ SIGNATURE VALID · CHỮ KÝ ĐIỆN TỬ HỢP LỆ' : 'XEM TRƯỚC CHỮ KÝ (CHƯA KÝ)'}
       </div>
       <div style={{ padding: '8px 10px' }}>
         {imageUrl && (

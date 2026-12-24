@@ -20,7 +20,7 @@ public class ProductVariantExtension : IOrgOwned
     public Guid OrgId { get; set; }
     public int ProductId { get; set; }                           // FK tới Products.Id
     public string ProductCode { get; set; } = "";                // Mã hàng hệ thống (exact)
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (Mst_Product:13)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (Mst_Product:13)
     public string? ClientDelType { get; set; } = "RootBasePrd";  // RootBasePrd | BasePrd (LoadData.cshtml:26-30)
     public DateTime? DTimeUsed { get; set; }                     // Thời gian sử dụng gần nhất (:51)
     public DateTime? LogLUDTimeUTC { get; set; }                 // Thời gian cập nhật cuối UTC (:63)
@@ -35,7 +35,7 @@ public class ContractPartyExtendedInfo : IOrgOwned
     public int ContractPartyId { get; set; }                     // FK tới Parties.Id
     public string ContractCode { get; set; } = "";               // Mã tra cứu hợp đồng (:11)
     public string PartyCode { get; set; } = "";                  // Mã bên tham gia: PARTY_A / PARTY_B (:12)
-    public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:15)
+    [System.Text.Json.Serialization.JsonPropertyName("sourceOrgId")] public string? OrgID { get; set; }                           // Mã tổ chức nguồn (:15)
     public string? NetworkID { get; set; }                       // Mã mạng (:16)
     public string? NetworkIDParty { get; set; }                  // Network đối tác (:17)
     public string? OrgIDParty { get; set; }                      // OrgID đối tác (:18)

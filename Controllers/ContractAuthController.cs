@@ -48,7 +48,7 @@ public sealed class ContractAuthController(AppDbContext db) : ControllerBase
         }
 
         var roles = ContractActorAuth.ResolveRolesForUser(user);
-        ContractActorAuth.IssueCookie(Response, user.UserCode, user.EMail, user.UserName, roles, req.RememberMe);
+        ContractActorAuth.IssueCookie(Response, user.UserCode, user.EMail, user.UserName, roles, user.OrgId, req.RememberMe);
 
         return Ok(new
         {

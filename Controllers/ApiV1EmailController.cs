@@ -113,7 +113,7 @@ public sealed class ApiV1EmailController(
                 RepresentName = req.OverrideName ?? refParty?.RepresentName,
                 PartyCode = refParty?.PartyCode ?? "PARTY_B",
                 Email = req.OverrideEmail.Trim(),
-                UserToken = refParty?.UserToken ?? c.Code,
+                UserToken = refParty?.UserToken,
                 AccessKey = refParty?.AccessKey
             });
         }
@@ -167,7 +167,7 @@ public sealed class ApiV1EmailController(
                 PartyCode = effectiveParty.PartyCode,
                 PartyName = effectiveParty.CustomerName ?? effectiveParty.Name,
                 UserName = effectiveParty.RepresentName ?? effectiveParty.Name,
-                UserToken = effectiveParty.UserToken ?? c.Code,
+                UserToken = effectiveParty.UserToken,
                 ChannelType = "EMAIL",
                 BulletinType = "CONTRACT",
                 InfoReceive = effectiveParty.Email ?? effectiveParty.UserEmail ?? "",
