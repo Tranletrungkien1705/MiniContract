@@ -666,6 +666,7 @@ public sealed class PdfLayoutWriter : IDisposable
             if (commaIdx >= 0) data = data[(commaIdx + 1)..];
             var bytes = Convert.FromBase64String(data);
             if (bytes.Length < 24 || bytes.Length > 2 * 1024 * 1024) return false;
+            if (!ContractSignatureFieldsService.IsPngOrJpeg(bytes)) return false;
 
             using var img = XImage.FromStream(() => new MemoryStream(bytes));
             if (img.PixelWidth <= 0 || img.PixelHeight <= 0) return false;
