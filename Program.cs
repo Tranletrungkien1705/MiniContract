@@ -129,6 +129,7 @@ FleetObs.ReportLicense(activeSsoAuthority, "minicontract");
 app.UseVinaSsoSilentRefresh();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(MiniContract.Services.AccountGate.InvokeAsync);
 app.Use(AccountWriteGuard.InvokeAsync);
 
 app.MapGet("/api/whoami", (ClaimsPrincipal u) => Results.Ok(new
