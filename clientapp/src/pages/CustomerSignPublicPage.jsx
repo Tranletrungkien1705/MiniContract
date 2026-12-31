@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, contractPdfUrl, fmtDateTime } from '../api'
-import { ElectronicSignatureStampPreview, renderTypedSignaturePng } from '../components/ESignModal'
-import { openPdfPreview } from '../components/PdfPreviewModal'
+import { api, fmtDateTime } from '../api'
+import { renderTypedSignaturePng } from '../components/ESignModal'
 import { Flash, StatusBadge } from '../components/UiKit'
+import { createCustomerAttemptHold, isExactAcceptedReceipt, canSubmitCustomerReceipt, customerStatusCopy } from './customerReceiptGuard.mjs'
+import './customer-contract-receipt.css'
 
 /** Chỉ cho phép đường dẫn nội bộ an toàn (tránh Open Redirect với // hoặc http: hoặc javascript:). */
 export function isSafeInternalRoute(url) {
@@ -29,25 +30,69 @@ export function CustomerSignPublicPage() {
   const [reason, setReason] = useState('Đồng ý nội dung hợp đồng điện tử và ký xác nhận')
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const loadIntent = useRef(0)
+  const urlOwner = useRef(initialTok)
+  const stillCurrentUrl = () => (new URLSearchParams(window.location.search).get('token') || '') === initialTok
+  const posting = useRef(false)
+  const mounted = useRef(true)
+  const attempt = useRef(null)
+  if (!attempt.current) attempt.current = createCustomerAttemptHold(() => window.sessionStorage)
+  const [uncertain, setUncertain] = useState(() => attempt.current.isHeld())
   const canvasRef = useRef(null)
   const drawingRef = useRef(false)
   const lastPtRef = useRef(null)
 
+  const clearLookup = () => {
+    loadIntent.current += 1
+    setVm(null)
+    setOtpCode('')
+    setTypedName('')
+    setTypedPreview('')
+    setHasStroke(false)
+    setDrawnPreview('')
+    setSignMode('DRAW')
+    setReason('Đồng ý nội dung hợp đồng điện tử và ký xác nhận')
+  }
   const load = async (tok = token, explicit = false) => {
+    if (posting.current) return
     const cleanTok = String(tok || '').trim()
+    clearLookup()
+    const intent = loadIntent.current
+    setMsg(null)
     if (!cleanTok) {
-      setVm(null)
-      if (explicit) setMsg({ ok: false, text: 'Vui lòng nhập mã ký trong liên kết mời ký.' })
+      setLoading(false)
+      if (explicit) setMsg({ ok: false, text: 'Vui lòng nhập mã trong liên kết mời ký.' })
       return
     }
+    setLoading(true)
     try {
       const r = await api.customerSign(cleanTok)
+      if (!mounted.current || intent !== loadIntent.current || !stillCurrentUrl()) return
+      if (!r || typeof r.contractCode !== 'string' || !r.contractCode.trim()) {
+        setMsg({ ok: false, text: 'Chưa nhận được hồ sơ hợp lệ. Kiểm tra mã mời ký.' })
+        return
+      }
       setVm({ ...r, signToken: cleanTok })
-      if (r?.userNameSign) setTypedName(prev => prev || r.userNameSign)
-    } catch (e) { setMsg({ ok: false, text: e.message }) }
+      if (typeof r.userNameSign === 'string') setTypedName(r.userNameSign)
+    } catch (e) {
+      if (mounted.current && intent === loadIntent.current && stillCurrentUrl()) setMsg({ ok: false, text: 'Không tải được hồ sơ. Kiểm tra mã mời ký hoặc liên hệ người gửi.' })
+    } finally {
+      if (mounted.current && intent === loadIntent.current && stillCurrentUrl()) setLoading(false)
+    }
   }
 
-  useEffect(() => { load(initialTok, false) }, [initialTok])
+  useEffect(() => {
+    mounted.current = true
+    urlOwner.current = initialTok
+    setToken(initialTok)
+    if (!posting.current) load(initialTok, false)
+    else { clearLookup(); setLoading(false) }
+    return () => {
+      mounted.current = false
+      loadIntent.current += 1
+    }
+  }, [initialTok])
 
   useEffect(() => {
     if (signMode === 'TYPE') {
@@ -110,7 +155,7 @@ export function CustomerSignPublicPage() {
 
   const submitSign = async (e) => {
     e.preventDefault()
-    if (!vm) return
+    if (!vm || urlOwner.current !== initialTok || !stillCurrentUrl() || posting.current || uncertain || !canSubmitCustomerReceipt(vm.status)) return
     let sigImage = null
     if (signMode === 'DRAW') {
       if (!hasStroke || !canvasRef.current) {
@@ -121,7 +166,15 @@ export function CustomerSignPublicPage() {
     } else if (signMode === 'TYPE') {
       sigImage = renderTypedSignaturePng(typedName.trim() || vm.userNameSign || 'Đại diện đối tác')
     }
+    if (!attempt.current.begin()) {
+      setUncertain(true)
+      setMsg({ ok: false, text: 'Chưa thể gửi yêu cầu ký từ phiên này. Hãy tra cứu trạng thái hồ sơ hoặc liên hệ người gửi.' })
+      return
+    }
+    const before = loadIntent.current
+    posting.current = true
     setBusy(true)
+    setUncertain(true)
     try {
       const r = await api.submitCustomerSign({
         userToken: vm.signToken,
@@ -133,60 +186,79 @@ export function CustomerSignPublicPage() {
         signatureImageBase64: sigImage,
         signingReason: reason,
       })
-      setMsg({ ok: true, text: r.msg || 'Ký hợp đồng thành công!' })
-      const nextUrl = `/ESign/Success?contractId=${encodeURIComponent(vm.contractId || '')}&contractCode=${encodeURIComponent(vm.contractCode || '')}&partyName=${encodeURIComponent(vm.userNameSign || '')}`
-      if (isSafeInternalRoute(nextUrl)) nav(nextUrl)
-    } catch (err) { setMsg({ ok: false, text: err.message }) }
-    finally { setBusy(false) }
+      // Only the exact response from this explicitly submitted record releases our tab-local hold.
+      if (!mounted.current || before !== loadIntent.current || !stillCurrentUrl()) return
+      if (!isExactAcceptedReceipt(r, vm) || !attempt.current.confirmExact()) {
+        setMsg({ ok: false, text: 'Chưa xác minh được phản hồi ký. Không gửi lại yêu cầu; hãy tra cứu trạng thái hồ sơ.' })
+        return
+      }
+      setUncertain(false)
+      // No contract id, name, token or status is carried in the success URL.
+      nav('/ESign/Success', { replace: true })
+    } catch (err) {
+      if (mounted.current && before === loadIntent.current && stillCurrentUrl()) setMsg({ ok: false, text: 'Chưa xác minh được kết quả ký. Không gửi lại yêu cầu; hãy tra cứu hồ sơ hoặc liên hệ người gửi.' })
+    } finally {
+      posting.current = false
+      if (mounted.current) setBusy(false)
+    }
   }
 
+  const ownerVisible = urlOwner.current === initialTok && stillCurrentUrl()
+  const statusCopy = ownerVisible && vm ? customerStatusCopy(vm.status) : null
   return (
-    <div style={{ minHeight: '100vh', background: '#f1f5f9', padding: '24px 16px' }}>
-      <div style={{ maxWidth: 880, margin: '0 auto' }}>
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h1 className="card-title">Cổng Ký Hợp đồng Điện tử Khách hàng</h1>
-              <div className="muted">Kiểm tra điều khoản, xác thực OTP / Chứng thư số từ xa và hoàn tất ký xác nhận.</div>
-            </div>
-            <NavLink to="/contracts" className="btn ghost sm">← Về Trang Quản trị</NavLink>
+    <main className="customer-sign-shell">
+      <div className="customer-sign-inner">
+        <header className="customer-sign-masthead">
+          <span className="customer-sign-brand">MiniContract</span>
+          <span className="customer-sign-stage-label">Cổng khách hàng</span>
+        </header>
+        <div className="customer-sign-sheet card">
+          <div className="customer-sign-opening">
+            <h1>Xem lại hợp đồng</h1>
+            <p>Mở tài liệu từ lời mời, kiểm tra nội dung và thực hiện ký khi hồ sơ đến lượt của bạn.</p>
           </div>
 
           <Flash msg={msg} onClose={() => setMsg(null)} />
 
-          <div className="filter-bar">
-            <div className="f-item" style={{ flex: 1 }}>
-              <label>Mã ký</label>
-              <input value={token} onChange={e => setToken(e.target.value)} placeholder="Dán mã ký trong email mời ký..." />
+          <form className="customer-sign-invite filter-bar" onSubmit={e => { e.preventDefault(); load(token, true) }}>
+            <div className="f-item">
+              <label htmlFor="customer-invitation-code">Mã mời ký</label>
+              <input id="customer-invitation-code" type="password" autoComplete="off" spellCheck={false} value={token}
+                disabled={busy} onChange={e => { setToken(e.target.value); clearLookup(); setLoading(false); setMsg(null) }}
+                placeholder="Dán mã từ lời mời" />
             </div>
-            <button type="button" className="btn sm" onClick={() => load(token, true)}>Tải hồ sơ ký</button>
+            <button type="submit" className="btn" disabled={busy || loading}>{loading ? 'Đang mở hồ sơ…' : 'Mở hồ sơ'}</button>
+          </form>
+          <div className="customer-sign-lookup-state" aria-live="polite">
+            {loading ? 'Đang kiểm tra mã mời ký…' : !vm || !ownerVisible ? 'Bạn có thể mở liên kết trong lời mời hoặc nhập mã ở trên.' : 'Hồ sơ đã được tải từ mã mời ký này.'}
           </div>
-
-          {!vm && (
-            <div className="card" style={{ background: '#f8fafc', marginTop: 8 }}>
-              <div style={{ fontWeight: 700, marginBottom: 4 }}>Hướng dẫn truy cập Cổng Ký Khách hàng</div>
-              <div className="muted">
-                Vui lòng truy cập từ liên kết mời ký được gửi qua Email/Zalo hoặc dán mã ký trong email mời ký vào ô ở trên và bấm <strong>Tải hồ sơ ký</strong>.
-              </div>
+          {uncertain && (
+            <div className="customer-sign-note" role="status">
+              <strong>{busy ? 'Đang chờ phản hồi ký.' : 'Chưa xác minh được kết quả một yêu cầu ký trong phiên này.'}</strong>
+              <p>Vẫn có thể tra cứu để đọc trạng thái hồ sơ. Không gửi lại yêu cầu ký từ phiên này.</p>
             </div>
           )}
 
-          {vm && (
+          {ownerVisible && vm && (
             <>
-              <div className="dl">
+              <div className="customer-sign-review-grid">
+                <section className="customer-sign-document" aria-label="Thông tin hợp đồng">
+                  <h2>Tài liệu của bạn</h2>
+                  <div className="dl">
                 <div className="dl-item"><span className="k">Mã Hợp đồng</span><span className="v mono">{vm.contractCode}</span></div>
                 <div className="dl-item"><span className="k">Số Hợp đồng</span><span className="v mono">{vm.contractNo || '—'}</span></div>
                 <div className="dl-item"><span className="k">Tiêu đề</span><span className="v">{vm.contractTitle}</span></div>
                 <div className="dl-item"><span className="k">Người ký / Đối tác</span><span className="v">{vm.userNameSign} ({vm.partyCode})</span></div>
-                <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value={vm.status} /></span></div>
               </div>
-              <a className="btn sm" style={{ marginTop: 12 }} target="_blank" rel="noreferrer" href={`/api/v1/esign/customer-sign/pdf?token=${encodeURIComponent(vm.signToken)}`}>
-                Đọc nội dung hợp đồng (PDF)
-              </a>
+                  {vm.status !== 'Canceled' && <a className="btn customer-sign-document-link" target="_blank" rel="noreferrer" href={`/api/v1/esign/customer-sign/pdf?token=${encodeURIComponent(vm.signToken)}`}>Mở tài liệu PDF</a>}
+                  <p className="customer-sign-small">Đây là liên kết đọc tài liệu của hồ sơ đang mở; không phải chứng nhận ký.</p>
+                </section>
 
-              {vm.status !== 'Signed' && vm.status !== 'Finished' && vm.status !== 'Canceled' ? (
-                <form onSubmit={submitSign} className="card" style={{ background: '#f8fafc', marginTop: 12 }}>
-                  <div className="tabs" style={{ marginBottom: 12 }}>
+                <section className="customer-sign-actions" aria-label="Trạng thái và ký hợp đồng">
+                <div className="customer-sign-status" data-tone={statusCopy.tone} role="status"><h2>{statusCopy.title}</h2><p>{statusCopy.detail}</p></div>
+                {canSubmitCustomerReceipt(vm.status) ? (
+                <form onSubmit={submitSign} className="customer-sign-form card">
+                  <div className="tabs customer-sign-methods" style={{ marginBottom: 12 }}>
                     <button type="button" className={`tab-btn ${signMode === 'DRAW' ? 'active' : ''}`} onClick={() => setSignMode('DRAW')}>
                       1. Vẽ chữ ký tay
                     </button>
@@ -198,6 +270,7 @@ export function CustomerSignPublicPage() {
                     </button>
                   </div>
 
+                  <div className="customer-sign-preview-stage">
                   {signMode === 'DRAW' && (
                     <div style={{ marginBottom: 12 }}>
                       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
@@ -238,7 +311,6 @@ export function CustomerSignPublicPage() {
                     </div>
                   )}
 
-                  <div className="form-grid" style={{ marginBottom: 10 }}>
                     {signMode === 'CKS' && (
                       <div>
                         <label>Phương thức ký số</label>
@@ -249,44 +321,39 @@ export function CustomerSignPublicPage() {
                         </select>
                       </div>
                     )}
+                  {signMode === 'CKS' && <p className="customer-sign-small">Chọn phương thức hiện có. Bản xem trước không xác minh chứng thư của nhà cung cấp.</p>}
+                  </div>
+                  <div className="form-grid" style={{ marginBottom: 10 }}>
                     <div>
                       <label>Mã OTP {vm.checkOTP ? '*' : '(tùy chọn)'}</label>
                       <input required={Boolean(vm.checkOTP)} value={otpCode} onChange={e => setOtpCode(e.target.value)} placeholder="Nhập mã OTP..." />
                     </div>
-                    <div style={{ gridColumn: signMode === 'CKS' ? 'span 1' : 'span 2' }}>
+                    <div style={{ gridColumn: 'span 2' }}>
                       <label>Lý do ký</label>
                       <input value={reason} onChange={e => setReason(e.target.value)} />
                     </div>
                   </div>
 
                   <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                    <ElectronicSignatureStampPreview
-                      signerName={signMode === 'TYPE' ? (typedName || vm.userNameSign) : vm.userNameSign}
-                      position="Đối tác ký điện tử"
-                      modeLabel={signMode === 'CKS' ? `${signType} · X.509 RSA-SHA256` : 'Chữ ký điện tử + X.509 RSA-SHA256'}
-                      imageUrl={signMode === 'DRAW' ? drawnPreview : signMode === 'TYPE' ? typedPreview : ''}
-                    />
-                    <button type="submit" className="btn success" disabled={busy}>
-                      {busy ? 'Đang niêm phong chữ ký...' : 'Xác nhận Ký Hợp đồng'}
+                    <div className="customer-sign-preview-paper" aria-label="Bản xem trước chữ ký">
+                      <strong>Bản xem trước, chưa ký</strong>
+                      {(signMode === 'DRAW' ? drawnPreview : signMode === 'TYPE' ? typedPreview : '') && (
+                        <img src={signMode === 'DRAW' ? drawnPreview : typedPreview} alt="Bản xem trước chữ ký" />
+                      )}
+                      <span>{signMode === 'TYPE' ? typedName : vm.userNameSign}</span>
+                      <small>Chưa ghi nhận thời gian ký hoặc chứng thư.</small>
+                    </div>
+                    <button type="submit" className="btn success customer-sign-submit" disabled={busy || uncertain}>
+                      {busy ? 'Đang gửi yêu cầu…' : 'Xác nhận ký hợp đồng'}
                     </button>
                   </div>
                 </form>
-              ) : (
-                <div className="cert-card">
-                  <div className="cert-header" style={{ marginBottom: 0 }}>
-                    <div>
-                      <div style={{ fontWeight: 800, color: '#065f46' }}>HỒ SƠ ĐÃ HOÀN TẤT KÝ XÁC NHẬN</div>
-                      <div className="muted">Mã hợp đồng: {vm.contractCode} · Bên ký: {vm.userNameSign}</div>
-                    </div>
-                    <NavLink to={`/ESign/Success?contractCode=${encodeURIComponent(vm.contractCode || '')}&partyName=${encodeURIComponent(vm.userNameSign || '')}`} className="btn success sm">
-                      Xem Chứng nhận →
-                    </NavLink>
-                  </div>
-                </div>
-              )}
+                ) : null}
+                </section>
+              </div>
 
               {(vm.elements || []).length > 0 && (
-                <div className="table-wrap" style={{ marginTop: 14 }}>
+                <div className="table-wrap customer-sign-elements" style={{ marginTop: 14 }}>
                   <table>
                     <thead><tr><th>Ô ký</th><th>Loại</th><th>Trang</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
                     <tbody>
@@ -295,7 +362,7 @@ export function CustomerSignPublicPage() {
                           <td className="mono">{el.elementId}</td>
                           <td>{el.elementType}</td>
                           <td>Trang {el.pageIdx}</td>
-                          <td><StatusBadge value={el.elementSignStatus === 'CONFIRMED' ? 'SIGNED' : 'PENDING'} /></td>
+                          <td><StatusBadge value={el.elementSignStatus === 'CONFIRMED' ? 'SIGNED' : el.elementSignStatus === 'PENDING' ? 'PENDING' : 'UNKNOWN'} /></td>
                           <td>{el.timeOfSigning ? fmtDateTime(el.timeOfSigning) : '—'}</td>
                         </tr>
                       ))}
@@ -307,61 +374,29 @@ export function CustomerSignPublicPage() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 
 export function ESignSuccessPublicPage() {
-  const [sp] = useSearchParams()
-  const contractId = sp.get('contractId')
-  const contractCode = sp.get('contractCode') || 'QCONTRACT'
-  const partyName = sp.get('partyName') || 'Đại diện đối tác'
-  const returnUrl = sp.get('returnUrl') || '/contracts'
-  const safeReturn = isSafeInternalRoute(returnUrl) ? returnUrl : '/contracts'
-
+  // A URL or client navigation can never certify a signature or authorize a PDF.
   return (
-    <div style={{ minHeight: '100vh', background: '#f1f5f9', padding: '40px 16px' }}>
-      <div style={{ maxWidth: 680, margin: '0 auto' }}>
-        <div className="card">
-          <div className="cert-card">
-            <div className="cert-header">
-              <div className="cert-seal">
-                <svg width="42" height="42" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                  <rect width="48" height="48" rx="12" fill="#059669" />
-                  <path d="M18.5 24.5L22.2 28.2L30 20.4" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <div>
-                  <h1 style={{ margin: 0, fontSize: 18, color: '#065f46' }}>CHỨNG NHẬN KÝ HỢP ĐỒNG ĐIỆN TỬ THÀNH CÔNG</h1>
-                  <div className="muted">Dữ liệu chữ ký điện tử đã được niêm phong và lưu vết kiểm toán trên MiniContract.</div>
-                </div>
-              </div>
-            </div>
-            <div className="dl" style={{ marginBottom: 0 }}>
-              <div className="dl-item"><span className="k">Mã Hợp đồng</span><span className="v mono">{contractCode}</span></div>
-              <div className="dl-item"><span className="k">Người ký / Đối tác</span><span className="v">{partyName}</span></div>
-              <div className="dl-item"><span className="k">Trạng thái</span><span className="v"><StatusBadge value="SIGNED" /></span></div>
-            </div>
+    <main className="customer-sign-shell customer-receipt-shell">
+      <div className="customer-sign-inner customer-receipt-inner">
+        <header className="customer-sign-masthead">
+          <span className="customer-sign-brand">MiniContract</span>
+          <span className="customer-sign-stage-label">Trạng thái hồ sơ</span>
+        </header>
+        <article className="customer-sign-sheet customer-receipt-sheet">
+          <div className="customer-receipt-mark" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none"><path d="M10 5h12l5 5v21H10zM22 5v6h5M14 17h9M14 22h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
           </div>
-
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            {contractId && (
-              <button
-                type="button"
-                className="btn ghost sm"
-                onClick={() => openPdfPreview({
-                  url: contractPdfUrl(contractId, true),
-                  title: `Hợp đồng ${contractCode}`,
-                  fileName: `HopDong-${contractCode}.pdf`,
-                })}
-              >
-                Xem &amp; In PDF Hợp đồng
-              </button>
-            )}
-            <NavLink to="/ESign/CustomerSign" className="btn ghost sm">Quay lại Cổng ký</NavLink>
-            <NavLink to={safeReturn} className="btn sm">Về Trang Quản trị →</NavLink>
-          </div>
-        </div>
+          <h1>Kiểm tra trạng thái ký</h1>
+          <p>Trang này không xác nhận hợp đồng đã ký. Để xem trạng thái được ghi nhận, hãy mở lại hồ sơ bằng mã mời ký.</p>
+          <NavLink to="/ESign/CustomerSign" className="btn customer-sign-return">Về cổng mời ký</NavLink>
+          <p className="customer-sign-small customer-receipt-note">Nếu kết quả chưa rõ, liên hệ người gửi hợp đồng. Không gửi lại yêu cầu chỉ vì chưa thấy xác nhận.</p>
+        </article>
       </div>
-    </div>
+    </main>
   )
 }

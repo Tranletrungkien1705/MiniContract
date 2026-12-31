@@ -267,8 +267,8 @@ export const api = {
   deleteTempContracts: (ids) => reqData('/temp-contracts/delete', { method: 'POST', body: { ids } }),
 
   // ESign Portal
-  customerSign: (token) => reqData('/esign/customer-sign' + buildQs({ token })),
-  submitCustomerSign: (b) => reqData('/esign/customer-sign', { method: 'POST', body: b }),
+  customerSign: (token) => reqData('/esign/customer-sign' + buildQs({ token }), { _vcRefreshRetried: true, redirect: 'error' }),
+  submitCustomerSign: (b) => reqData('/esign/customer-sign', { method: 'POST', body: b, _vcRefreshRetried: true, redirect: 'error' }),
   listPartyOtps: (contractCode) => reqData('/esign/verify-otp' + buildQs({ contractCode })),
   generatePartyOtp: (b) => reqData('/esign/qr-otp', { method: 'POST', body: b }),
   verifyPartyOtp: (b) => reqData('/esign/verify-otp', { method: 'POST', body: b }),

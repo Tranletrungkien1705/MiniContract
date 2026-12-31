@@ -1,0 +1,88 @@
+/* Customer-only paper workspace, independent of management styles. */
+.customer-sign-shell {
+  --receipt-ink: #232b2b;
+  --receipt-accent: #17574e;
+  --receipt-paper: #fffefa;
+  --receipt-line: #d9ddd4;
+  --receipt-muted: #52605b;
+  min-height: 100vh; min-height: 100dvh; box-sizing: border-box;
+  background: #e9ece6; color: var(--receipt-ink);
+  padding: clamp(12px,3.5vw,50px) clamp(12px,3vw,40px);
+}
+.customer-sign-shell *, .customer-sign-shell *::before, .customer-sign-shell *::after { box-sizing: border-box; }
+.customer-sign-inner { max-width: 1120px; width: 100%; margin-inline: auto; min-width: 0; }
+.customer-sign-masthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px,3.2vw,36px); min-height: 56px; background: #252e2d; color: #f8f8f2; border-radius: 14px 14px 0 0; }
+.customer-sign-brand { font-weight: 700; font-size: 19px; letter-spacing: -.035em; }
+.customer-sign-stage-label { font-size: 13px; color: #dce5dd; }
+.customer-sign-sheet.card, .customer-sign-sheet { padding: clamp(16px,3.3vw,40px); border: 1px solid var(--receipt-line); border-top: 0; border-radius: 0 0 14px 14px; background: var(--receipt-paper); box-shadow: 0 12px 34px #20302812; color: var(--receipt-ink); min-width: 0; }
+.customer-sign-opening h1, .customer-receipt-sheet h1 { color: var(--receipt-ink); font-size: clamp(26px,4vw,42px); letter-spacing: -.04em; line-height: 1.14; margin: 0 0 10px; font-weight: 720; }
+.customer-sign-opening p, .customer-receipt-sheet > p { color: var(--receipt-muted); max-width: 64ch; font-size: 15.5px; line-height: 1.55; margin: 0 0 24px; }
+.customer-sign-invite.filter-bar { padding: 0 0 12px; background: transparent; border: 0; border-radius: 0; margin: 0; align-items: end; gap: 10px; }
+.customer-sign-invite .f-item { min-width: 0; flex: 1 1 220px; }
+.customer-sign-shell label { color: #34453d; font-weight: 630; font-size: 13px; }
+.customer-sign-shell :is(input,select) { min-height: 44px; min-width: 0; max-width: 100%; font-size: 15px; border: 1px solid #aab6ae; color: var(--receipt-ink); background: white; border-radius: 7px; }
+.customer-sign-shell .btn, .customer-sign-shell .tab-btn { min-height: 44px; min-width: 44px; border-radius: 7px; padding: 10px 14px; font-size: 14px; line-height: 1.3; white-space: normal; text-align: center; transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.customer-sign-shell .btn:not(.ghost):not(.gray):not(:disabled) { background: var(--receipt-accent); border-color: var(--receipt-accent); color: #fff; }
+.customer-sign-shell .btn:not(.ghost):not(.gray):hover:not(:disabled) { background: #10433a; border-color: #10433a; box-shadow: 0 3px 10px #123e3526; }
+.customer-sign-shell .btn.ghost { border-color: #9aa9a0; color: var(--receipt-accent); background: #fff; }
+.customer-sign-shell :is(a,button,input,select):focus-visible { outline: 3px solid #195d57; outline-offset: 3px; }
+.customer-sign-shell .btn:disabled { opacity: 1; background: #e0e6df; color: #66736c; border-color: #c6d0c8; box-shadow: none; }
+.customer-sign-lookup-state { min-height: 26px; font-size: 13px; color: var(--receipt-muted); padding-bottom: 14px; }
+.customer-sign-note { border-inline-start: 4px solid #775a34; background: #f4ede0; color: #604c30; padding: 12px 16px; margin: 0 0 18px; }
+.customer-sign-note p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; }
+.customer-sign-review-grid { display: grid; grid-template-columns: minmax(258px, .88fr) minmax(0,1.12fr); border-top: 1px solid var(--receipt-line); border-bottom: 1px solid var(--receipt-line); gap: clamp(16px,3vw,40px); }
+.customer-sign-document, .customer-sign-actions { min-width: 0; padding-block: 22px; }
+.customer-sign-actions { border-inline-start: 1px solid var(--receipt-line); padding-inline-start: clamp(16px,3vw,40px); }
+.customer-sign-shell h2 { font-size: 19px; letter-spacing: -.025em; font-weight: 690; margin: 0 0 14px; color: var(--receipt-ink); }
+.customer-sign-document .dl { display: block; margin: 0 0 20px; border-top: 1px solid var(--receipt-line); }
+.customer-sign-document .dl-item { border: 0; border-bottom: 1px solid var(--receipt-line); border-radius: 0; background: transparent; padding: 12px 0; }
+.customer-sign-document .dl-item .k { font-size: 12px; text-transform: none; color: var(--receipt-muted); }
+.customer-sign-document .dl-item .v { font-size: 15px; overflow-wrap: anywhere; font-weight: 600; }
+.customer-sign-document-link { width: 100%; }
+.customer-sign-small { font-size: 13px; line-height: 1.58; color: var(--receipt-muted); margin: 12px 0 0; }
+.customer-sign-status { border-inline-start: 3px solid #7a877d; padding: 0 0 0 12px; margin-bottom: 18px; }
+.customer-sign-status[data-tone="ready"] { border-color: var(--receipt-accent); }
+.customer-sign-status[data-tone="hold"] { border-color: #967047; }
+.customer-sign-status h2 { margin: 0 0 5px; }
+.customer-sign-status p { font-size: 14px; color: var(--receipt-muted); line-height: 1.45; margin: 0; }
+.customer-sign-form.card { margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; min-width: 0; }
+.customer-sign-methods.tabs { display: grid; width: 100%; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; padding: 4px; background: #edf0eb; }
+.customer-sign-methods .tab-btn { font-size: 12.5px; color: #34483d; padding-inline: 7px; }
+.customer-sign-methods .tab-btn.active { background: var(--receipt-accent); color: #fff; box-shadow: none; }
+.customer-sign-preview-stage { min-height: 235px; }
+.customer-sign-form .form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.customer-sign-form .form-grid > div { min-width: 0; }
+.customer-sign-form .row { gap: 8px; align-items: center; }
+.customer-sign-form canvas { max-width: 100%; }
+.customer-sign-submit { margin-left: auto; }
+.customer-sign-elements { background: white; max-width: 100%; }
+.customer-sign-elements table { min-width: 620px; }
+.customer-receipt-inner { max-width: 700px; }
+.customer-receipt-sheet { padding: clamp(24px,5vw,60px); }
+.customer-receipt-mark { display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid #aabad0; background: #eef1eb; color: var(--receipt-accent); margin: 0 0 24px; border-radius: 12px; }
+.customer-sign-return { width: fit-content; max-width: 100%; }
+.customer-receipt-sheet > .customer-receipt-note { margin: 24px 0 0; border-top: 1px solid var(--receipt-line); padding-top: 16px; color: var(--receipt-muted); font-size: 13px; }
+@media (max-width: 800px) {
+  .customer-sign-review-grid { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .customer-sign-actions { border-inline-start: 0; border-top: 1px solid var(--receipt-line); padding-inline-start: 0; }
+  .customer-sign-document .dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 16px; }
+}
+@media (max-width: 460px) {
+  .customer-sign-shell { padding: 8px; }
+  .customer-sign-sheet.card, .customer-sign-sheet { padding: 16px; }
+  .customer-sign-masthead { gap: 8px; padding: 12px 16px; }
+  .customer-sign-stage-label { font-size: 11px; }
+  .customer-sign-invite .btn, .customer-sign-submit, .customer-sign-return { width: 100%; }
+  .customer-sign-document .dl { display: block; }
+  .customer-sign-methods .tab-btn { font-size: 12px; padding: 6px 4px; }
+  .customer-sign-form .form-grid { grid-template-columns: minmax(0,1fr); }
+  .customer-sign-form .form-grid > div { grid-column: 1 / -1 !important; }
+  .customer-sign-preview-stage { min-height: 255px; }
+}
+@media (prefers-reduced-motion: reduce) { .customer-sign-shell .btn, .customer-sign-shell .tab-btn { transition: none; } }
+
+.customer-sign-preview-stage > div:has(select) { display: grid; gap: 6px; margin: 0 0 12px; }
+.customer-sign-preview-paper { flex: 1 1 190px; min-width: 0; max-width: 100%; padding: 12px; border: 1px solid var(--receipt-line); background: #f2f4ef; display: grid; gap: 4px; border-radius: 8px; overflow-wrap: anywhere; }
+.customer-sign-preview-paper strong { font-size: 13px; color: var(--receipt-accent); }
+.customer-sign-preview-paper img { max-height: 58px; max-width: 100%; object-fit: contain; }
+.customer-sign-preview-paper span, .customer-sign-preview-paper small { color: var(--receipt-muted); font-size: 12px; }
