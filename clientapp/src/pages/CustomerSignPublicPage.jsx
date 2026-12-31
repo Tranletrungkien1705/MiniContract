@@ -40,10 +40,24 @@ export function CustomerSignPublicPage() {
   if (!attempt.current) attempt.current = createCustomerAttemptHold(() => window.sessionStorage)
   const [uncertain, setUncertain] = useState(() => attempt.current.isHeld())
   const canvasRef = useRef(null)
-  const drawingRef = useRef(false)
+  const pointerRef = useRef(null)
   const lastPtRef = useRef(null)
+  const inkRef = useRef(false)
+
+  const stopDrawing = () => {
+    const active = pointerRef.current
+    pointerRef.current = null
+    lastPtRef.current = null
+    if (active) {
+      try {
+        if (active.canvas.hasPointerCapture?.(active.id)) active.canvas.releasePointerCapture(active.id)
+      } catch { /* Capture may have ended with the gesture. */ }
+    }
+  }
 
   const clearLookup = () => {
+    stopDrawing()
+    inkRef.current = false
     loadIntent.current += 1
     setVm(null)
     setOtpCode('')
@@ -89,6 +103,7 @@ export function CustomerSignPublicPage() {
     if (!posting.current) load(initialTok, false)
     else { clearLookup(); setLoading(false) }
     return () => {
+      stopDrawing()
       mounted.current = false
       loadIntent.current += 1
     }
@@ -101,41 +116,59 @@ export function CustomerSignPublicPage() {
   }, [signMode, typedName, vm?.userNameSign])
 
   const resetCanvas = () => {
+    stopDrawing()
+    inkRef.current = false
     const cv = canvasRef.current
-    if (!cv) return
-    const ctx = cv.getContext('2d')
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, cv.width, cv.height)
+    const ctx = cv?.getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, cv.width, cv.height)
+    }
     setHasStroke(false)
     setDrawnPreview('')
   }
 
   useEffect(() => {
     if (signMode === 'DRAW' && canvasRef.current) resetCanvas()
-  }, [signMode, vm?.contractCode])
+    else stopDrawing()
+  }, [signMode, vm?.contractCode, vm?.signToken])
 
-  const getPt = (e) => {
-    const cv = canvasRef.current
+  const chooseSignMode = nextMode => {
+    if (nextMode === signMode) return
+    resetCanvas()
+    setSignMode(nextMode)
+  }
+
+  const getPt = (e, cv) => {
     const rect = cv.getBoundingClientRect()
-    const cx = e.touches ? e.touches[0].clientX : e.clientX
-    const cy = e.touches ? e.touches[0].clientY : e.clientY
-    return { x: ((cx - rect.left) / rect.width) * cv.width, y: ((cy - rect.top) / rect.height) * cv.height }
+    if (!rect.width || !rect.height || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return null
+    return {
+      x: Math.max(0, Math.min(cv.width, ((e.clientX - rect.left) / rect.width) * cv.width)),
+      y: Math.max(0, Math.min(cv.height, ((e.clientY - rect.top) / rect.height) * cv.height)),
+    }
   }
 
-  const onDown = (e) => {
-    if (!canvasRef.current) return
+  const onPointerDown = e => {
+    const cv = canvasRef.current
+    if (!cv || pointerRef.current || !e.isPrimary || e.button !== 0 || posting.current || busy || uncertain || !stillCurrentUrl()) return
+    const pt = getPt(e, cv)
+    if (!pt) return
     e.preventDefault()
-    drawingRef.current = true
-    const pt = getPt(e)
+    pointerRef.current = { id: e.pointerId, canvas: cv }
     lastPtRef.current = pt
-    setHasStroke(true)
+    try { cv.setPointerCapture?.(e.pointerId) } catch { /* Fallback ends at pointer leave. */ }
   }
-  const onMove = (e) => {
-    if (!drawingRef.current || !canvasRef.current) return
+
+  const onPointerMove = e => {
+    const active = pointerRef.current
+    if (!active || active.id !== e.pointerId || active.canvas !== canvasRef.current || posting.current || busy || uncertain || !stillCurrentUrl()) return
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) { onPointerEnd(e); return }
+    const pt = getPt(e, active.canvas)
+    const prev = lastPtRef.current
+    if (!pt || !prev || (pt.x === prev.x && pt.y === prev.y)) return
+    const ctx = active.canvas.getContext('2d')
+    if (!ctx) return
     e.preventDefault()
-    const pt = getPt(e)
-    const prev = lastPtRef.current || pt
-    const ctx = canvasRef.current.getContext('2d')
     ctx.strokeStyle = penColor
     ctx.lineWidth = 2.6
     ctx.lineCap = 'round'
@@ -144,13 +177,21 @@ export function CustomerSignPublicPage() {
     ctx.lineTo(pt.x, pt.y)
     ctx.stroke()
     lastPtRef.current = pt
+    inkRef.current = true
     setHasStroke(true)
   }
-  const onUp = () => {
-    if (!drawingRef.current) return
-    drawingRef.current = false
-    lastPtRef.current = null
-    if (canvasRef.current) setDrawnPreview(canvasRef.current.toDataURL('image/png'))
+
+  const onPointerEnd = e => {
+    const active = pointerRef.current
+    if (!active || active.id !== e.pointerId) return
+    const cv = active.canvas
+    stopDrawing()
+    if (inkRef.current && cv === canvasRef.current) setDrawnPreview(cv.toDataURL('image/png'))
+  }
+
+  const onPointerLeave = e => {
+    const active = pointerRef.current
+    if (active?.id === e.pointerId && !active.canvas.hasPointerCapture?.(active.id)) onPointerEnd(e)
   }
 
   const submitSign = async (e) => {
@@ -258,26 +299,27 @@ export function CustomerSignPublicPage() {
                 <div className="customer-sign-status" data-tone={statusCopy.tone} role="status"><h2>{statusCopy.title}</h2><p>{statusCopy.detail}</p></div>
                 {canSubmitCustomerReceipt(vm.status) ? (
                 <form onSubmit={submitSign} className="customer-sign-form card">
-                  <div className="tabs customer-sign-methods" style={{ marginBottom: 12 }}>
-                    <button type="button" className={`tab-btn ${signMode === 'DRAW' ? 'active' : ''}`} onClick={() => setSignMode('DRAW')}>
+                  <div className="tabs customer-sign-methods" role="group" aria-label="Phương thức ký" style={{ marginBottom: 12 }}>
+                    <button type="button" className={`tab-btn ${signMode === 'DRAW' ? 'active' : ''}`} aria-pressed={signMode === 'DRAW'} onClick={() => chooseSignMode('DRAW')}>
                       1. Vẽ chữ ký tay
                     </button>
-                    <button type="button" className={`tab-btn ${signMode === 'TYPE' ? 'active' : ''}`} onClick={() => setSignMode('TYPE')}>
+                    <button type="button" className={`tab-btn ${signMode === 'TYPE' ? 'active' : ''}`} aria-pressed={signMode === 'TYPE'} onClick={() => chooseSignMode('TYPE')}>
                       2. Gõ tên tạo chữ ký
                     </button>
-                    <button type="button" className={`tab-btn ${signMode === 'CKS' ? 'active' : ''}`} onClick={() => setSignMode('CKS')}>
+                    <button type="button" className={`tab-btn ${signMode === 'CKS' ? 'active' : ''}`} aria-pressed={signMode === 'CKS'} onClick={() => chooseSignMode('CKS')}>
                       3. Ký số CKS (RSA-SHA256)
                     </button>
                   </div>
 
+                  <p id="customer-draw-help" className="customer-sign-small" style={{ margin: '0 0 8px' }}>Vẽ một nét bằng chuột, bút hoặc cảm ứng; chạm một điểm chưa tạo chữ ký. Nếu không thể vẽ, chọn Gõ tên.</p>
                   <div className="customer-sign-preview-stage">
                   {signMode === 'DRAW' && (
                     <div style={{ marginBottom: 12 }}>
                       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
                         <span style={{ fontWeight: 700, fontSize: 12.5 }}>Vẽ chữ ký tay trực tiếp</span>
                         <div className="row" style={{ gap: 6 }}>
-                          <button type="button" className={`btn xs ${penColor === '#1d4ed8' ? '' : 'gray'}`} onClick={() => setPenColor('#1d4ed8')}>Mực xanh</button>
-                          <button type="button" className={`btn xs ${penColor === '#0f172a' ? '' : 'gray'}`} onClick={() => setPenColor('#0f172a')}>Mực đen</button>
+                          <button type="button" className={`btn xs ${penColor === '#1d4ed8' ? '' : 'gray'}`} aria-pressed={penColor === '#1d4ed8'} onClick={() => setPenColor('#1d4ed8')}>Mực xanh</button>
+                          <button type="button" className={`btn xs ${penColor === '#0f172a' ? '' : 'gray'}`} aria-pressed={penColor === '#0f172a'} onClick={() => setPenColor('#0f172a')}>Mực đen</button>
                           <button type="button" className="btn ghost xs" onClick={resetCanvas}>Xóa vẽ lại</button>
                         </div>
                       </div>
@@ -287,13 +329,14 @@ export function CustomerSignPublicPage() {
                           width={520}
                           height={150}
                           style={{ width: '100%', height: 150, display: 'block', cursor: 'crosshair' }}
-                          onMouseDown={onDown}
-                          onMouseMove={onMove}
-                          onMouseUp={onUp}
-                          onMouseLeave={onUp}
-                          onTouchStart={onDown}
-                          onTouchMove={onMove}
-                          onTouchEnd={onUp}
+                          aria-label="Khung vẽ chữ ký tay"
+                          aria-describedby="customer-draw-help"
+                          onPointerDown={onPointerDown}
+                          onPointerMove={onPointerMove}
+                          onPointerUp={onPointerEnd}
+                          onPointerCancel={onPointerEnd}
+                          onLostPointerCapture={onPointerEnd}
+                          onPointerLeave={onPointerLeave}
                         />
                       </div>
                     </div>
@@ -301,8 +344,8 @@ export function CustomerSignPublicPage() {
 
                   {signMode === 'TYPE' && (
                     <div style={{ marginBottom: 12 }}>
-                      <label>Họ tên hiển thị trên chữ ký *</label>
-                      <input value={typedName} onChange={e => setTypedName(e.target.value)} placeholder="VD: Nguyễn Văn A" />
+                      <label htmlFor="customer-typed-name">Họ tên hiển thị trên chữ ký *</label>
+                      <input id="customer-typed-name" value={typedName} onChange={e => setTypedName(e.target.value)} placeholder="VD: Nguyễn Văn A" />
                       {typedPreview && (
                         <div style={{ marginTop: 8, border: '1px solid #cbd5e1', borderRadius: 6, background: '#fff', padding: 6, textAlign: 'center' }}>
                           <img src={typedPreview} alt="Chữ ký gõ tên" style={{ maxHeight: 90 }} />
@@ -313,8 +356,8 @@ export function CustomerSignPublicPage() {
 
                     {signMode === 'CKS' && (
                       <div>
-                        <label>Phương thức ký số</label>
-                        <select value={signType} onChange={e => setSignType(e.target.value)}>
+                        <label htmlFor="customer-cks-type">Phương thức ký số</label>
+                        <select id="customer-cks-type" value={signType} onChange={e => setSignType(e.target.value)}>
                           <option value="REMOTE">Remote CA</option>
                           <option value="USBTOKEN">USB Token</option>
                           <option value="SERVER">Server HSM</option>
@@ -325,12 +368,12 @@ export function CustomerSignPublicPage() {
                   </div>
                   <div className="form-grid" style={{ marginBottom: 10 }}>
                     <div>
-                      <label>Mã OTP {vm.checkOTP ? '*' : '(tùy chọn)'}</label>
-                      <input required={Boolean(vm.checkOTP)} value={otpCode} onChange={e => setOtpCode(e.target.value)} placeholder="Nhập mã OTP..." />
+                      <label htmlFor="customer-sign-otp">Mã OTP {vm.checkOTP ? '*' : '(tùy chọn)'}</label>
+                      <input id="customer-sign-otp" required={Boolean(vm.checkOTP)} value={otpCode} onChange={e => setOtpCode(e.target.value)} placeholder="Nhập mã OTP..." />
                     </div>
                     <div style={{ gridColumn: 'span 2' }}>
-                      <label>Lý do ký</label>
-                      <input value={reason} onChange={e => setReason(e.target.value)} />
+                      <label htmlFor="customer-sign-reason">Lý do ký</label>
+                      <input id="customer-sign-reason" value={reason} onChange={e => setReason(e.target.value)} />
                     </div>
                   </div>
 
