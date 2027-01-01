@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import { ContractPending } from './contractMotion.jsx'
 
 /** Mỗi nguồn tự tải và tự báo lỗi. loaders: { tên: () => Promise } (giữ nguyên tham chiếu giữa các lần vẽ). */
 export function useSources(loaders, key = 0) {
@@ -26,7 +27,7 @@ export function Part({ ready, failed, onRetry, height = 120, children }) {
           <button type="button" className="dash-link" onClick={onRetry}>Thử lại</button>
         </p>
       )}
-      {ready ? children : !failed && <div className="dash-wait" style={{ height }} role="status" aria-label="Đang tải" />}
+      {ready ? children : !failed && <div className="contract-wait" style={{ minHeight: height }}><ContractPending label="Đang tải dữ liệu…" /></div>}
     </>
   )
 }

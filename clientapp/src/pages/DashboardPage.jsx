@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, contractPdfUrl, exportTablePdf, exportTableXlsx, fmtDate, fmtMoney, fmtNum } from '../api'
 import { Part, useSources } from '../components/DashPart'
+import { useSuiteMotionPolicy } from '../components/contractMotion.jsx'
 import { openPdfPreview } from '../components/PdfPreviewModal'
 import { VinaScene } from '../scene/VinaScene'
 import { VinaWorkflowMap, useVinaPageExport } from '../vinacore-ui/index.js'
@@ -19,6 +20,7 @@ const short = (v) => v >= 1e9 ? `${(v / 1e9).toLocaleString('vi-VN', { maximumFr
 
 export default function DashboardPage() {
   const nav = useNavigate()
+  const archiveMotion = (useSuiteMotionPolicy() & 2) !== 0
   const [tick, setTick] = useState(0)
   const [of, part] = useSources(SOURCES, tick)
   useEffect(() => {
@@ -179,6 +181,7 @@ export default function DashboardPage() {
   ]), [counts, dash, summary, pendingInbox.length, renewalDash, renewalPendingCount])
 
   const drawers = useMemo(() => (analytics?.byStatus || []).filter(s => DRAWERS[s.key]).map(s => ({ label: DRAWERS[s.key][0], count: s.value, color: DRAWERS[s.key][1] })), [analytics])
+  const hasArchiveRecords = drawers.some(d => d.count > 0)
   const scene = useMemo(() => ({ items: drawers }), [drawers])
   const jobs = [
     ['renewals', renewalDash?.expiredCount, 'đã quá hạn, chưa gia hạn', '/governance?tab=renewals', 'bad'],
@@ -192,8 +195,6 @@ export default function DashboardPage() {
 
   return (
     <div className="lt" data-dash="dai-ngang">
-      <VinaScene className="lt-scene" label="Tủ hồ sơ hợp đồng theo trạng thái" load={() => import('../scene/archive.js')} data={scene}
-        items={drawers.map(d => ({ label: d.label, note: `${fmtNum(d.count)} hợp đồng` }))} onPick={() => nav('/contracts')} />
       <section className="lt-desk">
         <div className="lt-hero">
           <Part {...part('renewals')} height={120}>
@@ -204,6 +205,20 @@ export default function DashboardPage() {
         <ul className="lt-jobs">{jobs.map(([src, n, label, to, tone]) => (
           <li key={label}><Part {...part(src)} height={70}><Link to={to}><strong className={n > 0 ? tone : ''}>{fmtNum(n)}</strong><span>{label}</span></Link></Part></li>
         ))}</ul>
+      </section>
+
+      <section className="lt-archive" aria-label="Hồ sơ theo trạng thái">
+        <h3>Hồ sơ theo trạng thái</h3>
+        <Part {...part('analytics')} height={120}>
+          {archiveMotion && hasArchiveRecords ? (
+            <VinaScene className="lt-scene" label="Tủ hồ sơ hợp đồng theo trạng thái" load={() => import('../scene/archive.js')} data={scene}
+        items={drawers.map(d => ({ label: d.label, note: `${fmtNum(d.count)} hợp đồng` }))} onPick={() => nav('/contracts')} />
+          ) : (
+            <div className="lt-archive-static" role="group" aria-label="Trạng thái hợp đồng">
+              {hasArchiveRecords ? drawers.map(d => <button key={d.label} type="button" onClick={() => nav('/contracts')}>{d.label}<span>{fmtNum(d.count)} hợp đồng · Xem danh sách</span></button>) : <p>Chưa có hồ sơ theo trạng thái.</p>}
+            </div>
+          )}
+        </Part>
       </section>
 
       <div className="lt-page">

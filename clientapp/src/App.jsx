@@ -24,6 +24,7 @@ import {
   useVinaPageExportContext,
 } from './vinacore-ui/index.js'
 import { VinaSkyTopbar } from './vinacore-ui/components/VinaSkyTopbar.jsx'
+import { ContractPending, useContractChrome } from './components/contractMotion.jsx'
 import DashboardPage from './pages/DashboardPage'
 import ContractsPage from './pages/ContractsPage'
 import ContractDetailPage from './pages/ContractDetailPage'
@@ -170,6 +171,7 @@ function resolveCanonicalTabKey(pathname, search, tiers) {
 function Shell() {
   const { tiers } = useMemo(() => buildProcessTiers(), [])
   const loc = useLocation()
+  const archiveRoute = loc.pathname === '/'
   const nav = useNavigate()
   const { exportConfig } = useVinaPageExportContext()
 
@@ -185,6 +187,7 @@ function Shell() {
     return { userCode: 'GUEST', userName: 'Khách (Đăng nhập)', roles: ['Guest'], authenticated: false }
   })
   const [ssoSession, setSsoSession] = useState({ authenticated: false, loading: true, checked: false, ssoLoginUrl: '/api/auth/sso/login', authority: getSsoAuthority() })
+  const contractChrome = useContractChrome(archiveRoute && ssoSession.checked && ssoSession.authenticated)
   const [ssoError, setSsoError] = useState(() => new URLSearchParams(window.location.search).get('sso_error') || '')
   const [ssoBanner, setSsoBanner] = useState(null)
   const [sessionModal, setSessionModal] = useState(false)
@@ -474,11 +477,7 @@ function Shell() {
   }
 
   if (!ssoSession.checked || (!ssoSession.authenticated && (!ssoError || ssoRetrying))) {
-    return (
-      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#0f172a', color: '#e2e8f0', padding: 24, textAlign: 'center' }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>Đang đồng bộ phiên đăng nhập tập trung MiniSSO...</div>
-      </div>
-    )
+    return <ContractPending full label="Đang đồng bộ phiên đăng nhập tập trung MiniSSO…" />
   }
 
   if (!ssoSession.authenticated) {
@@ -497,7 +496,7 @@ function Shell() {
   }
 
   return (
-    <div className="vsky-shell">
+    <div ref={archiveRoute ? contractChrome.ref : undefined} className="vsky-shell" data-contract-motion={archiveRoute ? contractChrome.motion : undefined}>
       <VinaRowDetailHost />
       <VinaSkyTopbar
         brandName="Hợp đồng Điện tử"
